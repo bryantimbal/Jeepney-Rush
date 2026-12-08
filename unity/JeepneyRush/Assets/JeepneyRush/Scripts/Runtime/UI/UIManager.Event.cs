@@ -80,6 +80,7 @@ namespace JeepneyRush
 
         private void OpenEvent()
         {
+            ShowTipOnce("event");
             if (!_modals.Contains(_event)) OpenModal(_event);
             _eventBody.Clear();
             _eventBody.Add(Note("Loading…"));

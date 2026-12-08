@@ -22,6 +22,7 @@ namespace JeepneyRush
 
         private void OpenAlbum()
         {
+            ShowTipOnce("album");
             if (!_modals.Contains(_album)) OpenModal(_album);
             _albumBody.Clear();
             _albumBody.Add(Note("Loading…"));

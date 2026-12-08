@@ -58,7 +58,7 @@ namespace JeepneyRush
             // each screen is built in isolation: a bug in one must never leave the others
             // stacked on top of each other (HideAll below always runs)
             foreach (var build in new System.Action[] { BuildHud, BuildJuice, BuildMenu, BuildPause, BuildGameOver, BuildSettings, BuildControls,
-                         BuildGarage, BuildMissions, BuildRoutes, BuildCareer, BuildModes, BuildShareCard, BuildStreak, BuildEvent, BuildLeague, BuildFleet, BuildPass, BuildDriver, BuildAlbum, BuildOnline, BuildShop, BuildRevive, BuildConfirm, BuildLoading, BuildSplash, BuildDevSplash, BuildTestScreens })
+                         BuildGarage, BuildMissions, BuildRoutes, BuildCareer, BuildModes, BuildShareCard, BuildStreak, BuildEvent, BuildLeague, BuildFleet, BuildPass, BuildDriver, BuildAlbum, BuildOnline, BuildTip, BuildShop, BuildRevive, BuildConfirm, BuildLoading, BuildSplash, BuildDevSplash, BuildTestScreens })
             {
                 try { build(); }
                 catch (System.Exception e) { Debug.LogException(e); }
@@ -479,6 +479,7 @@ namespace JeepneyRush
             if (up != null && up.Need == Logic.UpdateNeed.Required && up.Server != null) ShowUpdate(up.Need, up.Server);
             else MaybeShowStreak(); // daily login reward (once a day)
             if (Services.Save.Data.runs > 0) NotificationService.AskPermissionOnce(); // after the first run, not on the very first screen
+            WalkthroughReward.Retry();
         }
 
         private void RefreshMenuTop()
@@ -642,6 +643,7 @@ namespace JeepneyRush
                 ScreenOrientationControl.Apply((Logic.OrientationMode)i);
             }));
             card.Add(UiKit.Button("CONTROLS & STEERING", OpenControls, UiKit.Yellow, UiKit.Ink, 40, 110));
+            card.Add(UiKit.Button("HOW TO PLAY (MANG KANOR)", ReplayTutorial, Color.white, UiKit.Ink, 36, 96));
             card.Add(Segmented("Graphics", new[] { "Low", "Medium", "High", "Auto" }, () => d().graphicsQuality, i => { d().graphicsQuality = i; GraphicsQuality.Apply(i); }));
             var rel = ReleaseConfig.Active;
             if (!string.IsNullOrWhiteSpace(rel.privacyPolicyUrl))
@@ -992,6 +994,7 @@ namespace JeepneyRush
             }
             _tutorial.Add(tc);
             _hud.Add(_tutorial);
+            BuildCoach(_hud);
         }
 
         public void ShowHud(bool tutorial, bool controlsTutorial = false)
@@ -1000,6 +1003,7 @@ namespace JeepneyRush
             Show(_hud, true);
             tutorial |= controlsTutorial;
             Show(_tutorial, tutorial);
+            HideWalkthrough();
             foreach (var c in _powerCells) if (c.cell != null) Show(c.cell, false);
             ClearJuice();
             _lastHealth = _lastScore = _lastCoins = _lastPax = _lastDist = _lastSpeed = -1;

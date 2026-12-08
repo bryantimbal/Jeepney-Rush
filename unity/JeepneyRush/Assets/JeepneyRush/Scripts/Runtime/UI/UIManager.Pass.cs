@@ -23,6 +23,7 @@ namespace JeepneyRush
 
         private void OpenPass()
         {
+            ShowTipOnce("pass");
             if (!_modals.Contains(_pass)) OpenModal(_pass);
             _passBody.Clear();
             _passBody.Add(Note("Loading…"));

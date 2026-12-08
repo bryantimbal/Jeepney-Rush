@@ -70,6 +70,7 @@ namespace JeepneyRush
 
         private void OpenShop()
         {
+            ShowTipOnce("shop");
             if (!_shopHooked && Services.Store != null)
             {
                 // the store connects in the background: redraw an open shop when it's ready, and when sign-in changes

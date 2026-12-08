@@ -46,6 +46,7 @@ namespace JeepneyRush
 
         private void OpenModes()
         {
+            ShowTipOnce("modes");
             var env = (EnvironmentKind)Services.Save.Data.selectedEnvironment;
             _modesRoute.text = $"Route: {Environments.Get(env).Name} (change it in ROUTES) · Rankings: MODES tab";
             OpenModal(_modes);

@@ -269,6 +269,7 @@ namespace JeepneyRush
             _player.Collisions.PowerUpTouched = OnPowerUpTouched;
             _player.Collisions.GemTouched = OnGemTouched;
             GameEvents.StateChanged += OnStateChanged;
+            if (Services.UI != null) Services.UI.WalkthroughSkipRequested += SkipWalkthrough;
         }
 
         private void Start()
@@ -280,6 +281,7 @@ namespace JeepneyRush
         private void OnDestroy()
         {
             GameEvents.StateChanged -= OnStateChanged;
+            if (Services.UI != null) Services.UI.WalkthroughSkipRequested -= SkipWalkthrough;
             RoadCurve.Shape = null;
             if (_weather != null) _weather.Stop();
             if (Services.Game != null) Services.Game.Unregister(this);
@@ -338,6 +340,10 @@ namespace JeepneyRush
             Time.timeScale = 1f;
             var save = Services.Save.Data;
             _cfg = BuildRunConfig();
+            // guided first ride (Mang Kanor): new players, or "How to play" in Settings; normal rides only
+            if (!save.walkthroughDone && save.runs >= 3 && !save.walkthroughReplay) save.walkthroughDone = save.walkthroughPaid = true; // existing players
+            _walkOn = !save.walkthroughDone && Mode == GameMode.FreeRide && !IsCareer && !IsDaily && !Racing;
+            _walk = _walkOn ? new Walkthrough() : null;
             int seed = Challenge.HasValue ? Challenge.Value.Seed : Racing ? Ghost.seed : debugSeed != 0 ? debugSeed : System.Environment.TickCount & 0x7fffffff;
             _ghostRec.Reset();
             SpawnGhost();
@@ -394,7 +400,7 @@ namespace JeepneyRush
             _director = new SpawnDirector(_plannedCfg, new GameRandom(_seed ^ 0x2D1E), _spawner, route, _env, _weather.Schedule.WetnessAt, _jams.At);
             // events are placed ~10 s ahead: they must fit the time of day now AND when the jeepney gets there
             _director.IsNight = () => DayNight.IsNightFor(ClockAt(_runTime)) || DayNight.IsNightFor(ClockAt(_runTime + EventLookaheadSeconds));
-            _director.DensityScale = GameModes.Density(Mode);
+            _director.DensityScale = GameModes.Density(Mode) * (_walkOn ? Walkthrough.TrafficScale : 1f);
             _director.ExtraWaiting = GameModes.ExtraWaiting(Mode);
             // road gems: a few per run, capped per day (the server applies the same caps)
             var sd = Services.Save.Data;
@@ -437,7 +443,7 @@ namespace JeepneyRush
             _player.ResetRun();
             ApplyControlSettings();
             _lastTurn = 0;
-            ShowSteeringTutorial(save);
+            if (!_walkOn) ShowSteeringTutorial(save);
             _road.Layout();
             _speed = _runTime = _cleanDistance = _bestClean = 0;
             _smoothHumps = _hits = 0;
@@ -447,6 +453,7 @@ namespace JeepneyRush
             _reverseGear = false;
             Services.UI.SetGear(false);
             _fuel = new FuelTank(_cfg);
+            if (_walkOn) _fuel.SetFraction(Walkthrough.StartFuel); // half a tank, so the refuel step can happen
             _stationZone = null;
             _refuelling = _lowWarned = _engineDead = false;
             _refuelLeft = _refuelWalk = _stationDwell = _emptyT = _sputterT = _pumpSfxT = 0;
@@ -456,7 +463,8 @@ namespace JeepneyRush
             _camera.Snap(_player.transform.position);
             ApplyView(Services.Save.Data.driverView, false);
             Services.Game.SetState(GameState.Starting);
-            Services.UI.ShowHud(!save.tutorialDone, !save.controlsTutorialDone);
+            Services.UI.ShowHud(!_walkOn && !save.tutorialDone, !_walkOn && !save.controlsTutorialDone);
+            if (_walkOn) Services.UI.ShowWalkthrough(_walk, EffectiveSteerMode(save), true);
             Services.UI.Float(IsDaily ? "DAILY CHALLENGE!" : IsCareer ? $"{Shift.From} – {Shift.To}" : "ARANGKADA!", UIManager.FloatKind.Big);
             if (IsCareer) Services.UI.Float($"BOUNDARY: {Shift.Boundary} COINS · {Career.GoalText(Shift.Goal, Shift.Target).ToUpperInvariant()}", UIManager.FloatKind.Info);
             Services.UI.SetCareer(IsCareer ? CareerHudText() : "");
@@ -517,6 +525,7 @@ namespace JeepneyRush
             GameEvents.RaiseHonk();
             Haptics.Pulse(10);
             if (_dodgerT > 0 && !_dying) CatchDodger();
+            if (_walkOn && _walk.Honked()) WalkStepDone();
             if (_dying || _traffic == null || Services.Game.State != GameState.Playing) return;
             var car = _traffic.Honk(_player.Lanes.X, _speed);
             if (car != null && _rng.Chance(0.6))
@@ -790,7 +799,7 @@ namespace JeepneyRush
             _player.Tick(dt, _speed);
             _combo.Tick(dt);
             Services.UI.SetCombo(_combo.Count);
-            if (!_dying && state == GameState.Playing) { UpdateArcade(dt); UpdateRoadEvents(); UpdateDriverTalk(); }
+            if (!_dying && state == GameState.Playing) { UpdateArcade(dt); UpdateRoadEvents(); UpdateDriverTalk(); UpdateWalkthrough(dt, gasHeld, brakeHeld, turn); }
 
             // ---- distance, score (gas = bonus score), spawning
             float dz = _speed * dt;
@@ -1163,6 +1172,14 @@ namespace JeepneyRush
             }
             float z = h.transform.localPosition.z;
             bool sideSwipe = _player.Lanes.Changing && Mathf.Abs(z) < h.Def.HalfLength + _cfg.playerHalfLength - 1.4f;
+            if (_walkOn)
+            {
+                // the guided first ride never hurts: the car is pushed aside
+                manager.Knock(h, _player.transform.position.x);
+                _fx.Crash(hitPos);
+                Services.UI.Float("INGAT! (WALANG DAMAGE SA TUTORIAL)", UIManager.FloatKind.Info);
+                return;
+            }
             if (!c.TryDamage()) return;
             _hits++;
             _contract.OnCrash();
@@ -1363,6 +1380,50 @@ namespace JeepneyRush
             _radioT = Radio.TalkEvery * Random.Range(0.8f, 1.25f);
             string line = Radio.Line(st, _env, _hour, _weather.Wetness > 0.3f, _jam, _radioRng);
             if (line != null) Services.UI.SetRadioLine(Radio.Names[st] + ": " + line);
+        }
+
+        // ---------------------------------------------------------------- guided first ride
+        private Walkthrough _walk;
+        private bool _walkOn;
+
+        private void UpdateWalkthrough(float dt, bool gas, bool brake, int turn)
+        {
+            if (!_walkOn) return;
+            if (_fuel.Fraction < 0.15f) _fuel.SetFraction(0.15f); // never runs dry while learning
+            bool step = false;
+            if (turn != 0) step |= _walk.Steered();
+            step |= _walk.Gas(gas && !brake, dt);
+            step |= _walk.Braking(brake, _speed);
+            step |= _walk.Tick(dt);
+            if (step) WalkStepDone();
+        }
+
+        private void WalkStepDone()
+        {
+            Services.Audio.Play(Logic.Audio.Sfx.Purchase, 0.6f);
+            if (_walk.Finished) { EndWalkthrough(false); return; }
+            Services.UI.ShowWalkthrough(_walk, EffectiveSteerMode(Services.Save.Data));
+        }
+
+        private void SkipWalkthrough()
+        {
+            if (!_walkOn) return;
+            _walk.Skip();
+            EndWalkthrough(true);
+        }
+
+        private void EndWalkthrough(bool skipped)
+        {
+            _walkOn = false;
+            var save = Services.Save.Data;
+            save.walkthroughDone = true;
+            save.walkthroughReplay = false;
+            save.tutorialDone = save.controlsTutorialDone = true;
+            save.steerTutorials |= 1 << (int)EffectiveSteerMode(save);
+            Services.Save.Save();
+            if (_director != null) _director.DensityScale = GameModes.Density(Mode); // normal traffic from here on
+            Services.UI.WalkthroughFinished(skipped);
+            WalkthroughReward.Pay(skipped);
         }
 
         private FestiveDecor _decor;
@@ -1570,6 +1631,7 @@ namespace JeepneyRush
             _stations.Serving = null;
             _score.SpendGas(_quote.Cost);
             _refuels++;
+            if (_walkOn && _walk.Refuelled()) WalkStepDone();
             _lowWarned = _fuel.Low;
             Services.Audio.Play(Logic.Audio.Sfx.Purchase);
             Services.Audio.StartEngine();
@@ -1646,6 +1708,12 @@ namespace JeepneyRush
             }
             _score.AddPickup(r);
             ServeContract(r);
+            if (_walkOn)
+            {
+                bool b = r.Boarded > 0 && _walk.Boarded();
+                bool a = r.Alighted > 0 && _walk.Alighted();
+                if (a || b) WalkStepDone();
+            }
             if (r.Alighted > 0)
             {
                 Services.UI.Say(Lines.Pick(Lines.Alight, _rng), () => _player.transform.position + new Vector3(0, 2.4f, -3.4f));

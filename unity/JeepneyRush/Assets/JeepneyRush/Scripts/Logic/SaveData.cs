@@ -140,6 +140,18 @@ namespace JeepneyRush.Logic
         public bool notificationsOff, notificationsAsked;
         /// <summary>Jeepney radio station (Logic/Radio; 0 = the route's music).</summary>
         public int radioStation;
+        // ---- tester feedback: guided first ride, tips, review, accessibility, display
+        /// <summary>The guided first ride (Logic/Walkthrough) was finished or skipped / its coins were paid.</summary>
+        public bool walkthroughDone, walkthroughPaid;
+        /// <summary>Settings ▸ How to play: run the guided ride again on the next normal ride.</summary>
+        public bool walkthroughReplay;
+        /// <summary>Feature tips already shown (Logic/FeatureTips ids).</summary>
+        public List<string> seenTips = new List<string>();
+        /// <summary>Day number (LoginStreak.DayNumber) of the last review ask (-1 = never).</summary>
+        public int reviewAskDay = -1;
+        public bool colourBlind, largeText, bigButtons, reduceMotion, batterySaver;
+        /// <summary>Logic.ThemeMode: 0 system, 1 light, 2 dark (menus only).</summary>
+        public int theme;
         // ---- sticker album (offline; online the server keeps it)
         public List<int> albumCards = new List<int>();
         public List<int> albumSets = new List<int>();
@@ -215,6 +227,7 @@ namespace JeepneyRush.Logic
             d.fleetJeepneys ??= new List<string>();
             d.fleetSince ??= new List<long>();
             d.albumCards ??= new List<int>();
+            d.seenTips ??= new List<string>();
             d.albumSets ??= new List<int>();
             d.ownedCosmetics.RemoveAll(id => Customization.Get(id) == null);
             d.looks ??= new List<JeepneyLook>();

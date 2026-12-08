@@ -95,6 +95,7 @@ namespace JeepneyRush
 
         private void OpenGarage()
         {
+            ShowTipOnce("garage");
             _garageIndex = 0;
             for (int i = 0; i < JeepneyCatalog.All.Length; i++) if (JeepneyCatalog.All[i].Id == Services.Save.Data.selectedJeepney) _garageIndex = i;
             _garageUpgrades = false;
@@ -128,6 +129,7 @@ namespace JeepneyRush
             {
                 // the talyer works on the jeepney on the turntable (switch jeepney in the JEEPNEYS tab)
                 Services.Game.Menu?.ShowLivery(JeepneyCatalog.All[_garageIndex].Id);
+                ShowTipOnce("talyer");
                 RefreshTalyer();
                 return;
             }

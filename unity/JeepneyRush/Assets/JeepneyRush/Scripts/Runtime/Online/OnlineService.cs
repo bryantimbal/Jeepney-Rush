@@ -379,6 +379,7 @@ namespace JeepneyRush
                 case "pending": return "Payment pending – it will arrive when Google confirms it.";
                 case "canceled": return "The purchase was cancelled.";
                 case "wrong_account": return "This purchase was made for another account.";
+                case "already_claimed": return "Na-claim na.";
                 case "already_today": return "Daily bonus already claimed today.";
                 case "run_not_found": return "That run can't be doubled any more.";
                 case "streak_not_claimed": return "Claim today's reward first (or it was already doubled).";
@@ -491,6 +492,10 @@ namespace JeepneyRush
             if (r?.snapshot != null) Apply(r.snapshot);
             done?.Invoke(r, err ?? (r != null && !r.ok ? ReasonText(r.reason) : null));
         }
+
+        // ================================================================== guided first ride
+        public void WalkthroughClaim(bool skipped, Action<bool, string, int> done) =>
+            Op("jr_walkthrough_claim", "{\"p_skipped\":" + (skipped ? "true" : "false") + "}", done);
 
         public void StreakSaveWithGems(Action<bool, string> done) => Op("jr_streak_save_gems", "{}", (ok, m, _) => done?.Invoke(ok, m));
 

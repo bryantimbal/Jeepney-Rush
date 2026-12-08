@@ -57,6 +57,7 @@ namespace JeepneyRush
 
         private void OpenCareer()
         {
+            ShowTipOnce("career");
             OpenModal(_career);
             RefreshCareer();
         }

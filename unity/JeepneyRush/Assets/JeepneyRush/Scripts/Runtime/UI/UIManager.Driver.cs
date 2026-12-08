@@ -22,6 +22,7 @@ namespace JeepneyRush
 
         private void OpenDriver()
         {
+            ShowTipOnce("driver");
             if (!_modals.Contains(_driverModal)) OpenModal(_driverModal);
             DrawDriver();
         }

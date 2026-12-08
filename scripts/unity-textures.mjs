@@ -367,6 +367,32 @@ const textures = await page.evaluate(() => {
     const heart = (x, w, fill) => { x.save(); x.translate(w / 2, w / 2 + 6); x.scale(w / 128, w / 128); x.beginPath(); x.moveTo(0, 38); x.bezierCurveTo(-70, -10, -40, -70, 0, -32); x.bezierCurveTo(40, -70, 70, -10, 0, 38); x.closePath(); x.lineWidth = 12; x.strokeStyle = '#1b1033'; x.lineJoin = 'round'; x.stroke(); x.fillStyle = fill; x.fill(); x.fillStyle = 'rgba(255,255,255,0.45)'; x.beginPath(); x.ellipse(-22, -24, 12, 8, -0.6, 0, Math.PI * 2); x.fill(); x.restore(); };
     icon('ui_heart', 128, 128, (x, w) => heart(x, w, '#ff3b4f'));
     icon('ui_heart_empty', 128, 128, (x, w) => heart(x, w, '#5b5470'));
+    // good / bad marks for messages in colour-blind mode (the fonts have no check-mark glyphs)
+    icon('ui_mark_ok', 96, 96, (x) => { x.fillStyle = '#FFFFFF'; x.strokeStyle = '#1b1033'; x.lineWidth = 6; x.beginPath(); x.arc(48, 48, 42, 0, Math.PI * 2); x.fill(); x.stroke(); x.strokeStyle = '#1b1033'; x.lineWidth = 14; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(26, 50); x.lineTo(42, 66); x.lineTo(70, 32); x.stroke(); });
+    icon('ui_mark_bad', 96, 96, (x) => { x.fillStyle = '#1b1033'; x.beginPath(); x.moveTo(48, 4); x.lineTo(92, 48); x.lineTo(48, 92); x.lineTo(4, 48); x.closePath(); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 13; x.lineCap = 'round'; x.beginPath(); x.moveTo(32, 32); x.lineTo(64, 64); x.moveTo(64, 32); x.lineTo(32, 64); x.stroke(); });
+    // Mang Kanor: the old jeepney driver who teaches the first ride (cap, grey moustache, towel on the shoulder)
+    icon('ui_kanor', 256, 256, (x) => {
+      x.lineJoin = 'round'; x.lineCap = 'round';
+      x.fillStyle = '#FCD116'; x.beginPath(); x.arc(128, 128, 124, 0, Math.PI * 2); x.fill();
+      x.save(); x.beginPath(); x.arc(128, 128, 120, 0, Math.PI * 2); x.clip();
+      x.fillStyle = '#0038A8'; x.beginPath(); x.ellipse(128, 262, 112, 70, 0, 0, Math.PI * 2); x.fill();               // shirt
+      x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(52, 214); x.quadraticCurveTo(84, 188, 104, 206); x.lineTo(92, 256); x.lineTo(40, 256); x.closePath(); x.fill(); // towel
+      x.strokeStyle = '#D8D2C4'; x.lineWidth = 4; x.beginPath(); x.moveTo(62, 222); x.lineTo(56, 250); x.moveTo(78, 214); x.lineTo(72, 250); x.stroke();
+      x.fillStyle = '#A86B45'; x.fillRect(108, 168, 40, 36);                                                         // neck
+      x.beginPath(); x.ellipse(128, 128, 58, 66, 0, 0, Math.PI * 2); x.fill();                                        // face
+      x.beginPath(); x.ellipse(70, 132, 12, 18, 0, 0, Math.PI * 2); x.ellipse(186, 132, 12, 18, 0, 0, Math.PI * 2); x.fill(); // ears
+      x.fillStyle = '#CE1126'; x.beginPath(); x.ellipse(128, 82, 66, 34, 0, Math.PI, 0); x.fill();                  // cap
+      x.fillRect(62, 78, 132, 12); x.beginPath(); x.ellipse(150, 90, 70, 14, 0, 0, Math.PI); x.fill();
+      x.fillStyle = '#FCD116'; x.beginPath(); x.arc(128, 64, 9, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#1b1033'; x.beginPath(); x.ellipse(106, 130, 7, 8, 0, 0, Math.PI * 2); x.ellipse(150, 130, 7, 8, 0, 0, Math.PI * 2); x.fill(); // eyes
+      x.strokeStyle = '#E8E8E8'; x.lineWidth = 7; x.beginPath(); x.moveTo(94, 114); x.lineTo(116, 112); x.moveTo(140, 112); x.lineTo(162, 114); x.stroke(); // grey brows
+      x.fillStyle = '#8E5636'; x.beginPath(); x.ellipse(128, 148, 10, 13, 0, 0, Math.PI * 2); x.fill();             // nose
+      x.fillStyle = '#E8E8E8'; x.beginPath(); x.moveTo(96, 166); x.quadraticCurveTo(128, 152, 160, 166); x.quadraticCurveTo(128, 178, 96, 166); x.fill(); // moustache
+      x.strokeStyle = '#5A2A1A'; x.lineWidth = 5; x.beginPath(); x.arc(128, 172, 18, 0.2 * Math.PI, 0.8 * Math.PI); x.stroke(); // smile
+      x.strokeStyle = 'rgba(90,42,26,0.45)'; x.lineWidth = 3; x.beginPath(); x.moveTo(88, 140); x.lineTo(80, 136); x.moveTo(168, 140); x.lineTo(176, 136); x.stroke(); // laugh lines
+      x.restore();
+      x.strokeStyle = '#1b1033'; x.lineWidth = 8; x.beginPath(); x.arc(128, 128, 122, 0, Math.PI * 2); x.stroke();
+    });
     icon('ui_coin', 128, 128, (x) => { const g = x.createRadialGradient(48, 44, 6, 64, 64, 60); g.addColorStop(0, '#fff6b0'); g.addColorStop(0.45, '#ffc928'); g.addColorStop(1, '#c98a00'); x.fillStyle = g; x.beginPath(); x.arc(64, 64, 56, 0, Math.PI * 2); x.fill(); x.lineWidth = 8; x.strokeStyle = '#8a5a00'; x.stroke(); x.fillStyle = '#8a5a00'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `64px ${D}`; x.fillText('1', 64, 70); });
     icon('ui_person', 128, 128, (x) => { x.fillStyle = '#ffd23f'; x.strokeStyle = '#1b1033'; x.lineWidth = 8; x.beginPath(); x.arc(64, 36, 22, 0, Math.PI * 2); x.fill(); x.stroke(); x.beginPath(); x.roundRect(30, 64, 68, 56, 22); x.fill(); x.stroke(); });
     icon('ui_pause', 128, 128, (x) => { x.fillStyle = '#1b1033'; x.beginPath(); x.roundRect(34, 26, 22, 76, 6); x.roundRect(72, 26, 22, 76, 6); x.fill(); });
@@ -745,6 +771,17 @@ const textures = await page.evaluate(() => {
     x.fillStyle = '#FF8C1A'; x.beginPath(); x.roundRect(4, 4, 248, 120, 26); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 8; x.stroke();
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#FFFFFF'; fit(x, 'GAS', 0, 0, 200, 90, (z) => `${z}px ${D}`); x.fillText('GAS', 128, 70);
     save('gas_label', c);
+    // colour-blind stop markers: SAKAY = orange square, BABA = blue diamond (shape + word, not only colour)
+    [c, x] = cv(256, 128);
+    x.fillStyle = '#FF9F1C'; x.beginPath(); x.roundRect(4, 4, 248, 120, 10); x.fill(); x.strokeStyle = '#1b1033'; x.lineWidth = 8; x.stroke();
+    x.fillStyle = '#1b1033'; x.fillRect(20, 40, 46, 46);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1033'; fit(x, 'SAKAY', 0, 0, 160, 80, (z) => `${z}px ${D}`); x.fillText('SAKAY', 158, 70);
+    save('lbl_sakay', c);
+    [c, x] = cv(256, 128);
+    x.fillStyle = '#2B7BFF'; x.beginPath(); x.roundRect(4, 4, 248, 120, 60); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 8; x.stroke();
+    x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(44, 36); x.lineTo(70, 64); x.lineTo(44, 92); x.lineTo(18, 64); x.closePath(); x.fill();
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#FFFFFF'; fit(x, 'BABA', 0, 0, 150, 80, (z) => `${z}px ${D}`); x.fillText('BABA', 160, 70);
+    save('lbl_baba', c);
     // corner tricycle terminal sign (generic TODA, no real association name)
     [c, x] = cv(512, 212);
     x.fillStyle = '#1B263B'; x.fillRect(0, 0, 512, 212); x.fillStyle = '#FCD116'; x.fillRect(0, 0, 512, 16); x.fillRect(0, 196, 512, 16);

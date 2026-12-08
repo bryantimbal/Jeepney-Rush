@@ -26,6 +26,7 @@ namespace JeepneyRush
 
         private void OpenFleet()
         {
+            ShowTipOnce("fleet");
             if (!_modals.Contains(_fleet)) OpenModal(_fleet);
             _fleetBody.Clear();
             _fleetBody.Add(Note("Loading…"));

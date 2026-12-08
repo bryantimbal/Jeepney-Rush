@@ -124,6 +124,9 @@ namespace JeepneyRush
                 tiltRoll = keep.tiltRoll, tiltRollLand = keep.tiltRollLand, tiltRollCal = keep.tiltRollCal, tiltRollLandCal = keep.tiltRollLandCal,
                 tiltAxesKnown = keep.tiltAxesKnown, tiltAxesRotated = keep.tiltAxesRotated,
                 tiltNeutral = keep.tiltNeutral, tiltNeutralLand = keep.tiltNeutralLand, tiltNeutralCal = keep.tiltNeutralCal, tiltNeutralLandCal = keep.tiltNeutralLandCal,
+                walkthroughDone = keep.walkthroughDone, walkthroughPaid = keep.walkthroughPaid, seenTips = keep.seenTips, reviewAskDay = keep.reviewAskDay,
+                colourBlind = keep.colourBlind, largeText = keep.largeText, bigButtons = keep.bigButtons, reduceMotion = keep.reduceMotion,
+                batterySaver = keep.batterySaver, theme = keep.theme,
             };
             Save();
         }

@@ -25,6 +25,7 @@ namespace JeepneyRush
 
         private void OpenLeague()
         {
+            ShowTipOnce("league");
             if (!_modals.Contains(_league)) OpenModal(_league);
             _leagueBody.Clear();
             var o = Services.Online;

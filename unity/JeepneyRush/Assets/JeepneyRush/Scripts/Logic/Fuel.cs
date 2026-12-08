@@ -36,6 +36,8 @@ namespace JeepneyRush.Logic
             Fuel = Math.Max(0f, Fuel - use);
         }
 
+        /// <summary>Sets the tank to a fraction of its capacity (the guided first ride starts half full).</summary>
+        public void SetFraction(float f) => Fuel = Capacity * Math.Max(0f, Math.Min(1f, f));
         public void Add(float litres) => Fuel = Math.Min(Capacity, Fuel + Math.Max(0, litres));
 
         /// <summary>Metres a full tank lasts while always holding GAS (worst case).</summary>

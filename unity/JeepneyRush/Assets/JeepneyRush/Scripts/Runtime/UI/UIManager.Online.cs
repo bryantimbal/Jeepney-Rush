@@ -197,6 +197,7 @@ namespace JeepneyRush
 
         private void OpenAccount()
         {
+            ShowTipOnce("online");
             RefreshAccount();
             OpenModal(_account);
         }

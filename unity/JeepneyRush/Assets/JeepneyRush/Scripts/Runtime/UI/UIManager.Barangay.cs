@@ -41,6 +41,7 @@ namespace JeepneyRush
 
         private void OpenBarangay()
         {
+            ShowTipOnce("barangay");
             _brgyShowBoard = false;
             OpenModal(_brgy);
             LoadBarangay();
