@@ -82,7 +82,8 @@ namespace JeepneyRush
         public static Model Rider(RiderKind k, bool seated) => Get("rider_" + k + (seated ? "_seated" : ""), () => RiderBuilder.Rider(k, seated));
         public static Model Shed() => Get("shed", PropBuilder.WaitingShed);
         public static Model StopSign(int nameIndex) => Get("stopsign" + nameIndex, () => PropBuilder.StopSign(nameIndex));
-        public static Model StopArrow(bool drop) => Get(drop ? "arrow_drop" : "arrow_pick", () => PropBuilder.StopArrow(drop ? "#2BFF88" : "#FFD100"));
+        public static Model StopArrow(bool drop) => Get(drop ? "arrow_drop" : "arrow_pick", () => PropBuilder.StopArrow(drop ? Accessibility.Drop : Accessibility.Pickup));
+        public static Model StopArrowCb(bool drop) => Get(drop ? "arrow_drop_cb" : "arrow_pick_cb", () => PropBuilder.StopArrowCb(drop));
         public static Model Zone(float w, float l) => Get($"zone{w}x{l}", () => PropBuilder.ParaZone(w, l));
         public static Model Chunk(int i) => Chunk(EnvironmentKind.Manila, i);
         public static Model Chunk(EnvironmentKind env, int i) =>
@@ -191,6 +192,8 @@ namespace JeepneyRush
             Shed();
             StopArrow(true);
             StopArrow(false);
+            StopArrowCb(true);
+            StopArrowCb(false);
         }
     }
 }

@@ -48,7 +48,7 @@ namespace JeepneyRush
             _baseFov = Logic.ScreenLayout.ChaseFov(horizontalFov, aspect);
         }
 
-        public void AddShake(float amount) => _shake = Mathf.Max(_shake, amount);
+        public void AddShake(float amount) { if (!UIManager.ReduceMotion) _shake = Mathf.Max(_shake, amount); } // reduce motion: no shake
 
         // Effects never change the view in a single frame (that read as a flicker): an impulse
         // raises a TARGET, the actual value eases toward it (critically damped) and the target
@@ -69,7 +69,7 @@ namespace JeepneyRush
             _tiltTarget *= Mathf.Exp(-dt * 3f);
             if (_kickTarget < 0.01f) _kickTarget = 0f;
         }
-        private static bool Effects => Services.Save == null || Services.Save.Data.cameraEffects;
+        private static bool Effects => Services.Save == null || Services.Save.Data.cameraEffects && !Services.Save.Data.reduceMotion;
 
         public void Snap(Vector3 playerPos)
         {

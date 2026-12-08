@@ -125,7 +125,10 @@ namespace JeepneyRush
         {
             // Android: home button, incoming call, screen off -> pause the run
             if (paused) Pause();
+            ReviewPrompt.MarkRunning(!paused);
         }
+
+        private void OnApplicationQuit() => ReviewPrompt.MarkRunning(false);
 
         private void OnApplicationFocus(bool focus)
         {

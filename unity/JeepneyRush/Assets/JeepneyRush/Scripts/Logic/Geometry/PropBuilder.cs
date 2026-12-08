@@ -406,6 +406,19 @@ namespace JeepneyRush.Logic.Geometry
             return b.Data;
         }
 
+        /// <summary>Colour-blind mode: a bright square frame around the lit RED lamp (shape, not only colour).</summary>
+        public static MeshData SignalSquare()
+        {
+            var b = new MeshBuilder();
+            const string w = "#FFFFFF";
+            float r = 0.26f, t = 0.06f;
+            b.Box("glow", w, r * 2 + t, t, 0.03f, 0, r, -0.06f);
+            b.Box("glow", w, r * 2 + t, t, 0.03f, 0, -r, -0.06f);
+            b.Box("glow", w, t, r * 2, 0.03f, r, 0, -0.06f);
+            b.Box("glow", w, t, r * 2, 0.03f, -r, 0, -0.06f);
+            return b.Data;
+        }
+
         public static MeshData WaitingShed()
         {
             var b = new MeshBuilder();
@@ -446,6 +459,29 @@ namespace JeepneyRush.Logic.Geometry
             var b = new MeshBuilder();
             b.Cylinder("glow", color, 0f, 0.55f, 0.8f, 4, 0, 0, 0, new Rot((float)Math.PI, 0, 0));
             b.Box("glow", color, 0.36f, 0.7f, 0.36f, 0, 0.7f, 0);
+            return b.Data;
+        }
+
+        /// <summary>
+        /// Colour-blind stop marker: shape + word, not only colour. Pickup = orange cube + "SAKAY" plate,
+        /// drop-off = blue diamond (pointing down) + "BABA" plate (Logic/Accessibility colours).
+        /// </summary>
+        public static MeshData StopArrowCb(bool drop)
+        {
+            var b = new MeshBuilder();
+            string color = drop ? Accessibility.DropCb : Accessibility.PickupCb;
+            if (drop)
+            {
+                b.Cylinder("glow", color, 0f, 0.55f, 0.7f, 4, 0, 0, 0, new Rot((float)Math.PI, 0, 0));
+                b.Cylinder("glow", color, 0f, 0.55f, 0.5f, 4, 0, 0, 0);
+            }
+            else b.Box("glow", color, 0.8f, 0.8f, 0.8f, 0, 0.4f, 0);
+            float w = 2.4f, h = 1.2f, y = 1.05f;
+            string tex = drop ? "utexa:lbl_baba" : "utexa:lbl_sakay";
+            b.Quad(tex, new V3(-w / 2, y, -0.02f), new V3(w / 2, y, -0.02f), new V3(w / 2, y + h, -0.02f), new V3(-w / 2, y + h, -0.02f), new V3(0, 0, -1),
+                new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+            b.Quad(tex, new V3(w / 2, y, 0.02f), new V3(-w / 2, y, 0.02f), new V3(-w / 2, y + h, 0.02f), new V3(w / 2, y + h, 0.02f), new V3(0, 0, 1),
+                new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
             return b.Data;
         }
 

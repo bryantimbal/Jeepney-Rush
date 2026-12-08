@@ -102,3 +102,20 @@ namespace Unity.Notifications.Android
     }
     public class PermissionRequest { }
 }
+
+namespace Google.Play.Review
+{
+    public enum ReviewErrorCode { NoError, ErrorRequestingFlow, PlayStoreNotFound, ErrorLaunchingFlow }
+    public class PlayReviewInfo { }
+    public class PlayAsyncOperation<T, E> : UnityEngine.CustomYieldInstruction
+    {
+        public override bool keepWaiting => false;
+        public E Error => default;
+        public T GetResult() => default;
+    }
+    public class ReviewManager
+    {
+        public PlayAsyncOperation<PlayReviewInfo, ReviewErrorCode> RequestReviewFlow() => new PlayAsyncOperation<PlayReviewInfo, ReviewErrorCode>();
+        public PlayAsyncOperation<object, ReviewErrorCode> LaunchReviewFlow(PlayReviewInfo info) => new PlayAsyncOperation<object, ReviewErrorCode>();
+    }
+}

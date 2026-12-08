@@ -36,3 +36,24 @@ Without step 1–2 the game still builds and uses the server backup only.
 In-App Updates only work for an app **installed from Google Play** (use *Internal testing* or
 *Internal app sharing*): install version N from Play, upload N+1, open the game. The server
 backup can be tested in the Editor: set `latest_code` above Player Settings ▸ Bundle Version Code.
+
+# Ratings: Google Play In-App Review (optional)
+
+After a happy moment (new best score, beating a ghost, a new career star) the game may ask for a
+review: at most once every 30 days, only after 5 rides, and never in the session after the app
+crashed (`Logic/ReviewPolicy`, `Runtime/Platform/ReviewPrompt.cs`). Settings ▸ **I-RATE ANG
+JEEPNEY RUSH** always opens the Play Store page.
+
+* **With the plugin**: Google's own review card appears inside the game (Google decides whether
+  it really shows – it is quota-limited, and never shows for apps not installed from Play).
+* **Without it**: a small "Salamat, tsuper!" card with **I-RATE SA GOOGLE PLAY** (opens the store
+  page) and **MAMAYA NA**.
+
+Setup (once, same way as In-App Update above):
+1. Download **Google Play In-App Review** (`com.google.play.review`) from
+   <https://developers.google.com/unity/packages#play_in-app_review> and add it from tarball
+   (then *External Dependency Manager ▸ Android Resolver ▸ Resolve*).
+2. Add the scripting define `JR_PLAY_REVIEW`.
+
+Testing: like In-App Updates, use *Internal testing* / *Internal app sharing*; with a tester
+account the card shows but a submitted review is not published.

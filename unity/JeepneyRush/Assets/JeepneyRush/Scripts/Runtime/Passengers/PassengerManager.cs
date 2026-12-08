@@ -299,6 +299,7 @@ namespace JeepneyRush
                 s.transform.localPosition = p;
                 // green arrow when someone aboard gets off here, yellow when it is a pickup only
                 bool drop = !s.Done && _route.AlightingAt(s.Stop.Id) > 0;
+                if (s.CbShown != UIManager.ColourBlind) s.SetColourBlind(UIManager.ColourBlind);
                 if (s.DropArrow.gameObject.activeSelf != drop) s.DropArrow.gameObject.SetActive(drop);
                 if (s.Arrow.gameObject.activeSelf != (!s.Done && !drop)) s.Arrow.gameObject.SetActive(!s.Done && !drop);
                 var arrowPos = new Vector3(_cfg.LaneX(s.Stop.Lane), 3.2f + Mathf.Sin(_time * 5f) * 0.3f, -half + 2f);

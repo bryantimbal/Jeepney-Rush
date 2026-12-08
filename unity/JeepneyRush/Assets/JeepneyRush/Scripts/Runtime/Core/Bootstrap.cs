@@ -47,6 +47,8 @@ namespace JeepneyRush
             DontDestroyOnLoad(_systems);
             Services.Save = _systems.AddComponent<SaveManager>();
             Services.Save.Load();
+            ReviewPrompt.OnAppStart();
+            GraphicsQuality.ApplyFrameRate(); // battery saver: 30 FPS
             ScreenOrientationControl.Apply((Logic.OrientationMode)Services.Save.Data.orientation);
             Services.Pools = _systems.AddComponent<PoolManager>();
             Services.Scenes = _systems.AddComponent<SceneLoader>();

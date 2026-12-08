@@ -11,6 +11,8 @@ namespace JeepneyRush
         public Intersection Data;
         public TrafficLightCycle Light;
         public GameObject[] Lamps; // per head: red, yellow, green
+        /// <summary>Square frames on the red lamps (colour-blind mode).</summary>
+        public GameObject[] RedMarks;
         public readonly List<Transform> Walkers = new List<Transform>();
         public readonly List<int> WalkerVariants = new List<int>();
         public readonly List<float> WalkerDir = new List<float>();
@@ -57,6 +59,7 @@ namespace JeepneyRush
                 var v = go.AddComponent<IntersectionView>();
                 var lamps = PropBuilder.SignalLamps();
                 v.Lamps = new GameObject[lamps.Length];
+                v.RedMarks = new GameObject[lamps.Length];
                 for (int i = 0; i < lamps.Length; i++)
                 {
                     string c = colors[i % 3];
@@ -64,6 +67,12 @@ namespace JeepneyRush
                     lamp.transform.localPosition = new Vector3(lamps[i].X, lamps[i].Y, lamps[i].Z - 0.01f);
                     lamp.SetActive(false);
                     v.Lamps[i] = lamp;
+                    if (i % 3 == 0)
+                    {
+                        var mark = ModelLibrary.Instantiate(ModelLibrary.Get("lamp_cb_square", PropBuilder.SignalSquare), "CbSquare", lamp.transform, castShadows: false);
+                        mark.SetActive(false);
+                        v.RedMarks[i] = mark;
+                    }
                 }
                 return go;
             }, 1);
@@ -225,6 +234,8 @@ namespace JeepneyRush
                     bool on = TrafficLightRules.LampIndex(c) == k % 3; // lamps are red/yellow/green top to bottom
                     if (c == LightColor.Yellow && k % 3 == 1) on = (_time * 3f) % 1f < 0.8f; // slight flicker so it reads as "changing"
                     if (v.Lamps[k].activeSelf != on) v.Lamps[k].SetActive(on);
+                    var mark = v.RedMarks != null ? v.RedMarks[k] : null;
+                    if (mark != null && mark.activeSelf != UIManager.ColourBlind) mark.SetActive(UIManager.ColourBlind);
                 }
 
                 // the jeepney's front bumper crossing the stop line

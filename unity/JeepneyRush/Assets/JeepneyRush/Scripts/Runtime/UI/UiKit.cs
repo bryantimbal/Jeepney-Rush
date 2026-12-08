@@ -243,6 +243,8 @@ namespace JeepneyRush
         /// <summary>Pop-in scale animation (unscaled time, so it also works while paused).</summary>
         public static void PopIn(VisualElement e, long ms = 260)
         {
+            if (e == null) return;
+            if (UIManager.ReduceMotion) { e.style.scale = new Scale(Vector3.one); e.style.opacity = 1; return; } // reduce motion: no bounce
             e.style.scale = new Scale(new Vector3(0.6f, 0.6f, 1));
             e.style.opacity = 0;
             long start = 0;

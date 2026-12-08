@@ -26,14 +26,36 @@ namespace JeepneyRush
         public float BarkT, SendOffT;
         public int BarkerCalls;
 
+        private GameObject _arrowStd, _arrowCb, _dropStd, _dropCb;
+        /// <summary>Colour-blind markers are showing (Settings ▸ Accessibility).</summary>
+        public bool CbShown { get; private set; }
+
+        public void SetColourBlind(bool cb)
+        {
+            CbShown = cb;
+            _arrowStd.SetActive(!cb); _dropStd.SetActive(!cb);
+            _arrowCb.SetActive(cb); _dropCb.SetActive(cb);
+        }
+
+        /// <summary>The floating arrow: normal (yellow / green) and colour-blind (orange SAKAY / blue BABA) versions.</summary>
+        private static Transform Marker(string name, bool drop, Transform parent, out GameObject std, out GameObject cb)
+        {
+            var holder = new GameObject(name).transform;
+            holder.SetParent(parent, false);
+            std = ModelLibrary.Instantiate(ModelLibrary.StopArrow(drop), "std", holder, castShadows: false);
+            cb = ModelLibrary.Instantiate(ModelLibrary.StopArrowCb(drop), "cb", holder, castShadows: false);
+            return holder;
+        }
+
         public static GameObject Create(float zoneWidth, float zoneLength)
         {
             var root = new GameObject("PassengerStop");
             var v = root.AddComponent<PassengerStopView>();
             v.Shed = ModelLibrary.Instantiate(ModelLibrary.Shed(), "Shed", root.transform).transform;
             v.Zone = ModelLibrary.Instantiate(ModelLibrary.Zone(zoneWidth, zoneLength), "Zone", root.transform, castShadows: false).transform;
-            v.Arrow = ModelLibrary.Instantiate(ModelLibrary.StopArrow(false), "Arrow", root.transform, castShadows: false).transform;
-            v.DropArrow = ModelLibrary.Instantiate(ModelLibrary.StopArrow(true), "DropArrow", root.transform, castShadows: false).transform;
+            v.Arrow = Marker("Arrow", false, root.transform, out v._arrowStd, out v._arrowCb);
+            v.DropArrow = Marker("DropArrow", true, root.transform, out v._dropStd, out v._dropCb);
+            v.SetColourBlind(false);
             var trig = new GameObject("Trigger");
             trig.transform.SetParent(root.transform, false);
             v.Trigger = trig.AddComponent<BoxCollider>();

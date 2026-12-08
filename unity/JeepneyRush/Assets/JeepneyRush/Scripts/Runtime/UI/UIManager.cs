@@ -58,7 +58,7 @@ namespace JeepneyRush
             // each screen is built in isolation: a bug in one must never leave the others
             // stacked on top of each other (HideAll below always runs)
             foreach (var build in new System.Action[] { BuildHud, BuildJuice, BuildMenu, BuildPause, BuildGameOver, BuildSettings, BuildControls,
-                         BuildGarage, BuildMissions, BuildRoutes, BuildCareer, BuildModes, BuildShareCard, BuildStreak, BuildEvent, BuildLeague, BuildFleet, BuildPass, BuildDriver, BuildAlbum, BuildOnline, BuildTip, BuildShop, BuildRevive, BuildConfirm, BuildLoading, BuildSplash, BuildDevSplash, BuildTestScreens })
+                         BuildGarage, BuildMissions, BuildRoutes, BuildCareer, BuildModes, BuildShareCard, BuildStreak, BuildEvent, BuildLeague, BuildFleet, BuildPass, BuildDriver, BuildAlbum, BuildOnline, BuildTip, BuildRate, BuildAccess, BuildShop, BuildRevive, BuildConfirm, BuildLoading, BuildSplash, BuildDevSplash, BuildTestScreens })
             {
                 try { build(); }
                 catch (System.Exception e) { Debug.LogException(e); }
@@ -133,7 +133,7 @@ namespace JeepneyRush
 
         private void HideAll()
         {
-            foreach (var e in new[] { _splash, _dev, _menu, _hud, _pause, _gameOver, _settings, _controls, _garage, _confirm, _loading, _missions, _routes, _account, _ranks, _daily, _shop, _revive, _career, _brief, _modes, _ghost, _brgy, _streak, _event, _league, _fleet, _pass, _driverModal, _album })
+            foreach (var e in new[] { _splash, _dev, _menu, _hud, _pause, _gameOver, _settings, _controls, _garage, _confirm, _loading, _missions, _routes, _account, _ranks, _daily, _shop, _revive, _career, _brief, _modes, _ghost, _brgy, _streak, _event, _league, _fleet, _pass, _driverModal, _album, _rate, _access })
                 if (e != null) e.style.display = DisplayStyle.None;
             _modals.Clear();
         }
@@ -473,6 +473,7 @@ namespace JeepneyRush
             Services.Save.RefreshMissions();
             RefreshMenuTop();
             Show(_menu, true);
+            ApplyAccess(_menu);
             UiKit.PopIn(_menu.Q<Button>());
             // a required update stays in the way until the player updates
             var up = Services.Updates;
@@ -508,6 +509,7 @@ namespace JeepneyRush
             if (m == _settings) SyncToggles();
             Show(m, true);
             _modals.Push(m);
+            ApplyAccess(m);
             UiKit.PopIn(m.Q("card"));
         }
 
@@ -644,6 +646,8 @@ namespace JeepneyRush
             }));
             card.Add(UiKit.Button("CONTROLS & STEERING", OpenControls, UiKit.Yellow, UiKit.Ink, 40, 110));
             card.Add(UiKit.Button("HOW TO PLAY (MANG KANOR)", ReplayTutorial, Color.white, UiKit.Ink, 36, 96));
+            card.Add(UiKit.Button("ACCESSIBILITY & DISPLAY", OpenAccess, Color.white, UiKit.Ink, 36, 96));
+            card.Add(UiKit.Button("I-RATE ANG JEEPNEY RUSH", ReviewPrompt.OpenStore, UiKit.Yellow, UiKit.Ink, 36, 96));
             card.Add(Segmented("Graphics", new[] { "Low", "Medium", "High", "Auto" }, () => d().graphicsQuality, i => { d().graphicsQuality = i; GraphicsQuality.Apply(i); }));
             var rel = ReleaseConfig.Active;
             if (!string.IsNullOrWhiteSpace(rel.privacyPolicyUrl))
@@ -1082,13 +1086,15 @@ namespace JeepneyRush
 
         public void Float(string text, FloatKind kind)
         {
-            foreach (var c in _floats.Children()) if (c is Label same && same.text == text) return; // the same message never stacks
+            foreach (var c in _floats.Children()) { var same = c as Label ?? c.Q<Label>(); if (same != null && same.text == text) return; } // the same message never stacks
             if (_floats.childCount > 3) _floats.RemoveAt(0);
             var color = kind == FloatKind.Good ? UiKit.Hex("#3EE07A") : kind == FloatKind.Bad ? UiKit.Hex("#FF5A5A") : kind == FloatKind.Big ? UiKit.Yellow : UiKit.Yellow;
-            var l = UiKit.Text(text, kind == FloatKind.Big ? 96 : 56, color, true, 3.5f);
-            l.style.whiteSpace = WhiteSpace.Normal;
+            float ts = Services.Save != null ? Accessibility.TextScale(Services.Save.Data.largeText) : 1f;
+            var label = UiKit.Text(text, (kind == FloatKind.Big ? 96 : 56) * ts, color, true, 3.5f);
+            label.style.whiteSpace = WhiteSpace.Normal;
+            label.style.unityTextAlign = TextAnchor.MiddleCenter;
+            var l = MarkFor(kind, label); // colour-blind mode: a check / cross mark in front
             l.style.maxWidth = Length.Percent(92f);
-            l.style.unityTextAlign = TextAnchor.MiddleCenter;
             _floats.Add(l);
             long start = 0;
             l.schedule.Execute(t =>
@@ -1096,6 +1102,7 @@ namespace JeepneyRush
                 if (start == 0) start = t.now;
                 float k = (t.now - start) / 1300f;
                 float sc = k < 0.15f ? Mathf.Lerp(0.4f, 1.15f, k / 0.15f) : k < 0.25f ? Mathf.Lerp(1.15f, 1f, (k - 0.15f) / 0.1f) : 1f;
+                if (ReduceMotion) sc = 1f;
                 l.style.scale = new Scale(new Vector3(sc, sc, 1));
                 l.style.opacity = k < 0.8f ? 1f : Mathf.Clamp01(1 - (k - 0.8f) / 0.2f);
                 l.style.translate = new Translate(0, k > 0.8f ? -(k - 0.8f) * 250f : 0, 0);
@@ -1105,6 +1112,7 @@ namespace JeepneyRush
 
         public void FlashDamage()
         {
+            if (ReduceMotion) return; // no red screen flash
             long start = 0;
             _flash.schedule.Execute(t =>
             {
@@ -1225,7 +1233,10 @@ namespace JeepneyRush
             ClearJuice();
             Show(_hud, false);
             Show(_gameOver, true);
+            ApplyAccess(_gameOver);
             Show(_goBadge, r.NewBestScore);
+            var cr = r.Rewards != null ? r.Rewards.Career : null;
+            ReviewPrompt.MaybeAsk(r.NewBestScore || r.BeatGhost || cr != null && cr.NewMask != 0); // happy moments only
             _goDist.text = $"{Mathf.FloorToInt(r.Distance):N0} m";
             _goCoins.text = $"+{r.Coins:N0}";
             _goPax.text = r.Passengers.ToString();

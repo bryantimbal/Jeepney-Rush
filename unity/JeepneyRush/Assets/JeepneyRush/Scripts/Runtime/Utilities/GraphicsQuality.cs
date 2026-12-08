@@ -46,8 +46,15 @@ namespace JeepneyRush
         /// <summary>Menus don't need 60 fps: halve the rate there to save battery and heat.</summary>
         public static void SetMenuMode(bool menu)
         {
-            Application.targetFrameRate = menu ? 30 : 60;
+            _menu = menu;
+            ApplyFrameRate();
         }
+
+        private static bool _menu = true;
+
+        /// <summary>60 FPS while driving, 30 in menus or with Settings ▸ Battery saver.</summary>
+        public static void ApplyFrameRate() =>
+            Application.targetFrameRate = Logic.Accessibility.Fps(Services.Save != null && Services.Save.Data.batterySaver, _menu);
 
         private static void ApplyLevel(int level)
         {
