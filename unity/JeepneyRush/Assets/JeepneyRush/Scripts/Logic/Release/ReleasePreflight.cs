@@ -16,6 +16,10 @@ namespace JeepneyRush.Logic.Release
         public int TargetSdk;
         public int MinSdk;
         public bool AdsEnabled, UseTestAds;
+        public AdNetwork Network;
+        /// <summary>Unity LevelPlay app key and ad unit ids (Network = LevelPlay).</summary>
+        public string LevelPlayAppKey = "", LpBannerId = "", LpInterstitialId = "", LpRewardedId = "";
+        public bool LevelPlaySymbol;
         public string AdMobAppId = "", BannerId = "", InterstitialId = "", RewardedId = "";
         public bool IapEnabled;
         /// <summary>Scripting define symbols that switch on the real SDK adapters (JR_ADMOB / JR_UNITY_IAP).</summary>
@@ -51,6 +55,7 @@ namespace JeepneyRush.Logic.Release
         private static readonly Regex AppIdRx = new Regex(@"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$");
         private static readonly Regex VersionRx = new Regex(@"^\d+\.\d+\.\d+$");
         private static readonly Regex AdMobAppRx = new Regex(@"^ca-app-pub-\d{16}~\d{10}$");
+        private static readonly Regex IdRx = new Regex(@"^[A-Za-z0-9_\-]{4,64}$");
         private static readonly Regex AdMobUnitRx = new Regex(@"^ca-app-pub-\d{16}/\d{10}$");
 
         public static List<Issue> Check(ReleaseFacts f)
@@ -80,7 +85,16 @@ namespace JeepneyRush.Logic.Release
             else if (f.TargetSdk < PlayNextTargetSdk) Warn($"Target API {f.TargetSdk}: Google Play will soon require {PlayNextTargetSdk}.");
 
             // ---- ads
-            if (f.AdsEnabled)
+            if (f.AdsEnabled && f.Network == AdNetwork.LevelPlay)
+            {
+                if (!IdRx.IsMatch(f.LevelPlayAppKey ?? "")) Err("Monetization: LevelPlay app key is missing – copy it from the LevelPlay dashboard (Apps).");
+                foreach (var (name, id) in new[] { ("Banner", f.LpBannerId), ("Interstitial", f.LpInterstitialId), ("Rewarded", f.LpRewardedId) })
+                    if (!IdRx.IsMatch(id ?? "")) Err($"Monetization: LevelPlay {name} ad unit id is missing – create it in the LevelPlay dashboard (Ad units).");
+                if (!f.LevelPlaySymbol)
+                    Err("Monetization: JR_LEVELPLAY is missing from Player ▸ Android ▸ Scripting Define Symbols – the build would show no ads at all.");
+                Warn("Monetization (LevelPlay): add your own phones as TEST DEVICES in the LevelPlay dashboard – clicking real ads yourself can get the account blocked.");
+            }
+            if (f.AdsEnabled && f.Network == AdNetwork.AdMob)
             {
                 if (f.UseTestAds) Err("Monetization: 'Use Test Ads' is on – a release would show Google test ads and earn nothing.");
                 if ((f.AdMobAppId ?? "").StartsWith(TestAdMobPublisher)) Err("Monetization: AdMob App ID is Google's sample ID – use your own from AdMob.");
@@ -91,7 +105,7 @@ namespace JeepneyRush.Logic.Release
                     else if (!AdMobUnitRx.IsMatch(id ?? "")) Err($"Monetization: {name} unit id '{id}' should look like ca-app-pub-0000000000000000/0000000000.");
                 }
             }
-            if (f.AdsEnabled && !f.AdMobSymbol)
+            if (f.AdsEnabled && f.Network == AdNetwork.AdMob && !f.AdMobSymbol)
                 Err("Monetization: JR_ADMOB is missing from Player ▸ Android ▸ Scripting Define Symbols – the build would show no ads at all.");
             if (f.IapEnabled && !f.IapSymbol)
                 Err("Monetization: JR_UNITY_IAP is missing from Player ▸ Android ▸ Scripting Define Symbols – the shop would say the store isn't set up.");

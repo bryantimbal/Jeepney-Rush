@@ -16,8 +16,20 @@ namespace JeepneyRush
         public const string TestInterstitial = "ca-app-pub-3940256099942544/1033173712";
         public const string TestRewarded = "ca-app-pub-3940256099942544/5224354917";
 
-        [Header("Ads (AdMob)")]
+        [Header("Ads")]
         public bool adsEnabled = true;
+        [Tooltip("LevelPlay = Unity Ads through Unity LevelPlay (needs JR_LEVELPLAY). AdMob = Google AdMob (needs JR_ADMOB).")]
+        public Logic.AdNetwork adNetwork = Logic.AdNetwork.LevelPlay;
+
+        [Header("Unity LevelPlay (Unity Ads)")]
+        [Tooltip("LevelPlay dashboard ▸ Apps ▸ App key")]
+        public string levelPlayAppKey = "";
+        [Tooltip("LevelPlay dashboard ▸ Ad units (Android)")]
+        public string levelPlayBannerId = "";
+        public string levelPlayInterstitialId = "";
+        public string levelPlayRewardedId = "";
+
+        [Header("Google AdMob (used only when Ad Network = AdMob)")]
         [Tooltip("Always use Google's test ad units (development). Untick only for the store release.")]
         public bool useTestAds = true;
         [Tooltip("AdMob App ID (also set in Assets > Google Mobile Ads > Settings).")]

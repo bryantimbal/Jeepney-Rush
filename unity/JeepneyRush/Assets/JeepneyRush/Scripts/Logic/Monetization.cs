@@ -42,6 +42,9 @@ namespace JeepneyRush.Logic
         public static ProductDef Get(string id) => Array.Find(All, p => p.Id == id);
     }
 
+    /// <summary>Which ad network the build uses (MonetizationConfig ▸ Ad Network).</summary>
+    public enum AdNetwork { AdMob, LevelPlay }
+
     public enum RewardedKind { Revive, DoubleCoins, DailyBonus, Trial, StreakDouble, StreakSave }
 
     /// <summary>Per-player ad bookkeeping (saved locally; rewards themselves are granted by the server).</summary>
@@ -114,6 +117,13 @@ namespace JeepneyRush.Logic
         /// signs, so the server can store the reward under the nonce the game later claims.
         /// </summary>
         public static string RewardData(RewardedKind kind, string reference, string nonce) => RewardData(kind, reference) + ":" + nonce;
+
+        /// <summary>
+        /// LevelPlay server parameter "jr=kind:ref:nonce:userId" (arrives as custom_jr in the server
+        /// callback). LevelPlay does not sign custom parameters: the server accepts each event once.
+        /// </summary>
+        public const string LevelPlayParamKey = "jr";
+        public static string LevelPlayParam(string rewardData, string userId) => LevelPlayParamKey + "=" + rewardData + ":" + (userId ?? "");
 
         /// <summary>Claim id for a simulated (development) ad: "test-&lt;id&gt;:kind:ref" (server accepts only if allowed).</summary>
         public static string TestNonce(RewardedKind kind, string reference) => "test-" + Guid.NewGuid().ToString("N") + ":" + RewardData(kind, reference);

@@ -1,6 +1,7 @@
 // Request handlers with injected dependencies (so they can be unit-tested without network).
 import { evaluatePurchase, type FetchFn, type ServiceAccount, accessToken, acknowledge, getProductPurchase } from "./google_play.ts";
 import { parseCustomData, parseSsv, verifySsv, type VerifierKey } from "./admob_ssv.ts";
+import { levelPlayReward, parseLevelPlay, verifyLevelPlay } from "./levelplay_ssv.ts";
 
 export interface Rpc { (fn: string, args: Record<string, unknown>): Promise<{ data: unknown; error: { message: string } | null }> }
 
@@ -63,4 +64,27 @@ export async function handleAdmobSsv(req: Request, d: SsvDeps): Promise<Response
   const { error } = await d.rpc("jr_srv_record_ad_reward", { p_user: p.userId, p_nonce: cd.nonce ?? p.transactionId, p_kind: cd.kind, p_ref: cd.ref, p_test: false });
   if (error) return json(500, { ok: false, reason: "db_error" });
   return json(200, { ok: true });
+}
+
+export interface LevelPlayDeps {
+  privateKey: string;
+  rpc: SsvDeps["rpc"];
+}
+
+const text = (status: number, body: string) => new Response(body, { status, headers: { "content-type": "text/plain" } });
+
+/**
+ * Unity LevelPlay rewarded-ad callback. Answers "<eventId>:OK" once the reward is stored (or can
+ * never be stored) so LevelPlay stops retrying; a database error answers 500 so it retries later.
+ */
+export async function handleLevelPlaySsv(req: Request, d: LevelPlayDeps): Promise<Response> {
+  const p = parseLevelPlay(req.url);
+  if (!p) return text(400, "bad_request");
+  if (!d.privateKey) return text(500, "not_configured");
+  if (!verifyLevelPlay(p, d.privateKey)) return text(403, "bad_signature");
+  const r = levelPlayReward(p);
+  if (!r) return text(200, `${p.eventId}:OK`); // a dashboard test or an unknown reward: acknowledged, nothing granted
+  const { error } = await d.rpc("jr_srv_record_levelplay_reward", { p_event: p.eventId, p_user: r.user, p_nonce: r.nonce, p_kind: r.kind, p_ref: r.ref });
+  if (error) return text(500, "db_error");
+  return text(200, `${p.eventId}:OK`);
 }

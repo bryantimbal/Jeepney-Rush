@@ -427,3 +427,7 @@ verify_jwt = true
 # AdMob calls this without a user token; requests are authenticated by Google's ECDSA signature instead.
 [functions.admob-ssv]
 verify_jwt = false
+
+# Unity LevelPlay calls this without a user token; requests are authenticated by LevelPlay's MD5 signature (secret LEVELPLAY_S2S_KEY).
+[functions.levelplay-ssv]
+verify_jwt = false

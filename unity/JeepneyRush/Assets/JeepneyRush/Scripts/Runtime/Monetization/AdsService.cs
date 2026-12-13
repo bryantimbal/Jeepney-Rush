@@ -36,12 +36,23 @@ namespace JeepneyRush
         {
             _cfg = MonetizationConfig.Active;
             if (!_cfg.adsEnabled) return;
-#if JR_ADMOB && UNITY_ANDROID && !UNITY_EDITOR
-            _p = new AdMobProvider();
-#else
-            if (_cfg.SimulationAllowed) { _p = new SimulatedAdsProvider(); Simulated = true; }
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // the network is chosen in MonetizationConfig ▸ Ad Network; the other one stays switched off
+#if JR_LEVELPLAY
+            if (_cfg.adNetwork == AdNetwork.LevelPlay) _p = new LevelPlayProvider();
 #endif
-            if (_p == null) { Debug.Log("[Ads] no ad provider (install Google Mobile Ads + define JR_ADMOB for real ads)"); return; }
+#if JR_ADMOB
+            if (_cfg.adNetwork == AdNetwork.AdMob) _p = new AdMobProvider();
+#endif
+#endif
+            if (_p == null && _cfg.SimulationAllowed) { _p = new SimulatedAdsProvider(); Simulated = true; }
+            if (_p == null)
+            {
+                Debug.Log(_cfg.adNetwork == AdNetwork.LevelPlay
+                    ? "[Ads] no ad provider (install Ads Mediation (LevelPlay) + define JR_LEVELPLAY for real ads)"
+                    : "[Ads] no ad provider (install Google Mobile Ads + define JR_ADMOB for real ads)");
+                return;
+            }
             _p.Init(_cfg, () => { Debug.Log($"[Ads] ready ({_p.Name})"); ApplyBanner(); });
         }
 

@@ -1,11 +1,17 @@
-# Monetization setup (Phase 4): AdMob + Google Play billing
+# Monetization setup: Unity Ads (LevelPlay) or AdMob + Google Play billing
 
 Out of the box the project **compiles and runs without any ad or store SDK**. In the Editor and in development
 builds you get clearly labelled **TEST AD** and **TEST PURCHASE** screens. Release builds show no ads and no
 store until the steps below are done.
 
+**Ad network switch:** `MonetizationConfig ▸ Ad Network` = **LevelPlay** (Unity Ads, the default) or
+**AdMob**. Only the chosen network is used; the other one's code stays in the project, switched off.
+Everything else (ad rules, No Ads, revive, double coins, daily bonus, streak, server-checked rewards) is the
+same for both. LevelPlay setup: **section 5A**. AdMob: sections 1–5.
+
 ## 1. Unity packages
-1. **Google Mobile Ads Unity plugin 9.x**: download the `.unitypackage` from
+0. **LevelPlay (Unity Ads)** – see section 5A. You don't need step 1 (AdMob) then.
+1. **Google Mobile Ads Unity plugin 9.x** (only for Ad Network = AdMob): download the `.unitypackage` from
    <https://github.com/googleads/googleads-mobile-unity/releases> and import it.
    Then **Assets ▸ Google Mobile Ads ▸ Settings**: set the **Android App ID**. Use the test ID
    `ca-app-pub-3940256099942544~3347511713` until your app is approved.
@@ -65,7 +71,57 @@ acknowledges the purchase (otherwise Google refunds it after 3 days) and calls `
 Each token can only be granted once. Only after the server says yes does the game finish the transaction on
 the phone, so nothing is lost if the app closes halfway.
 
-## 5. AdMob
+## 5A. Unity Ads through Unity LevelPlay (Ad Network = LevelPlay)
+Unity no longer supports the old "Advertisement Legacy" package (direct Unity Ads integration ended
+31 Jan 2026); Unity Ads now runs through **LevelPlay**. Don't install the Advertisement Legacy package.
+
+**In the Unity Cloud dashboard (cloud.unity.com ▸ Grow ▸ LevelPlay):**
+1. **Apps ▸ Add app**: Android, package name `ph.jeepneyrush.game` (if it isn't live on Play yet, add it as
+   not-yet-published). Copy the **App key**.
+2. **Ad units**: create three for that app – **Banner**, **Interstitial**, **Rewarded**. Copy each **ad unit ID**.
+3. **Ad networks / Setup**: make sure **Unity Ads** is switched on for the app (it's the network that
+   pays out; others such as AdMob can be added later as extra demand).
+4. **Test devices**: add your phones (by advertising ID). Never click real ads on a phone that isn't a test device.
+5. **Rewarded server-to-server callback** (Settings / S2S callback for the app): turn it on, set the URL to
+   ```
+   https://<your-ref>.supabase.co/functions/v1/levelplay-ssv?appUserId=[USER_ID]&rewards=[REWARDS]&eventId=[EVENT_ID]
+   ```
+   (LevelPlay adds `timestamp`, `signature` and the game's `custom_jr` parameter itself). Turn on the
+   **signature / private key** option and copy the **private key**.
+6. Supabase (never in the game):
+   ```bash
+   supabase secrets set LEVELPLAY_S2S_KEY=<the private key>
+   supabase functions deploy levelplay-ssv --no-verify-jwt
+   ```
+   and apply the migration `20261213090000_jr_levelplay.sql` (SQL editor).
+
+**In Unity:**
+1. **Window ▸ Package Manager ▸ Unity Registry ▸ Ads Mediation (LevelPlay) ▸ Install** (or Services ▸ Ads
+   Mediation). Then **Assets ▸ External Dependency Manager ▸ Android Resolver ▸ Resolve**. In the LevelPlay
+   network manager, make sure the **Unity Ads** adapter is installed.
+2. **Player ▸ Android ▸ Scripting Define Symbols**: add `JR_LEVELPLAY` and **remove `JR_ADMOB`** (keep
+   `JR_UNITY_IAP`, `JR_NOTIFICATIONS`, ...).
+3. **Resources/MonetizationConfig**: Ad Network = **LevelPlay**, paste the **App Key** and the three
+   **ad unit IDs**. ("Use Test Ads" and the AdMob ids are ignored for LevelPlay.)
+4. **Jeepney Rush ▸ Release ▸ Preflight** checks all of this before a release build.
+
+**Google Play Console:** update **Data safety** (the LevelPlay / Unity Ads SDK collects the advertising ID and
+device info for ads), and list Unity in `app-ads.txt` on your developer website (LevelPlay dashboard shows the
+lines to copy).
+
+**How rewards are checked:** before a rewarded ad the game sets the LevelPlay server parameter
+`jr=kind:ref:claimId:playerId`. After the ad, LevelPlay calls `levelplay-ssv`, which checks LevelPlay's MD5
+signature (timestamp + eventId + userId + rewards + private key), records the reward once per `eventId`
+(LevelPlay's signature doesn't cover custom parameters, so a replayed callback is ignored), and answers
+`<eventId>:OK`. The game then claims it once with `jr_claim_ad_reward`, exactly as with AdMob.
+
+**Not verified here (Unity can't run in this container):** the LevelPlay C# API was compiled against
+stand-ins written from Unity's docs. If the first compile on your PC shows an error in
+`LevelPlayProvider.cs`, it's an API name that differs in your LevelPlay version – a quick fix. Also check the
+first real callback in **Supabase ▸ Edge Functions ▸ levelplay-ssv ▸ Logs**: it must answer `…:OK` (a 403
+means the private key or the signature layout differs).
+
+## 5. AdMob (only when Ad Network = AdMob)
 1. Create the app and three ad units: **Banner**, **Interstitial** and **Rewarded**.
 2. Rewarded unit ▸ **Server-side verification**: callback URL
    `https://<your-ref>.supabase.co/functions/v1/admob-ssv`, then press **Verify URL**. It should return OK.

@@ -119,3 +119,50 @@ namespace Google.Play.Review
         public PlayAsyncOperation<object, ReviewErrorCode> LaunchReviewFlow(PlayReviewInfo info) => new PlayAsyncOperation<object, ReviewErrorCode>();
     }
 }
+
+// Unity LevelPlay ("Ads Mediation", com.unity.services.levelplay) – only the members LevelPlayProvider uses.
+namespace Unity.Services.LevelPlay
+{
+    using System;
+    public class LevelPlayConfiguration { }
+    public class LevelPlayInitError { }
+    public class LevelPlayAdInfo { }
+    public class LevelPlayAdError { }
+    public class LevelPlayReward { }
+    public static class LevelPlay
+    {
+        public static event Action<LevelPlayConfiguration> OnInitSuccess;
+        public static event Action<LevelPlayInitError> OnInitFailed;
+        public static void Init(string appKey, string userId = null) { OnInitSuccess?.Invoke(null); OnInitFailed?.Invoke(null); }
+        public static void SetMetaData(string key, string value) { }
+    }
+    public class LevelPlayBannerAd
+    {
+        public LevelPlayBannerAd(string adUnitId) { }
+        public event Action<LevelPlayAdInfo> OnAdLoaded;
+        public event Action<LevelPlayAdError> OnAdLoadFailed;
+        public void LoadAd() { OnAdLoaded?.Invoke(null); OnAdLoadFailed?.Invoke(null); }
+        public void ShowAd() { }
+        public void HideAd() { }
+        public void DestroyAd() { }
+    }
+    public class LevelPlayInterstitialAd
+    {
+        public LevelPlayInterstitialAd(string adUnitId) { }
+        public event Action<LevelPlayAdInfo> OnAdLoaded, OnAdDisplayed, OnAdClosed;
+        public event Action<LevelPlayAdError> OnAdLoadFailed;
+        public void LoadAd() { OnAdLoaded?.Invoke(null); OnAdDisplayed?.Invoke(null); OnAdClosed?.Invoke(null); OnAdLoadFailed?.Invoke(null); }
+        public bool IsAdReady() => true;
+        public void ShowAd(string placementName = null) { }
+    }
+    public class LevelPlayRewardedAd
+    {
+        public LevelPlayRewardedAd(string adUnitId) { }
+        public event Action<LevelPlayAdInfo> OnAdLoaded, OnAdDisplayed, OnAdClosed;
+        public event Action<LevelPlayAdError> OnAdLoadFailed;
+        public event Action<LevelPlayAdInfo, LevelPlayReward> OnAdRewarded;
+        public void LoadAd() { OnAdLoaded?.Invoke(null); OnAdDisplayed?.Invoke(null); OnAdClosed?.Invoke(null); OnAdLoadFailed?.Invoke(null); OnAdRewarded?.Invoke(null, null); }
+        public bool IsAdReady() => true;
+        public void ShowAd(string placementName = null) { }
+    }
+}

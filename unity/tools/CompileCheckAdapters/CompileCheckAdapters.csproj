@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Compile-checks the AdMob / Unity IAP adapters (JR_ADMOB, JR_UNITY_IAP) against small API
+    Compile-checks the AdMob / LevelPlay / Unity IAP adapters (JR_ADMOB, JR_LEVELPLAY, JR_UNITY_IAP) against small API
     stand-ins (Stubs.cs) written from the public docs of Google Mobile Ads Unity 9.x and Unity IAP
     5.x – the real packages can't be downloaded in CI. It proves the adapters are internally
     consistent; the authoritative check is compiling in Unity with the real packages installed.
@@ -9,7 +9,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>UNITY_2021_3_OR_NEWER;UNITY_ANDROID;JR_ADMOB;JR_UNITY_IAP;JR_NOTIFICATIONS;JR_PLAY_REVIEW</DefineConstants>
+    <DefineConstants>UNITY_2021_3_OR_NEWER;UNITY_ANDROID;JR_ADMOB;JR_UNITY_IAP;JR_NOTIFICATIONS;JR_PLAY_REVIEW;JR_LEVELPLAY</DefineConstants>
     <NoWarn>CS1701;CS1702;CS0618;CS0067</NoWarn>
     <Nullable>disable</Nullable>
   </PropertyGroup>

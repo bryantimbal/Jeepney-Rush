@@ -101,6 +101,28 @@ namespace JeepneyRush.Tests
             Assert.IsEmpty(Errors(f), "not needed when ads / purchases are switched off");
         }
 
+        [Test]
+        public void LevelPlayNeedsItsKeysAndDefine()
+        {
+            var f = Good();
+            f.Network = Logic.AdNetwork.LevelPlay;
+            f.AdMobAppId = f.BannerId = f.InterstitialId = f.RewardedId = ""; f.AdMobSymbol = false; f.UseTestAds = true; // AdMob settings no longer matter
+            f.LevelPlayAppKey = "1a2b3c4d5"; f.LpBannerId = "bnr0abcd1234"; f.LpInterstitialId = "int0abcd1234"; f.LpRewardedId = "rwd0abcd1234"; f.LevelPlaySymbol = true;
+            Assert.IsEmpty(Errors(f));
+            Assert.That(ReleasePreflight.Check(f).Select(i => i.Message), Has.Some.Contains("TEST DEVICES"));
+            f.LevelPlayAppKey = ""; f.LpRewardedId = " "; f.LevelPlaySymbol = false;
+            var e = Errors(f);
+            Assert.That(e, Has.Some.Contains("app key"));
+            Assert.That(e, Has.Some.Contains("Rewarded"));
+            Assert.That(e, Has.Some.Contains("JR_LEVELPLAY"));
+        }
+
+        [Test]
+        public void LevelPlayServerParameter()
+        {
+            Assert.AreEqual("jr=revive:r1:n1:u1", Logic.AdPolicy.LevelPlayParam(Logic.AdPolicy.RewardData(Logic.RewardedKind.Revive, "r1", "n1"), "u1"));
+        }
+
         private static string Jwt(string role)
         {
             string B64(string s) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(s)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
