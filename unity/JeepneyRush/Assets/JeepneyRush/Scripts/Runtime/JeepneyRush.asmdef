@@ -1,7 +1,7 @@
 {
     "name": "JeepneyRush",
     "rootNamespace": "JeepneyRush",
-    "references": ["JeepneyRush.Logic", "Unity.InputSystem"],
+    "references": ["JeepneyRush.Logic", "Unity.InputSystem", "Unity.LevelPlay"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
