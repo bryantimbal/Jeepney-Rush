@@ -70,6 +70,11 @@ do $$ declare r jsonb; c0 int; begin
   begin perform jr_private.career_apply(auth.uid(), '{}'::jsonb); assert false, 'private';
   exception when insufficient_privilege then null; end;
   assert (select count(*) from public.jr_career) = 3, 'player reads own career rows';
+  -- grace rule: a player on the previous app arrives at the OLD terminal (c1s1 was 800 m) and still gets the finish star
+  r := pg_temp.mrun('k-grace-old', 'c1s1', 0, 805, 10, 0, 0);
+  assert (r->'career'->>'mask')::int & 1 = 1, 'old app length still reaches the terminal: ' || (r->'career')::text;
+  r := pg_temp.mrun('k-grace-short', 'c1s1', 0, 700, 10, 0, 0);
+  assert (r->'career'->>'mask')::int = 0, 'shorter than the old length is still no terminal';
   raise notice 'ok  career: terminal required, boundary + goal stars, unlock order, license rewards, replay-safe';
 end $$;
 reset role;
@@ -79,4 +84,13 @@ do $$ begin
   assert (select sum(amount) from public.jr_transactions where user_id = 'dddddddd-0000-0000-0000-00000000000a' and currency = 'coins')
        = (select coins from public.jr_profiles where user_id = 'dddddddd-0000-0000-0000-00000000000a'), 'coins ledger balances';
   raise notice 'ok  career: ledger balances';
+end $$;
+reset role;
+do $$ declare s public.jr_catalog_career; begin
+  select * into s from public.jr_catalog_career where id = 'c1s1';
+  assert jr_private.career_terminal_length(s) = 800, 'grace: old terminal counts';
+  update jr_private.career_legacy_length set length = 1000000;
+  assert jr_private.career_terminal_length(s) = s.length, 'grace ended: only the new length counts';
+  update jr_private.career_legacy_length l set length = v.len from (values ('c1s1', 800)) v(id, len) where l.shift_id = v.id;
+  raise notice 'ok  career grace: old app length accepted, can be switched off';
 end $$;

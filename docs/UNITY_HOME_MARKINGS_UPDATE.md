@@ -74,8 +74,14 @@ While on a box, the BRAKE button turns yellow, reads **PARA!**, and pulses (no p
 - Fares unchanged (flat 5 coins, student ×0.8).
 
 ### Release order
-1. Apply `supabase/migrations/20261219192148_jr_catalog.sql` in the Supabase SQL editor FIRST (new career lengths and mission pools).
+1. In the Supabase SQL editor, run these FIRST, in this order:
+   - `supabase/migrations/20261219192148_jr_catalog.sql` (new career lengths and mission pools)
+   - `supabase/migrations/20261219193000_jr_career_grace.sql` (grace rule: players still on the previous app finish career shifts at the old, shorter length and still get their stars)
 2. Then build and release the client.
+
+To end the grace period later (once most players have updated), run in the SQL editor:
+`update jr_private.career_legacy_length set length = 1000000;`
+Optionally raise `min_code` in `jr_app_release` at the same time so the remaining old apps are asked to update.
 
 Your local `Resources/GameBalance.asset` upgrades itself (balance v5) if it still has the old default spacing/fuel values; values you changed by hand are left alone.
 Daily ghosts recorded before the update may not line up with the new road on release day.
