@@ -637,6 +637,7 @@ namespace JeepneyRush
             card.Add(Toggle("Music", () => d().music, v => { d().music = v; Services.Audio.ApplySettings(); }));
             card.Add(Toggle("Sound effects", () => d().sfx, v => { d().sfx = v; Services.Audio.ApplySettings(); }));
             card.Add(Toggle("Patok sound trip", () => d().soundTrip, v => d().soundTrip = v));
+            card.Add(OwnMusicToggle(d));
             card.Add(Toggle("Vibration", () => d().vibration, v => { d().vibration = v; if (v) Haptics.Pulse(80); })); // a test buzz when switched on
             card.Add(Toggle("Reminders", () => !d().notificationsOff, v => d().notificationsOff = !v));
             card.Add(Segmented("Screen", new[] { "Portrait", "Landscape", "Auto-rotate" }, () => d().orientation, i =>
@@ -1157,7 +1158,20 @@ namespace JeepneyRush
             card.Add(Toggle("Music", () => d().music, v => { d().music = v; Services.Audio.ApplySettings(); }));
             card.Add(Toggle("Sound effects", () => d().sfx, v => { d().sfx = v; Services.Audio.ApplySettings(); }));
             card.Add(Toggle("Patok sound trip", () => d().soundTrip, v => d().soundTrip = v));
+            card.Add(OwnMusicToggle(d));
         }
+
+        /// <summary>
+        /// "Sariling tugtog": the game music goes quiet so the player's own music app (Spotify,
+        /// YouTube Music...) keeps playing; sound effects stay on. Same as the radio's last station.
+        /// </summary>
+        private VisualElement OwnMusicToggle(System.Func<SaveData> d) =>
+            Toggle("Sariling tugtog (your own music app)", () => Radio.Silent(d().radioStation), v =>
+            {
+                d().radioStation = v ? Radio.OwnMusic : 0;
+                Services.Save.Save();
+                Services.Audio.SetRadio(d().radioStation, true);
+            });
 
         // ======================================================================= game over
         private Label _goScore, _goDist, _goCoins, _goPax, _goBest, _goBadge, _goDelivered, _goReason, _goRating;

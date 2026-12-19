@@ -22,7 +22,8 @@ namespace JeepneyRush
         private float _speed, _musicLevel = 0.55f;
         private bool _fading;
         private readonly AudioClip[] _runMusicByRoute = new AudioClip[JeepneyRush.Logic.Environments.All.Length];
-        private AudioClip _runMusic => _radio > 0 && _radioClips[_radio] != null ? _radioClips[_radio]
+        private AudioClip _runMusic => _radio == JeepneyRush.Logic.Radio.Folk ? FolkClip()
+            : _radio > 0 && _radioClips[_radio] != null ? _radioClips[_radio]
             : _soundTripOn && _soundTrip != null ? _soundTrip : _runMusicByRoute[Mathf.Clamp(_route, 0, _runMusicByRoute.Length - 1)];
         private readonly AudioClip[] _radioClips = new AudioClip[JeepneyRush.Logic.Radio.Stations];
         private int _radio;
@@ -31,9 +32,53 @@ namespace JeepneyRush
         public void SetRadio(int station, bool playNow)
         {
             _radio = Mathf.Clamp(station, 0, JeepneyRush.Logic.Radio.Stations - 1);
-            if (playNow) PlayMusic(true);
+            if (playNow) PlayMusic(_wantRunMusic ?? true);
         }
         public int RadioStation => _radio;
+
+        /// <summary>"Sariling tugtog": the game plays no music so the player's own music app keeps playing.</summary>
+        public bool OwnMusic => JeepneyRush.Logic.Radio.Silent(_radio);
+
+        // ---- folk remix playlist (Resources/Music, streamed; procedural OPM station if the clips are missing)
+        private AudioClip[] _folkClips;
+        private int _folkTrack, _folkVersion;
+
+        /// <summary>"NOW PLAYING" text of the folk track that just started (empty when none).</summary>
+        public string FolkNowPlaying { get; private set; } = "";
+        /// <summary>Changes every time a new folk track starts (the HUD shows <see cref="FolkNowPlaying"/>).</summary>
+        public int FolkVersion => _folkVersion;
+
+        private void LoadFolk()
+        {
+            var tracks = JeepneyRush.Logic.Radio.FolkTracks;
+            _folkClips = new AudioClip[tracks.Length];
+            for (int i = 0; i < tracks.Length; i++) _folkClips[i] = Resources.Load<AudioClip>("Music/" + tracks[i].Resource);
+        }
+
+        private bool IsFolk(AudioClip c)
+        {
+            if (c == null || _folkClips == null) return false;
+            foreach (var f in _folkClips) if (f == c) return true;
+            return false;
+        }
+
+        private AudioClip FolkClip()
+        {
+            if (_folkClips == null) return _radioClips[1];
+            for (int k = 0; k < _folkClips.Length; k++)
+            {
+                int i = (_folkTrack + k) % _folkClips.Length;
+                if (_folkClips[i] != null) { _folkTrack = i; return _folkClips[i]; }
+            }
+            return _radioClips[1]; // no remix clips in the build: the OPM station's original music instead
+        }
+
+        private void AnnounceFolk(AudioClip clip)
+        {
+            if (!IsFolk(clip)) return;
+            FolkNowPlaying = JeepneyRush.Logic.Radio.NowPlaying(JeepneyRush.Logic.Radio.FolkTracks[_folkTrack]);
+            _folkVersion++;
+        }
         private int _route;
         private AudioSource _musicA, _musicB, _engineSrc, _rainSrc;
         private EngineAudio _engineAudio;
@@ -124,6 +169,7 @@ namespace JeepneyRush
             progress?.Invoke(++done / (float)total);
             yield return null;
             _radioClips[3] = Clip("RadioNews", MusicComposer.RenderNewsBed(), true);
+            LoadFolk();
             progress?.Invoke(++done / (float)total);
             yield return null;
             for (int e = 0; e < _runMusicByRoute.Length; e++)
@@ -134,6 +180,8 @@ namespace JeepneyRush
             }
             progress?.Invoke(1);
             Loaded = true;
+            if (Services.Save != null && Services.Save.Data != null)
+                _radio = Mathf.Clamp(Services.Save.Data.radioStation, 0, JeepneyRush.Logic.Radio.Stations - 1);
             ApplySettings();
             if (_wantRunMusic.HasValue) PlayMusic(_wantRunMusic.Value);
         }
@@ -204,16 +252,29 @@ namespace JeepneyRush
         public void PlayMusic(bool run)
         {
             _wantRunMusic = run; // remembered so music starts as soon as loading finishes
+            if (OwnMusic) { FadeOutMusic(); return; } // sariling tugtog: leave the air to the player's own music app
             var clip = run ? _runMusic : _menuMusic;
             if (clip == null) return;
             if (_musicA.clip == clip && _musicA.isPlaying) return;
             // crossfade: B becomes the new A
             (_musicA, _musicB) = (_musicB, _musicA);
             _musicA.clip = clip;
+            _musicA.loop = !IsFolk(clip); // folk remixes play as a playlist, one after another
             _musicA.volume = 0f;
             _musicA.Play();
+            AnnounceFolk(clip);
             if (_fade != null) StopCoroutine(_fade);
             _musicLevel = clip == _soundTrip ? 0.7f : 0.55f;
+            _fade = StartCoroutine(Fade());
+        }
+
+        private void FadeOutMusic()
+        {
+            if (!_musicA.isPlaying && !_musicB.isPlaying) return;
+            (_musicA, _musicB) = (_musicB, _musicA);
+            _musicA.Stop();
+            _musicA.clip = null;
+            if (_fade != null) StopCoroutine(_fade);
             _fade = StartCoroutine(Fade());
         }
 
@@ -281,6 +342,14 @@ namespace JeepneyRush
             {
                 float target = Mathf.Lerp(0.5f, 0.95f, Mathf.Clamp01(_speed / 14f));
                 _musicA.volume = Mathf.MoveTowards(_musicA.volume, target, Time.unscaledDeltaTime * 0.6f);
+            }
+            // folk playlist: when a remix ends, the next one starts
+            if (!_fading && _musicA != null && !_musicA.loop && _musicA.clip != null && !_musicA.isPlaying && !AudioListener.pause
+                && _wantRunMusic == true && _radio == JeepneyRush.Logic.Radio.Folk && IsFolk(_musicA.clip))
+            {
+                _folkTrack = JeepneyRush.Logic.Radio.NextTrack(_folkTrack, _folkClips.Length);
+                _musicA.clip = null; // so PlayMusic doesn't think it is already playing
+                PlayMusic(true);
             }
             _rainSrc.volume = Mathf.MoveTowards(_rainSrc.volume, _rainTarget * 0.55f, Time.unscaledDeltaTime * 0.4f);
             if (_rainTarget <= 0 && _rainSrc.isPlaying && _rainSrc.volume <= 0.001f) _rainSrc.Stop();

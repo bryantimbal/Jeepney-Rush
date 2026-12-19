@@ -95,6 +95,8 @@ namespace JeepneyRush.EditorTools
             PlayerSettings.Android.renderOutsideSafeArea = true;
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = false;
+            // "Sariling tugtog": the player's own music app keeps playing while the game runs
+            PlayerSettings.muteOtherAudioSources = false;
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
             if (PlayerSettings.Android.bundleVersionCode < 1) PlayerSettings.Android.bundleVersionCode = 1;
             AppIcons.Apply(); // default + Android adaptive/round/legacy icons

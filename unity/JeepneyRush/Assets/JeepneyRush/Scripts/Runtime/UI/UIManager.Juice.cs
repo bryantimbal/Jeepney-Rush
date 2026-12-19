@@ -563,7 +563,7 @@ namespace JeepneyRush
             d.radioStation = Radio.Next(d.radioStation);
             Services.Save.Save();
             Services.Audio.SetRadio(d.radioStation, true);
-            Float(Radio.Names[d.radioStation], FloatKind.Info);
+            Float(Radio.Silent(d.radioStation) ? Radio.Names[d.radioStation] + " · PATUGTOGIN ANG SARILI MONG MUSIC APP" : Radio.Names[d.radioStation], FloatKind.Info);
             Services.Game.Session?.RadioChanged();
         }
 

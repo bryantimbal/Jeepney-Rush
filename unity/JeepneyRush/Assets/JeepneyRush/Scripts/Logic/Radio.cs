@@ -7,13 +7,42 @@ namespace JeepneyRush.Logic
     /// original stations. While a station plays, the DJ's lines (jokes, shout-outs and traffic reports
     /// made from the route, time and weather) scroll on the HUD every <see cref="TalkEvery"/> seconds.
     /// All music is original; the DJ speaks in text (no recorded voices).
+    /// Station 4 plays our own remixes of public-domain Filipino folk songs (new arrangements made
+    /// for the game). Station 5, "Sariling tugtog", turns the game music off so the player's own
+    /// music app (Spotify, YouTube Music...) keeps playing underneath the sound effects.
     /// </summary>
     public static class Radio
     {
-        public const int Stations = 4;
+        public const int Stations = 6;
+        public const int Folk = 4, OwnMusic = 5;
         public const float TalkEvery = 24f;
 
-        public static readonly string[] Names = { "MUSIKA NG RUTA", "DZJR 99.1 · OPM", "JEEP FM 101.5", "RADYO PASADA 1020 AM" };
+        public static readonly string[] Names = { "MUSIKA NG RUTA", "DZJR 99.1 · OPM", "JEEP FM 101.5", "RADYO PASADA 1020 AM",
+                                                  "KATUTUBO FM 88.8 · FOLK REMIX", "SARILING TUGTOG" };
+
+        /// <summary>A folk remix: the clip in Resources/Music, its title and the style of our arrangement.</summary>
+        public readonly struct Track
+        {
+            public readonly string Resource, Title, Style;
+            public Track(string resource, string title, string style) { Resource = resource; Title = title; Style = style; }
+        }
+
+        /// <summary>The melodies are traditional (public domain); the arrangements and recordings are the game's own.</summary>
+        public static readonly Track[] FolkTracks =
+        {
+            new Track("folk_bahay_kubo_budots", "Bahay Kubo", "Budots Remix"),
+            new Track("folk_leron_leron_acoustic", "Leron Leron Sinta", "Acoustic"),
+        };
+
+        public const string Credit = "Traditional · arr. Jeepney Rush";
+
+        public static string NowPlaying(Track t) => $"NOW PLAYING: {t.Title} ({t.Style}) · {Credit}";
+
+        /// <summary>Next track of the folk playlist (wraps around; 0 when there are none).</summary>
+        public static int NextTrack(int current, int count) => count <= 0 ? 0 : (current + 1 + count) % count;
+
+        /// <summary>True for stations that play no game music at all.</summary>
+        public static bool Silent(int station) => station == OwnMusic;
 
         public static int Next(int station) => (station + 1) % Stations;
 
@@ -33,6 +62,14 @@ namespace JeepneyRush.Logic
             "Ang tunay na budol? Yung \"isang sakay na lang\" pero apat pa ang sumakay!",
             "Paalala: ang busina ay para sa pag-iingat, hindi para sa pagkanta. Pero sige, isa pa!",
         };
+        private static readonly string[] FolkLines =
+        {
+            "KATUTUBO FM! Mga awit ng lolo't lola, bagong tunog para sa kalsada!",
+            "Sino'ng kumanta nito noong elementarya? Taas ang kamay... pero hawak pa rin ang manibela!",
+            "Lumang kanta, bagong indak! Budots man o acoustic, Pinoy na Pinoy!",
+            "Paalala mula sa Bahay Kubo: kumain ng gulay para malakas sa biyahe!",
+            "Shout-out sa mga guro ng MAPEH! Ito ang mga kantang itinuro n'yo, ni-remix namin!",
+        };
         private static readonly string[] Jokes =
         {
             "Bakit malungkot ang jeep? Kasi lagi siyang iniiwan sa terminal.",
@@ -49,6 +86,7 @@ namespace JeepneyRush.Logic
                 case 1: return Lines.Pick(Opm, rng);
                 case 2: return rng.Next() < 0.35 ? Lines.Pick(Jokes, rng) : Lines.Pick(Jams, rng);
                 case 3: return rng.Next() < 0.6 ? Traffic(env, hour, raining, jam, rng) : Lines.Pick(Jokes, rng);
+                case Folk: return rng.Next() < 0.25 ? Lines.Pick(Jokes, rng) : Lines.Pick(FolkLines, rng);
                 default: return null;
             }
         }

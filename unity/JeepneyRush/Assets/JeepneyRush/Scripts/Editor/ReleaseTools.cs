@@ -95,6 +95,8 @@ namespace JeepneyRush.EditorTools
             PlayerSettings.SetStackTraceLogType(LogType.Assert, StackTraceLogType.ScriptOnly);
             PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26;
             EditorUserBuildSettings.development = false;
+            // "Sariling tugtog": the player's own music app keeps playing while the game runs
+            PlayerSettings.muteOtherAudioSources = false;
             EnableSymbols();
             string iconProblem = AppIcons.Apply();
             if (iconProblem != null) Debug.LogWarning("[Jeepney Rush] " + iconProblem);

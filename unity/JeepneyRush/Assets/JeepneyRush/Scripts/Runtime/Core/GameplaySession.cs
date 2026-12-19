@@ -1373,9 +1373,16 @@ namespace JeepneyRush
         /// <summary>The player switched station: the new DJ says hello soon.</summary>
         public void RadioChanged() => _radioT = 2.5f;
 
+        private int _folkSeen = -1;
+
         private void UpdateRadio(float dt)
         {
             int st = Services.Audio.RadioStation;
+            if (st == Radio.Folk && Services.Audio.FolkVersion != _folkSeen)
+            {   // a new folk remix started: show its title and credit
+                _folkSeen = Services.Audio.FolkVersion;
+                if (!string.IsNullOrEmpty(Services.Audio.FolkNowPlaying)) { Services.UI.SetRadioLine(Services.Audio.FolkNowPlaying); _radioT = Mathf.Max(_radioT, 10f); return; }
+            }
             if (st <= 0 || (_radioT -= dt) > 0) return;
             _radioT = Radio.TalkEvery * Random.Range(0.8f, 1.25f);
             string line = Radio.Line(st, _env, _hour, _weather.Wetness > 0.3f, _jam, _radioRng);
