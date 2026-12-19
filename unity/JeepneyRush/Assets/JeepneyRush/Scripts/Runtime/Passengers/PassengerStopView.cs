@@ -53,6 +53,7 @@ namespace JeepneyRush
             var v = root.AddComponent<PassengerStopView>();
             v.Shed = ModelLibrary.Instantiate(ModelLibrary.Shed(), "Shed", root.transform).transform;
             v.Zone = ModelLibrary.Instantiate(ModelLibrary.Zone(zoneWidth, zoneLength), "Zone", root.transform, castShadows: false).transform;
+            v.Zone.gameObject.AddComponent<RoadDecal>().Root = root.transform; // the paint follows hills and bends
             v.Arrow = Marker("Arrow", false, root.transform, out v._arrowStd, out v._arrowCb);
             v.DropArrow = Marker("DropArrow", true, root.transform, out v._dropStd, out v._dropCb);
             v.SetColourBlind(false);

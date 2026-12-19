@@ -64,6 +64,20 @@ namespace JeepneyRush.Tests
         }
 
         [Test]
+        public void MarkingsCanFollowTheRoad()
+        {
+            // long flat paint is cut into ~1 m rows so RoadDecal can bend it onto hills and curves
+            var zone = JeepneyRush.Logic.Geometry.PropBuilder.ParaZone(2.7f, 16f);
+            int paintVerts = 0;
+            foreach (var p in zone.Positions) if (Math.Abs(p.Y) < 0.001f && Math.Abs(p.Z) <= 8.001f) paintVerts++;
+            Assert.GreaterOrEqual(paintVerts, 17 * 2, "a row of vertices at least every metre");
+            CollectionAssert.Contains(zone.SubmeshKeys, "glow", "self-lit studs and chevrons");
+            var pad = JeepneyRush.Logic.Geometry.PropBuilder.GasPad(3.2f, 2.7f, 14f);
+            CollectionAssert.IsSupersetOf(pad.SubmeshKeys, new[] { "bubble", "glow", "utexa:gas_label" });
+            CollectionAssert.DoesNotContain(JeepneyRush.Logic.Geometry.PropBuilder.GasStation(3.2f, 2.7f, 14f).SubmeshKeys, "bubble", "the pad is its own mesh now");
+        }
+
+        [Test]
         public void HardStopCostsLittle()
         {
             Assert.Less(DriverRating.Delta(RatingEvent.HardStop), 0f);

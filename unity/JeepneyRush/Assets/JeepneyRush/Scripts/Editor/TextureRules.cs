@@ -17,7 +17,7 @@ namespace JeepneyRush.EditorTools
         private static readonly string[] Tiled = { "road", "sidewalk", "curb", "facade", "grass", "sand", "road_dirt", "dirt", "curb_dirt" };
 
         /// <summary>Bump when the rules change: Unity then re-imports every texture with the new rules.</summary>
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         private void OnPreprocessTexture()
         {
@@ -26,7 +26,9 @@ namespace JeepneyRush.EditorTools
         }
 
         /// <summary>Text, logos and UI need sharp edges; photos/patterns compress harder.</summary>
-        public static bool IsSharp(string name) =>
+        public static bool IsRoadPaint(string name) => name == "para_zone" || name == "gas_label";
+
+        public static bool IsSharp(string name) => IsRoadPaint(name) ||
             name.StartsWith("ui_") || name.StartsWith("stop_") || name.EndsWith("_sign") || name.EndsWith("_label") || name.EndsWith("_fascia")
             || name == "logo" || name == "ninjatech_logo" || name == "shop_signs" || name.StartsWith("jeepney_sign") || name.StartsWith("dash_");
 
@@ -44,8 +46,10 @@ namespace JeepneyRush.EditorTools
             // UI icons are drawn near their real size; the logos are drawn smaller on lower-res phones, so they get mipmaps
             imp.mipmapEnabled = !ui || bigLogo;
             imp.wrapMode = Tiled.Contains(name) ? UnityEngine.TextureWrapMode.Repeat : UnityEngine.TextureWrapMode.Clamp;
-            imp.filterMode = UnityEngine.FilterMode.Bilinear;
-            imp.anisoLevel = name == "road" ? 4 : 1;
+            // road paint is seen at a grazing angle: trilinear + strong anisotropic filtering keeps it from blurring away
+            bool roadPaint = IsRoadPaint(name);
+            imp.filterMode = roadPaint ? UnityEngine.FilterMode.Trilinear : UnityEngine.FilterMode.Bilinear;
+            imp.anisoLevel = roadPaint ? 9 : name == "road" ? 4 : 1;
             imp.maxTextureSize = name == "ui_splash_bg" ? 1024 : 2048;
             imp.textureCompression = ui ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
 

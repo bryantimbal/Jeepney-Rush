@@ -160,6 +160,47 @@ namespace JeepneyRush.Logic.Geometry
         }
 
         /// <summary>
+        /// The refuelling pad painted in the lane: dashed white border, translucent orange fill (in
+        /// ~1 m rows so it follows hills and bends), glowing chevrons, "GAS" on the road and arrows before it.
+        /// </summary>
+        public static MeshData GasPad(float laneX, float laneWidth, float padLength)
+        {
+            var b = new MeshBuilder();
+            const string orange = "#FF8C1A", white = "#F4F4F0";
+            // ---- pad in the lane: dashed white border + orange chevrons
+            float hx = laneWidth / 2f, hz = padLength / 2f;
+            for (float z = -hz; z < hz; z += 1.6f)
+                foreach (float sx in new[] { -1f, 1f })
+                    b.Box("paint", white, 0.14f, 0.012f, 0.9f, laneX + sx * (hx - 0.07f), 0.008f, z + 0.45f);
+            foreach (float z in new[] { -hz, hz }) b.Box("paint", white, laneWidth, 0.012f, 0.16f, laneX, 0.008f, z);
+            // translucent orange fill + glowing chevrons: the pad reads from far away, day and night
+            int rows = Math.Max(1, (int)Math.Ceiling(padLength - 0.3f));
+            float fw = (laneWidth - 0.3f) / 2f, fl = padLength - 0.3f;
+            for (int i = 0; i < rows; i++)
+            {
+                float z0 = -fl / 2f + fl * i / rows, z1 = -fl / 2f + fl * (i + 1) / rows;
+                b.QuadColor("bubble", orange, new V3(laneX - fw, 0.005f, z0), new V3(laneX + fw, 0.005f, z0), new V3(laneX + fw, 0.005f, z1), new V3(laneX - fw, 0.005f, z1), V3.Up);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float z = -hz + 4.6f + i * (padLength - 6.8f) / 3f;
+                b.Box("glow", orange, 1.1f, 0.012f, 0.26f, laneX - 0.42f, 0.011f, z, new Rot(0, -0.6f, 0));
+                b.Box("glow", orange, 1.1f, 0.012f, 0.26f, laneX + 0.42f, 0.011f, z, new Rot(0, 0.6f, 0));
+            }
+            // "GAS" painted on the road: on the pad, and an arrow + GAS ~15 m before it
+            RoadLabel(b, laneX, -hz + 1.6f, laneWidth - 0.6f);
+            RoadLabel(b, laneX, -hz - 15f, laneWidth - 0.6f);
+            for (int i = 0; i < 3; i++)
+            {
+                float z = -hz - 11.5f + i * 3.2f;
+                b.Box("glow", orange, 0.18f, 0.012f, 1.4f, laneX, 0.011f, z);                                     // arrow shaft
+                b.Box("glow", orange, 0.9f, 0.012f, 0.22f, laneX - 0.3f, 0.011f, z + 0.62f, new Rot(0, -0.75f, 0)); // arrow head
+                b.Box("glow", orange, 0.9f, 0.012f, 0.22f, laneX + 0.3f, 0.011f, z + 0.62f, new Rot(0, 0.75f, 0));
+            }
+            return b.Data;
+        }
+
+        /// <summary>
         /// Christmas decoration across the road: a wire between two poles with hanging parols and a
         /// string of coloured lights (variant 0..2 changes the colours).
         /// </summary>
@@ -230,30 +271,8 @@ namespace JeepneyRush.Logic.Geometry
             var b = new MeshBuilder();
             float rw = SceneryBuilder.RoadHalfWidth, sh = SceneryBuilder.SidewalkHeight;
             const string teal = "#0E7C86", orange = "#FF8C1A", white = "#F4F4F0", grey = "#8E9499";
-            // ---- pad in the lane: dashed white border + orange chevrons
-            float hx = laneWidth / 2f, hz = padLength / 2f;
-            for (float z = -hz; z < hz; z += 1.6f)
-                foreach (float sx in new[] { -1f, 1f })
-                    b.Box("paint", white, 0.14f, 0.012f, 0.9f, laneX + sx * (hx - 0.07f), 0.008f, z + 0.45f);
-            foreach (float z in new[] { -hz, hz }) b.Box("paint", white, laneWidth, 0.012f, 0.16f, laneX, 0.008f, z);
-            // translucent orange fill + glowing chevrons: the pad reads from far away, day and night
-            b.Box("bubble", orange, laneWidth - 0.3f, 0.01f, padLength - 0.3f, laneX, 0.005f, 0);
-            for (int i = 0; i < 4; i++)
-            {
-                float z = -hz + 4.6f + i * (padLength - 6.8f) / 3f;
-                b.Box("glow", orange, 1.1f, 0.012f, 0.26f, laneX - 0.42f, 0.011f, z, new Rot(0, -0.6f, 0));
-                b.Box("glow", orange, 1.1f, 0.012f, 0.26f, laneX + 0.42f, 0.011f, z, new Rot(0, 0.6f, 0));
-            }
-            // "GAS" painted on the road: on the pad, and an arrow + GAS ~15 m before it
-            RoadLabel(b, laneX, -hz + 1.6f, laneWidth - 0.6f);
-            RoadLabel(b, laneX, -hz - 15f, laneWidth - 0.6f);
-            for (int i = 0; i < 3; i++)
-            {
-                float z = -hz - 11.5f + i * 3.2f;
-                b.Box("glow", orange, 0.18f, 0.012f, 1.4f, laneX, 0.011f, z);                                     // arrow shaft
-                b.Box("glow", orange, 0.9f, 0.012f, 0.22f, laneX - 0.3f, 0.011f, z + 0.62f, new Rot(0, -0.75f, 0)); // arrow head
-                b.Box("glow", orange, 0.9f, 0.012f, 0.22f, laneX + 0.3f, 0.011f, z + 0.62f, new Rot(0, 0.75f, 0));
-            }
+            // (the refuelling pad painted in the lane is its own mesh: GasPad, so it can follow the road)
+            float hz = padLength / 2f;
             // ---- canopy over the curb lane and the sidewalk
             float cx0 = laneX - 1.4f, cx1 = SceneryBuilder.SidewalkOuter - 0.2f, cy = 5.2f;
             float cw = cx1 - cx0, cmx = (cx0 + cx1) / 2f;
@@ -448,8 +467,27 @@ namespace JeepneyRush.Logic.Geometry
         {
             var b = new MeshBuilder();
             float hw = width / 2, hl = length / 2;
-            b.Quad("tex:para_zone", new V3(-hw, 0, -hl), new V3(hw, 0, -hl), new V3(hw, 0, hl), new V3(-hw, 0, hl), V3.Up,
-                new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+            // painted box in ~1 m rows so it can follow hills and bends (RoadDecal)
+            int rows = Math.Max(1, (int)Math.Ceiling(length));
+            for (int i = 0; i < rows; i++)
+            {
+                float v0 = i / (float)rows, v1 = (i + 1) / (float)rows;
+                float z0 = -hl + length * v0, z1 = -hl + length * v1;
+                b.Quad("tex:para_zone", new V3(-hw, 0, z0), new V3(hw, 0, z0), new V3(hw, 0, z1), new V3(-hw, 0, z1), V3.Up,
+                    new V2(0, v0), new V2(1, v0), new V2(1, v1), new V2(0, v1));
+            }
+            const string yellow = "#FFD100";
+            // self-lit road studs along both edges: the box still reads at night and in the rain
+            for (float z = -hl + 0.5f; z <= hl - 0.4f; z += 2f)
+                foreach (float sx in new[] { -1f, 1f })
+                    b.Box("glow", yellow, 0.2f, 0.05f, 0.3f, sx * (hw + 0.12f), 0.02f, z);
+            // three chevrons in the lane before the box: "slow down, stop ahead"
+            for (int i = 0; i < 3; i++)
+            {
+                float z = -hl - 4f - i * 4f;
+                b.Box("glow", yellow, Math.Min(1.3f, hw * 0.95f), 0.012f, 0.3f, -hw * 0.34f, 0.006f, z, new Rot(0, -0.6f, 0));
+                b.Box("glow", yellow, Math.Min(1.3f, hw * 0.95f), 0.012f, 0.3f, hw * 0.34f, 0.006f, z, new Rot(0, 0.6f, 0));
+            }
             return b.Data;
         }
 

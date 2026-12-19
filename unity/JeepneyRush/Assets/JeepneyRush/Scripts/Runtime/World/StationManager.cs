@@ -39,6 +39,8 @@ namespace JeepneyRush
                     float laneX = cfg.LaneX(cfg.laneCount - 1);
                     var go = ModelLibrary.Instantiate(ModelLibrary.Get("gasstation", () => PropBuilder.GasStation(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength)), "GasStation");
                     var v = go.AddComponent<StationView>();
+                    var pad = ModelLibrary.Instantiate(ModelLibrary.Get("gaspad", () => PropBuilder.GasPad(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength)), "Pad", go.transform, castShadows: false);
+                    pad.AddComponent<RoadDecal>().Root = go.transform; // the pad paint follows hills and bends
                     var person = ModelLibrary.Instantiate(ModelLibrary.Person(4 % PropBuilder.PersonVariants), "Attendant", go.transform);
                     v.AttendantHome = new Vector3(SceneryBuilder.RoadHalfWidth + 0.45f, SceneryBuilder.SidewalkHeight, -1.2f);
                     person.transform.localPosition = v.AttendantHome;

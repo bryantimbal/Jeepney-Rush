@@ -335,14 +335,25 @@ const textures = await page.evaluate(() => {
       save(slug, c1);
     });
   }
-  // -------------------------------------------------- PARA zone road decal
+  // -------------------------------------------------- PARA zone road decal ("SAKAYAN" box)
+  // canvas top = far end of the box (+z). Bold enough to read at a grazing angle, in rain and at night.
   {
-    const [c, x] = cv(128, 512);
-    x.fillStyle = 'rgba(255,209,0,0.30)'; x.fillRect(0, 0, 128, 512);
-    x.strokeStyle = '#ffd100'; x.lineWidth = 10; x.strokeRect(5, 5, 118, 502);
-    x.strokeStyle = 'rgba(255,209,0,0.6)'; x.lineWidth = 6; for (let y = -128; y < 512; y += 40) { x.beginPath(); x.moveTo(0, y); x.lineTo(128, y + 128); x.stroke(); }
-    x.save(); x.translate(64, 256); x.rotate(-Math.PI / 2); x.textAlign = 'center'; x.textBaseline = 'middle';
-    outlined(x, 'PARA', 0, 4, 400, 64, '#fff', '#7a4b00', 6); x.restore();
+    const [c, x] = cv(256, 1024);
+    x.fillStyle = 'rgba(255,209,0,0.50)'; x.fillRect(0, 0, 256, 1024);
+    x.save(); x.beginPath(); x.rect(26, 70, 204, 928); x.clip();
+    x.strokeStyle = 'rgba(255,209,0,0.95)'; x.lineWidth = 16;
+    for (let y = -256; y < 1100; y += 72) { x.beginPath(); x.moveTo(0, y); x.lineTo(256, y + 256); x.stroke(); }
+    x.restore();
+    // solid border with a thin dark edge so it stays crisp on light concrete too
+    x.strokeStyle = '#3a2500'; x.lineWidth = 30; x.strokeRect(13, 13, 230, 998);
+    x.strokeStyle = '#FFD100'; x.lineWidth = 22; x.strokeRect(13, 13, 230, 998);
+    // HINTO line across the far end: red and white blocks
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#FFFFFF' : '#E01E2B'; x.fillRect(i * 32, 0, 32, 58); }
+    // SAKAYAN, upright for the approaching driver and stretched along the road (reads right in perspective)
+    x.save(); x.translate(128, 560); x.scale(1, 2.6); x.textAlign = 'center'; x.textBaseline = 'middle';
+    outlined(x, 'SAKAYAN', 0, 0, 220, 60, '#FFFFFF', '#5a3a00', 8); x.restore();
+    x.save(); x.translate(128, 860); x.scale(1, 2.2); x.textAlign = 'center'; x.textBaseline = 'middle';
+    outlined(x, 'PARA', 0, 0, 170, 54, '#FFFFFF', '#5a3a00', 8); x.restore();
     save('para_zone', c);
   }
   // -------------------------------------------------- UI logo

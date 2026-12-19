@@ -50,6 +50,7 @@ namespace JeepneyRush.Logic.Geometry
             yield return ("shed", PropBuilder.WaitingShed());
             yield return ("intersection", PropBuilder.Intersection());
             yield return ("gas_station", PropBuilder.GasStation(3.2f, 2.7f, 14f));
+            yield return ("gas_pad", PropBuilder.GasPad(3.2f, 2.7f, 14f));
             yield return ("vendor_row", VendorRow());
             yield return ("gem", PropBuilder.Gem());
             yield return ("ev_taho", EventBuilder.TahoVendor(0));

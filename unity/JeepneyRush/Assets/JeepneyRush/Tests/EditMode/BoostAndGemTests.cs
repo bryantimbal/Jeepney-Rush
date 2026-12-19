@@ -58,7 +58,7 @@ namespace JeepneyRush.Tests
             CollectionAssert.Contains(m.SubmeshKeys, "glow");
             var marker = PropBuilder.GasMarker();
             CollectionAssert.Contains(marker.SubmeshKeys, "bubble"); // light beam
-            CollectionAssert.Contains(PropBuilder.GasStation(3.2f, 2.7f, 18f).SubmeshKeys, "utexa:gas_label"); // GAS painted on the road
+            CollectionAssert.Contains(PropBuilder.GasPad(3.2f, 2.7f, 18f).SubmeshKeys, "utexa:gas_label"); // GAS painted on the road
         }
     }
 }
