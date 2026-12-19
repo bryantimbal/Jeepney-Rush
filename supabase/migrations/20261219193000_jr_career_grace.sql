@@ -11,6 +11,7 @@ create table if not exists jr_private.career_legacy_length (
   shift_id text primary key,
   length int not null
 );
+alter table jr_private.career_legacy_length enable row level security; -- no policies: only server functions read it
 revoke all on jr_private.career_legacy_length from public, anon, authenticated;
 
 -- only seeds an empty table, so ending the grace period sticks when migrations re-run
