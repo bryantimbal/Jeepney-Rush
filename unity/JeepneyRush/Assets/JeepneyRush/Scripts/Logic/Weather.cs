@@ -156,6 +156,31 @@ namespace JeepneyRush.Logic
 
         /// <summary>Distance needed to stop from <paramref name="speed"/> with the brakes.</summary>
         public static float StoppingDistance(float speed, BalanceConfig cfg) => speed * speed / (2f * Math.Max(0.1f, cfg.brakeDecel));
+
+        // ---- PARA assist: BRAKE inside a stop box (or on the gas pad) always stops inside it
+        /// <summary>Closer than this to the far line, the jeepney simply stops where it is.</summary>
+        public const float AssistMinGap = 0.3f;
+        /// <summary>Braking harder than this × normal brakes is a "very hard stop" (riders complain a little).</summary>
+        public const float HardStopFactor = 1.6f;
+
+        /// <summary>Metres the front bumper can still travel before it crosses the box's far line.</summary>
+        public static float FarLineDistance(float zoneZ, float zoneLength, BalanceConfig cfg) => zoneZ + zoneLength / 2f - cfg.playerHalfLength;
+
+        /// <summary>
+        /// Deceleration while BRAKE is held in a stop box: the normal brakes, or harder when the
+        /// normal brakes would carry the jeepney past the far line (v² / 2d). Right at the line it
+        /// stops at once (<see cref="float.PositiveInfinity"/>).
+        /// </summary>
+        public static float AssistDecel(float speed, float zoneZ, float zoneLength, BalanceConfig cfg)
+        {
+            float v = Math.Max(0f, speed);
+            if (v <= 0f) return cfg.brakeDecel;
+            float d = FarLineDistance(zoneZ, zoneLength, cfg);
+            if (d <= AssistMinGap) return float.PositiveInfinity;
+            return Math.Max(cfg.brakeDecel, v * v / (2f * d));
+        }
+
+        public static bool IsHardStop(float decel, BalanceConfig cfg) => decel >= cfg.brakeDecel * HardStopFactor;
     }
 
     /// <summary>

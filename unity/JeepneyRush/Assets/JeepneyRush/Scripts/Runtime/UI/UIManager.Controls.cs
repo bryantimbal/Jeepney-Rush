@@ -298,5 +298,43 @@ namespace JeepneyRush
             RefreshCalibLabel();
             OpenModal(_controls);
         }
+
+        // ---- PARA assist hint on the BRAKE button
+        private bool _paraHintOn;
+        private Color _brakeColor;
+        private string _brakeLabel;
+
+        /// <summary>
+        /// On a stop box (or gas pad) the BRAKE button turns yellow, reads "PARA!" and pulses
+        /// gently (no pulse with Reduce motion): holding it there always stops inside the box.
+        /// </summary>
+        public void SetParaHint(bool on)
+        {
+            if (_brakeBtn == null || on == _paraHintOn) return;
+            _paraHintOn = on;
+            var label = _brakeBtn.Q<Label>();
+            if (on)
+            {
+                _brakeColor = _brakeBtn.resolvedStyle.backgroundColor;
+                if (label != null) _brakeLabel = label.text;
+                _brakeBtn.style.backgroundColor = UiKit.Hex("#FFD100");
+                if (label != null) label.text = "PARA!";
+                if (!ReduceMotion) ParaPulse();
+            }
+            else
+            {
+                _brakeBtn.style.backgroundColor = _brakeColor.a > 0 ? _brakeColor : UiKit.Hex("#FF3B3B");
+                if (label != null && _brakeLabel != null) label.text = _brakeLabel;
+                _brakeBtn.style.scale = new Scale(Vector3.one);
+            }
+        }
+
+        private void ParaPulse()
+        {
+            if (!_paraHintOn || _brakeBtn == null) return;
+            float k = 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 9f);
+            _brakeBtn.style.scale = new Scale(new Vector3(k, k, 1f));
+            _brakeBtn.schedule.Execute(ParaPulse).StartingIn(33);
+        }
     }
 }

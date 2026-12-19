@@ -459,6 +459,8 @@ namespace JeepneyRush
             _refuelLeft = _refuelWalk = _stationDwell = _emptyT = _sputterT = _pumpSfxT = 0;
             _refuels = 0;
             _inZone = null;
+            _hardStop = _paraHint = false;
+            Services.UI.SetParaHint(false);
             _dying = false;
             _camera.Snap(_player.transform.position);
             ApplyView(Services.Save.Data.driverView, false);
@@ -734,8 +736,17 @@ namespace JeepneyRush
             }
             else if (brakeHeld)
             {
-                // real brakes: decelerate to a complete stop and hold it (never reverses by itself)
-                _speed = Mathf.MoveTowards(_speed, 0f, _cfg.brakeDecel * dt);
+                // real brakes: decelerate to a complete stop and hold it (never reverses by itself).
+                // PARA assist: inside a stop box or on the gas pad, the jeepney always stops before the far line
+                float decel = _cfg.brakeDecel;
+                if (_speed > 0f && ParaBox(out float zz, out float zl))
+                {
+                    decel = StopRules.AssistDecel(_speed, zz, zl, _cfg);
+                    if (StopRules.IsHardStop(decel, _cfg)) _hardStop = true;
+                }
+                float before = _speed;
+                _speed = float.IsPositiveInfinity(decel) ? 0f : Mathf.MoveTowards(_speed, 0f, decel * dt);
+                if (_hardStop && before > 0f && _speed <= 0f) HardStopFeedback();
             }
             else if (_reverseGear)
             {
@@ -754,6 +765,7 @@ namespace JeepneyRush
             }
 
             BrakeSounds(brakeHeld);
+            UpdateParaHint();
 
             // ---- traffic jam (EDSA rush hour): the road ahead crawls, the top speed eases down
             _jam = _jams.At(_score.Distance);
@@ -1374,6 +1386,43 @@ namespace JeepneyRush
         public void RadioChanged() => _radioT = 2.5f;
 
         private int _folkSeen = -1;
+
+        // ---------------------------------------------------------------- PARA assist
+        private bool _hardStop, _paraHint;
+
+        /// <summary>The stop box (or gas pad) the jeepney is on: its centre ahead of the jeepney and its length.</summary>
+        private bool ParaBox(out float zoneZ, out float length)
+        {
+            if (_inZone != null) { zoneZ = _inZone.transform.localPosition.z; length = _cfg.stopZoneLength; return true; }
+            if (_stationZone != null) { zoneZ = _stationZone.transform.localPosition.z; length = _cfg.stationZoneLength; return true; }
+            zoneZ = length = 0f;
+            return false;
+        }
+
+        /// <summary>The assist had to brake very hard: squeal, a dip of the camera, and the riders say so (small rating cost).</summary>
+        private void HardStopFeedback()
+        {
+            _hardStop = false;
+            Services.Audio.Play(Logic.Audio.Sfx.BrakeSqueal, 0.9f, Random.Range(0.92f, 1.02f));
+            _camera.AddShake(0.05f);
+            Haptics.Pulse(60);
+            if (_passengers.Route.Count > 0)
+            {
+                Rate(RatingEvent.HardStop);
+                Services.UI.Say(_rng.Chance(0.5) ? "DAHAN-DAHAN PO!" : "ARAY! PARA NGA, PERO DAHAN-DAHAN!", _passengers.RiderHead(), true, 1.8f);
+            }
+            else Services.UI.Float("PARA!", UIManager.FloatKind.Info);
+        }
+
+        /// <summary>The BRAKE button glows yellow and reads PARA! while the jeepney is on a box it should stop in.</summary>
+        private void UpdateParaHint()
+        {
+            bool on = !_dying && _speed > _cfg.stopSpeed && _loadT <= 0 && !_refuelling && (_inZone != null || (_stationZone != null && _fuel.Fraction < 0.97f));
+            if (!on) _hardStop = false;
+            if (on == _paraHint) return;
+            _paraHint = on;
+            Services.UI.SetParaHint(on);
+        }
 
         private void UpdateRadio(float dt)
         {
