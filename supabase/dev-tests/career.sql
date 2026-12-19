@@ -25,41 +25,41 @@ do $$ begin
 end $$;
 set role authenticated;
 do $$ declare r jsonb; c0 int; begin
-  -- c1s1: Manila (0), 800 m, boundary 25, deliver 3. c1s2: Manila, 1000 m, boundary 35, at most 1 hit
-  r := pg_temp.krun('k-locked', 'c1s2', 0, 1000, 60, 0, 0);
+  -- c1s1: Manila (0), 1100 m, boundary 25, deliver 3. c1s2: Manila, 1400 m, boundary 35, at most 1 hit
+  r := pg_temp.krun('k-locked', 'c1s2', 0, 1400, 60, 0, 0);
   assert (r->'career'->>'locked')::boolean and (r->'career'->>'mask')::int = 0, 'c1s2 locked until c1s1 has a star: ' || (r->'career')::text;
   r := pg_temp.krun('k-crash', 'c1s1', 0, 700, 500, 5, 0);
   assert (r->'career'->>'mask')::int = 0, 'no stars before the terminal';
   c0 := (r->'snapshot'->>'coins')::int;
-  r := pg_temp.krun('k-1', 'c1s1', 0, 805, 10, 0, 0);
+  r := pg_temp.krun('k-1', 'c1s1', 0, 1105, 10, 0, 0);
   assert (r->'career'->>'mask')::int = 1 and (r->'career'->>'star_coins')::int = 40, 'finish star pays 40: ' || (r->'career')::text;
   assert (r->'career'->>'boundary_paid')::int = 10, 'short of the boundary: all 10 fares go to the operator';
   assert (r->'snapshot'->>'coins')::int = c0 + 10 - 10 + 40 + (r->>'level_reward')::int, 'coins credited: ' || (r->'snapshot'->>'coins');
   assert (r->'snapshot'->'career'->>0)::int = 1 and jsonb_array_length(r->'snapshot'->'career') = 20, 'snapshot career array';
-  r := pg_temp.krun('k-1', 'c1s1', 0, 805, 10, 0, 0);
+  r := pg_temp.krun('k-1', 'c1s1', 0, 1105, 10, 0, 0);
   assert (r->>'duplicate')::boolean, 'replayed run id';
-  r := pg_temp.krun('k-2', 'c1s1', 0, 805, 10, 0, 0);
+  r := pg_temp.krun('k-2', 'c1s1', 0, 1105, 10, 0, 0);
   assert (r->'career'->>'new_mask')::int = 0 and (r->'career'->>'star_coins')::int = 0, 'same stars again pay nothing';
   r := pg_temp.krun('k-wrong-route', 'c1s1', 1, 900, 99, 9, 0);
   assert (r->'career'->>'mask')::int = 0, 'wrong route earns nothing';
-  r := pg_temp.krun('k-3', 'c1s1', 0, 805, 45, 3, 0);
+  r := pg_temp.krun('k-3', 'c1s1', 0, 1105, 45, 3, 0);
   assert (r->'career'->>'boundary_paid')::int = 25, 'boundary 25 out of 45 fares';
   assert (r->'career'->>'mask')::int = 7 and (r->'career'->>'new_mask')::int = 6 and (r->'career'->>'star_coins')::int = 80, 'boundary + goal: ' || (r->'career')::text;
-  r := pg_temp.krun('k-4', 'c1s2', 0, 1000, 60, 0, 2);
+  r := pg_temp.krun('k-4', 'c1s2', 0, 1400, 60, 0, 2);
   assert (r->'career'->>'mask')::int = 3, 'two hits misses the at-most-1-hit goal';
-  r := pg_temp.krun('k-5', 'c1s2', 0, 1000, 60, 0, 1);
+  r := pg_temp.krun('k-5', 'c1s2', 0, 1400, 60, 0, 1);
   assert (r->'career'->>'new_mask')::int = 4 and (r->'career'->>'new_rank')::int = 1, '6 stars = non-pro license: ' || (r->'career')::text;
   assert (r->'career'->>'rank_coins')::int = 500 and (r->'career'->>'rank_gems')::int = 10, 'license reward';
   assert (r->'snapshot'->>'career_rank')::int = 1 and (r->'snapshot'->>'gems')::int = 10, 'rank + gems in snapshot';
-  r := pg_temp.krun('k-6', 'c2s1', 4, 1300, 90, 0, 0);
+  r := pg_temp.krun('k-6', 'c2s1', 4, 1800, 90, 0, 0);
   assert (r->'career'->>'mask')::int = 7, 'chapter 2 open: ' || (r->'career')::text;
   -- road coins never pay the boundary; diesel comes out of the fares first
   c0 := (r->'snapshot'->>'coins')::int;
-  r := pg_temp.mrun('k-road', 'c1s1', 0, 805, 500, 0, 0);
+  r := pg_temp.mrun('k-road', 'c1s1', 0, 1105, 500, 0, 0);
   assert (r->'career'->>'mask')::int & 2 = 0 and (r->'career'->>'boundary_paid')::int = 0, 'road coins are not fares: ' || (r->'career')::text;
   assert (r->'snapshot'->>'coins')::int = c0 + 500 + (r->>'level_reward')::int, 'all road coins kept';
   c0 := (r->'snapshot'->>'coins')::int;
-  r := pg_temp.mrun('k-gas', 'c1s1', 0, 805, 100, 40, 30);
+  r := pg_temp.mrun('k-gas', 'c1s1', 0, 1105, 100, 40, 30);
   assert (r->'career'->>'mask')::int & 2 = 2, 'boundary star: 40 fares >= 25';
   assert (r->'career'->>'boundary_paid')::int = 10, 'only 10 left after 30 of diesel: ' || (r->'career')::text;
   assert (r->'snapshot'->>'coins')::int = c0 + 100 + 40 - 30 - 10 + (r->>'level_reward')::int, 'road + fares - gas - boundary';

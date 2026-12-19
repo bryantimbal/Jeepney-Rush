@@ -352,7 +352,17 @@ namespace JeepneyRush
             _gearR.style.color = reverse ? UiKit.Ink : new Color(1, 1, 1, 0.35f);
         }
 
-        private Label _weather, _fuelLabel, _fuelStation;
+        private Label _weather, _fuelLabel, _fuelStation, _stopCountdown;
+        private string _stopCountdownText = "";
+
+        /// <summary>"SAKAYAN 180 m" under the gas gauge; empty hides it.</summary>
+        public void SetStopCountdown(string text)
+        {
+            if (_stopCountdown == null || text == _stopCountdownText) return;
+            _stopCountdownText = text ?? "";
+            _stopCountdown.text = _stopCountdownText;
+            _stopCountdown.style.display = _stopCountdownText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
         private VisualElement _fuelFill, _fuelBox;
 
         /// <summary>Fuel gauge: "E ▕████░░▏ F" bar plus distance to the next gas station.</summary>
@@ -390,6 +400,9 @@ namespace JeepneyRush
             _fuelStation = UiKit.Text("", 24, UiKit.Hex("#D8D3FF"), false, 1.5f);
             _fuelStation.style.marginTop = 4;
             _fuelBox.Add(_fuelStation);
+            _stopCountdown = UiKit.Text("", 24, UiKit.Hex("#FFD100"), true, 1.5f);
+            _stopCountdown.style.marginTop = 2;
+            _fuelBox.Add(_stopCountdown);
             return _fuelBox;
         }
 

@@ -394,6 +394,7 @@ namespace JeepneyRush
             // the spawner plans with the lane-change time the player's steering settings really give
             _plannedCfg = _cfg.Clone();
             _plannedCfg.laneChangeDuration = SteeringModel.PlannedLaneTime(_cfg, _player.Lanes.Prefs);
+            if (_walkOn) { _plannedCfg.stopSpacingMin = Walkthrough.StopSpacingMin; _plannedCfg.stopSpacingMax = Walkthrough.StopSpacingMax; }
             // the spawner draws from its OWN seeded stream: flavour lines, horn reactions and weaving use
             // _rng at moments that depend on how you drive, which used to shift the road layout
             // (the daily challenge must be the same road for everyone)
@@ -926,6 +927,7 @@ namespace JeepneyRush
                 Services.UI.UpdateHud(this);
                 float stationM = NextStationAhead(out float sz) ? sz : (_director != null ? _director.NextStationAt - _score.Distance : -1f);
                 Services.UI.SetFuel(_fuel.Fraction, stationM, _fuel.Low);
+                Services.UI.SetStopCountdown(Logic.StopRules.Countdown(NextStopAhead(), _inZone != null));
             }
         }
 
@@ -1583,6 +1585,20 @@ namespace JeepneyRush
         }
 
         private static float SceneryBuilderRoadEdge() => Logic.Geometry.SceneryBuilder.RoadHalfWidth + 0.5f;
+
+        /// <summary>Metres to the near edge of the next passenger stop ahead (spawned, or still only planned).</summary>
+        private float NextStopAhead()
+        {
+            float half = _cfg.stopZoneLength / 2f, best = float.MaxValue;
+            foreach (var s in _passengers.Stops)
+            {
+                if (s == null || s.Done) continue;
+                float z = s.transform.localPosition.z - half;
+                if (z > 0f && z < best) best = z;
+            }
+            if (best < float.MaxValue) return best;
+            return _director != null ? _director.NextStopAt - half - _score.Distance : -1f;
+        }
 
         // ---------------------------------------------------------------- fuel
         private bool NextStationAhead(out float metres)

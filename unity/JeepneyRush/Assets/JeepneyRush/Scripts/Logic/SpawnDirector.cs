@@ -64,6 +64,8 @@ namespace JeepneyRush.Logic
         private int _stationIds;
         /// <summary>World distance of the next gas station that has not been spawned or is still ahead.</summary>
         public float NextStationAt { get; private set; }
+        /// <summary>Run distance of the next passenger stop not yet planned on the road.</summary>
+        public float NextStopAt => _nextStopAt;
         public int StationsPlaced { get; private set; }
         private readonly List<Intersection> _pendingCrossings = new List<Intersection>();
         private float _nextCrossingAt;

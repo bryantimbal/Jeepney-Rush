@@ -22,6 +22,8 @@ namespace JeepneyRush.Logic
         public const float BrakeFrom = 3f, StoppedBelow = 0.5f;
         /// <summary>The tutorial ride starts with this much diesel so the refuel step can happen.</summary>
         public const float StartFuel = 0.45f;
+        /// <summary>The first ride keeps stops close together (the old spacing) so each lesson comes quickly.</summary>
+        public const float StopSpacingMin = 220f, StopSpacingMax = 320f;
         /// <summary>Lighter traffic during the tutorial ride.</summary>
         public const float TrafficScale = 0.5f;
 

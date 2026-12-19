@@ -61,3 +61,21 @@ While on a box, the BRAKE button turns yellow, reads **PARA!**, and pulses (no p
 
 - **KATUTUBO FM 88.8:** folk remixes. See `MUSIC_LICENSES.md`.
 - **SARILING TUGTOG:** the game music is off and other music apps keep playing. It is also in Settings.
+
+## Longer stop and gas spacing + SAKAYAN countdown
+
+- Passenger stops: 300–420 m apart (was 220–320). Mountain ×1.5 (was ×1.75), so ~450–630 m there.
+- Gas stations: 1400–1900 m apart (was 900–1300). The first one still comes at ~650–800 m.
+- Tank lasts longer: `fuelPerMetre` 0.031 (was 0.045), so a full tank ≈ 3.2 km. Gas station costs are unchanged.
+- The first-ride walkthrough keeps the old 220–320 m stop spacing so each lesson comes quickly.
+- Career shift lengths +35% (rounded to 100 m) so each shift has about the same number of stops, fares and boundary.
+- Passenger/delivery mission targets ~20% lower (daily 6–16 / 4–12, weekly 100–240 / 60–160).
+- HUD: a yellow "SAKAYAN 180 m" line under the gas gauge counts down to the next stop (hidden inside the zone, once past, or beyond 999 m). The "GAS STATION … m" line was already there.
+- Fares unchanged (flat 5 coins, student ×0.8).
+
+### Release order
+1. Apply `supabase/migrations/20261219192148_jr_catalog.sql` in the Supabase SQL editor FIRST (new career lengths and mission pools).
+2. Then build and release the client.
+
+Your local `Resources/GameBalance.asset` upgrades itself (balance v5) if it still has the old default spacing/fuel values; values you changed by hand are left alone.
+Daily ghosts recorded before the update may not line up with the new road on release day.

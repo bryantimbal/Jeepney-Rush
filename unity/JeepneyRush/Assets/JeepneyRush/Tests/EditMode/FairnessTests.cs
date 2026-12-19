@@ -265,7 +265,7 @@ namespace JeepneyRush.Tests
             Assert.Greater(world.PowerUpList.FindAll(p => p.kind == PowerUpKind.Turbo).Count, 2, "too few TURBO boosters in 4 km");
             Assert.That(world.Gems, Is.InRange(1, RoadGems.MaxPerRun), "road gems in 4 km");
             // gas stations: regular, never closer than the tank allows, never on top of a PARA stop
-            Assert.GreaterOrEqual(world.Stations.Count, 3, "too few gas stations in 4 km");
+            Assert.GreaterOrEqual(world.Stations.Count, 2, "too few gas stations in 4 km"); // first ~0.7 km, then every 1.4–1.9 km
             Assert.GreaterOrEqual(world.Crossings.Count, env == EnvironmentKind.Mountain ? 1 : env == EnvironmentKind.Edsa ? 2 : env == EnvironmentKind.Baguio ? 3 : 4, "too few intersections in 4 km");
             var cfg = new BalanceConfig();
             for (int i = 0; i < world.Stations.Count; i++)
@@ -306,7 +306,7 @@ namespace JeepneyRush.Tests
                 for (int seed = 11; seed <= 13; seed++)
                 {
                     var (_, _, _, _, _, _, world) = Simulate(seed, 4000, env);
-                    Assert.Greater(world.Stations.Count, 2);
+                    Assert.GreaterOrEqual(world.Stations.Count, 2);
                     foreach (var (st, _) in world.Stations)
                         foreach (var (stop, _) in world.Stops)
                         {

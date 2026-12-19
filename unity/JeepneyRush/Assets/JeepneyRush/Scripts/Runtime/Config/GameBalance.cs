@@ -15,7 +15,7 @@ namespace JeepneyRush
         public BalanceConfig config = new BalanceConfig();
         [Tooltip("Balance-asset format version (older assets are upgraded on load).")]
         public int balanceVersion;
-        private const int CurrentVersion = 4;
+        private const int CurrentVersion = 5;
 
         private static GameBalance _active;
 
@@ -50,6 +50,16 @@ namespace JeepneyRush
             if (config.laneChangeDuration < 0.3f) config.laneChangeDuration = new BalanceConfig().laneChangeDuration;
             // v4: analog steering (hold left/right or tilt) – a lane at full lock takes 0.6 s; the old swipe hop was 0.42 s
             if (balanceVersion < 4 && config.laneChangeDuration < 0.55f) config.laneChangeDuration = new BalanceConfig().laneChangeDuration;
+            // v5: stops and gas stations further apart, and a tank that lasts longer (only values still at the old defaults)
+            if (balanceVersion < 5)
+            {
+                var d = new BalanceConfig();
+                if (Mathf.Approximately(config.stopSpacingMin, 220f)) config.stopSpacingMin = d.stopSpacingMin;
+                if (Mathf.Approximately(config.stopSpacingMax, 320f)) config.stopSpacingMax = d.stopSpacingMax;
+                if (Mathf.Approximately(config.stationSpacingMin, 900f)) config.stationSpacingMin = d.stationSpacingMin;
+                if (Mathf.Approximately(config.stationSpacingMax, 1300f)) config.stationSpacingMax = d.stationSpacingMax;
+                if (Mathf.Approximately(config.fuelPerMetre, 0.045f)) config.fuelPerMetre = d.fuelPerMetre;
+            }
             balanceVersion = CurrentVersion;
 #if UNITY_EDITOR
             UnityEditor.EditorUtility.SetDirty(this);

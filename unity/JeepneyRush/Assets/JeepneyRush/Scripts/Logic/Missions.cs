@@ -33,8 +33,8 @@ namespace JeepneyRush.Logic
         {
             (MissionType.DistanceInRun, 600, 1800, 100, "Drive {0} m in one run"),
             (MissionType.CoinsInRun, 40, 120, 10, "Collect {0} coins in one run"),
-            (MissionType.PassengersInRun, 8, 20, 1, "Pick up {0} passengers in one run"),
-            (MissionType.DeliveriesInRun, 5, 15, 1, "Deliver {0} passengers in one run"),
+            (MissionType.PassengersInRun, 6, 16, 1, "Pick up {0} passengers in one run"),
+            (MissionType.DeliveriesInRun, 4, 12, 1, "Deliver {0} passengers in one run"),
             (MissionType.CleanDistanceInRun, 400, 1200, 100, "Drive {0} m without crashing"),
             (MissionType.StreakInRun, 3, 6, 1, "Reach a x{0} delivery streak"),
             (MissionType.TotalPowerUps, 3, 8, 1, "Use {0} power-ups"),
@@ -65,8 +65,8 @@ namespace JeepneyRush.Logic
         {
             (MissionType.TotalDistance, 10000, 25000, 1000, "Drive {0} m this week"),
             (MissionType.TotalCoins, 800, 2000, 100, "Earn {0} coins this week"),
-            (MissionType.TotalPassengers, 120, 300, 10, "Pick up {0} passengers this week"),
-            (MissionType.TotalDeliveries, 80, 200, 10, "Deliver {0} passengers this week"),
+            (MissionType.TotalPassengers, 100, 240, 10, "Pick up {0} passengers this week"),
+            (MissionType.TotalDeliveries, 60, 160, 10, "Deliver {0} passengers this week"),
             (MissionType.TotalPowerUps, 25, 60, 5, "Use {0} power-ups this week"),
             (MissionType.TotalWetDistance, 3000, 8000, 500, "Drive {0} m in rain or typhoon this week"),
             (MissionType.TotalTips, 150, 400, 25, "Earn {0} coins in tips this week"),

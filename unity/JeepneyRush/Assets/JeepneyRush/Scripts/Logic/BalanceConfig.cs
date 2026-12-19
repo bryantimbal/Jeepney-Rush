@@ -44,8 +44,8 @@ namespace JeepneyRush.Logic
         public float humpMinDistance = 300f;
         /// <summary>Crossing a hump / pothole faster than this fraction of base speed jolts the passengers.</summary>
         public float humpSafeFraction = 0.62f;
-        public float stopSpacingMin = 220f;
-        public float stopSpacingMax = 320f;
+        public float stopSpacingMin = 300f;
+        public float stopSpacingMax = 420f;
         public float stopZoneLength = 16f;
 
         // --- player controls (Phase 2: hold-to-accelerate / hold-to-brake buttons)
@@ -73,8 +73,8 @@ namespace JeepneyRush.Logic
 
         // --- fuel & gas stations
         public float fuelCapacity = 100f;
-        /// <summary>Litres per metre at cruise (full tank ≈ 2.2 km); GAS burns <see cref="fuelGasFactor"/>× more.</summary>
-        public float fuelPerMetre = 0.045f;
+        /// <summary>Litres per metre at cruise (full tank ≈ 3.2 km); GAS burns <see cref="fuelGasFactor"/>× more.</summary>
+        public float fuelPerMetre = 0.031f;
         public float fuelGasFactor = 1.35f;
         public float fuelIdlePerSecond = 0.05f;
         public float fuelLowFraction = 0.25f;
@@ -82,8 +82,8 @@ namespace JeepneyRush.Logic
         /// <summary>Broke drivers get topped up to this fraction on credit.</summary>
         public float fuelCreditFraction = 0.7f;
         public float refuelLitresPerSecond = 40f;
-        public float stationSpacingMin = 900f;
-        public float stationSpacingMax = 1300f;
+        public float stationSpacingMin = 1400f;
+        public float stationSpacingMax = 1900f;
         public float firstStationAt = 650f;
         public float stationZoneLength = 14f;
 

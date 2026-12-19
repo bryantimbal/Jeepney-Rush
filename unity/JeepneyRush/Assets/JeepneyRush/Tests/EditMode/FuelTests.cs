@@ -1,3 +1,4 @@
+using System;
 using JeepneyRush.Logic;
 using NUnit.Framework;
 
@@ -48,6 +49,9 @@ namespace JeepneyRush.Tests
         {
             var c = new BalanceConfig();
             Assert.Greater(FuelTank.RangeOnGas(c), c.stationSpacingMax + 200f);
+            // the widest gap anywhere (Mountain stretches stations) still leaves a reserve
+            foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
+                Assert.Greater(FuelTank.RangeOnGas(c), c.stationSpacingMax * Environments.StationSpacingScale(env) + 200f, env.ToString());
             Assert.Greater(FuelTank.RangeOnGas(c), c.firstStationAt + 150f + 200f);
         }
 

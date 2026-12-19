@@ -137,6 +137,20 @@ namespace JeepneyRush.Logic
     {
         public static bool Stopped(float speed, BalanceConfig cfg) => speed <= cfg.stopSpeed;
 
+        /// <summary>Beyond this the HUD shows no SAKAYAN countdown (it would only be noise).</summary>
+        public const float CountdownMax = 999f;
+
+        /// <summary>
+        /// HUD line counting down to the next passenger stop ("SAKAYAN 180 m"), or "" when there is
+        /// none to show: no stop known, already in or past its zone, or too far ahead.
+        /// </summary>
+        public static string Countdown(float metres, bool inZone)
+        {
+            if (inZone || metres <= 0f || metres > CountdownMax || float.IsNaN(metres)) return "";
+            int m = metres < 100f ? (int)Math.Ceiling(metres) : (int)Math.Ceiling(metres / 10f) * 10;
+            return $"SAKAYAN {m} m";
+        }
+
         /// <summary>
         /// Is the jeepney touching the PARA zone? Any overlap counts – it may stand on the
         /// lines, straddle two lanes or stop a little short / past the box (<see cref="BalanceConfig.zoneSlack"/>).

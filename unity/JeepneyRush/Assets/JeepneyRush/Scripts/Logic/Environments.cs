@@ -50,7 +50,7 @@ namespace JeepneyRush.Logic
         /// <summary>Tricycles are banned on EDSA and in Baguio.</summary>
         public static bool Tricycles(EnvironmentKind k) => k != EnvironmentKind.Edsa && k != EnvironmentKind.Baguio;
         /// <summary>PARA stops are this much farther apart (remote mountain barangays).</summary>
-        public static float StopSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.75f : 1f;
+        public static float StopSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.5f : 1f;
         /// <summary>Gas stations farther apart (still within one tank – checked by tests).</summary>
         public static float StationSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.12f : 1f;
         /// <summary>Signalised intersections are rare on mountain roads.</summary>

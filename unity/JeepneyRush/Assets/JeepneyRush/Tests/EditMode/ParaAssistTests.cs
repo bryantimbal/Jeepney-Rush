@@ -83,5 +83,26 @@ namespace JeepneyRush.Tests
             Assert.Less(DriverRating.Delta(RatingEvent.HardStop), 0f);
             Assert.Greater(DriverRating.Delta(RatingEvent.HardStop), DriverRating.Delta(RatingEvent.HumpFast), "smaller than flying over a hump");
         }
+    
+        [Test]
+        public void CountdownShowsTheNextStop()
+        {
+            Assert.AreEqual("SAKAYAN 180 m", StopRules.Countdown(173.2f, false));
+            Assert.AreEqual("SAKAYAN 42 m", StopRules.Countdown(41.1f, false));
+            Assert.AreEqual("", StopRules.Countdown(120f, true), "hidden inside the zone");
+            Assert.AreEqual("", StopRules.Countdown(-5f, false), "hidden once passed");
+            Assert.AreEqual("", StopRules.Countdown(1500f, false), "hidden when far");
+        }
+
+        [Test]
+        public void StopsAreFartherApartButReachable()
+        {
+            var c = new BalanceConfig();
+            Assert.GreaterOrEqual(c.stopSpacingMin, 300f);
+            Assert.LessOrEqual(c.stopSpacingMax * Environments.StopSpacingScale(EnvironmentKind.Mountain), 650f, "not too far");
+            Assert.Less(Walkthrough.StopSpacingMax, c.stopSpacingMax, "first ride keeps stops close");
+            Assert.Less(Walkthrough.StopSpacingMin, c.stopSpacingMin);
+            Assert.Less(c.stopSpacingMax * Environments.StopSpacingScale(EnvironmentKind.Mountain), StopRules.CountdownMax, "countdown covers the widest gap");
+        }
     }
 }
