@@ -382,28 +382,33 @@ namespace JeepneyRush
             wallet.Add(BuildMenuGems());
             top.Add(wallet);
             _menu.Add(top);
-            var bestRow = UiKit.Box();
-            bestRow.style.flexDirection = FlexDirection.Row;
-            bestRow.style.alignSelf = Align.FlexEnd;
-            bestRow.style.marginRight = 30;
-            var bestLabel = UiKit.Text("BEST", 28, UiKit.Yellow, false);
+            // BEST now lives in the BIYAHE NA! subtitle; the label is kept for RefreshMenuTop
             _menuBest = UiKit.Text("0 m", 40, Color.white);
-            bestRow.Add(UiKit.Pill(bestLabel, _menuBest));
-            _menu.Add(bestRow);
+            var chips = UiKit.Box();
+            chips.style.alignSelf = Align.Stretch;
+            chips.style.alignItems = Align.FlexEnd;
+            chips.style.marginRight = 30;
+            chips.Add(StreakChip());
+            _menu.Add(chips);
             _menu.Add(BuildOnlineChip());
-            var logo = _menuLogo = UiKit.Icon("logo", 780);
-            logo.style.height = 400;
-            _menu.Add(logo);
+            _menuLogo = LogoWithSunburst();
+            _menu.Add(_menuLogo);
+            _menu.Add(RouteSignboard());
             _menu.Add(BuildEventBanner()); // Christmas event (December – 6 January)
             var spacer = _menuSpacer = UiKit.Box();
             spacer.style.flexGrow = 1;
             _menu.Add(spacer);
             var buttons = _menuButtons = UiKit.Box();
             buttons.style.width = 900;
-            buttons.style.marginBottom = 24;
-            // PLAY: big, glossy and gently "breathing" so it's the obvious thing to tap
+            buttons.style.marginBottom = 14;
+            buttons.Add(JeepPicker());
+            // BIYAHE NA!: big, glossy, chrome-trimmed and gently "breathing" so it's the obvious thing to tap
             var playWrap = UiKit.Box();
-            var play = UiKit.MenuButton("PLAY", "ui_m_play", UiKit.Yellow, () => Services.Game.Play(), 210, false, 104);
+            var play = UiKit.MenuButton("BIYAHE NA!", "ui_m_play", UiKit.Yellow, () => Services.Game.Play(), 200, false, 96);
+            play.name = "play";
+            UiKit.Border(play.style, 7, new Color(0.93f, 0.94f, 0.96f), 40); // chrome trim
+            play.style.borderBottomWidth = 16;
+            play.style.borderBottomColor = new Color(0.55f, 0.57f, 0.62f);
             play.Q<Label>().style.color = UiKit.Ink;
             play.Q<Label>().style.unityTextOutlineWidth = 0f;
             var playCol = UiKit.Box();
@@ -411,7 +416,7 @@ namespace JeepneyRush
             var playLabel = play.Q<Label>();
             play.Remove(playLabel);
             playCol.Add(playLabel);
-            _playSub = UiKit.Text("", 28, UiKit.Ink, false);
+            _playSub = UiKit.Text("", 26, UiKit.Ink, false);
             _playSub.style.unityTextAlign = TextAnchor.MiddleLeft;
             _playSub.style.whiteSpace = WhiteSpace.NoWrap;
             _playSub.style.opacity = 0.8f;
@@ -421,50 +426,49 @@ namespace JeepneyRush
             float t0 = Time.realtimeSinceStartup;
             playWrap.schedule.Execute(() =>
             {
-                float k = 1f + 0.022f * Mathf.Sin((Time.realtimeSinceStartup - t0) * 3.2f);
+                float k = ReduceMotion ? 1f : 1f + 0.022f * Mathf.Sin((Time.realtimeSinceStartup - t0) * 3.2f);
                 playWrap.style.scale = new Scale(new Vector3(k, k, 1));
             }).Every(33);
+            playWrap.style.marginBottom = 14;
             buttons.Add(playWrap);
-            Button Small(string text, string icon, Color col, System.Action a, VisualElement row, bool last = false, bool three = false)
-            {
-                var b = UiKit.MenuButton(text, icon, col, a, three ? 150 : 140, three, three ? 36 : 46);
-                b.style.flexGrow = 1;
-                b.style.flexBasis = 0;
-                if (!last) b.style.marginRight = 14;
-                row.Add(b);
-                return b;
-            }
-            var row1 = UiKit.Box();
-            row1.style.flexDirection = FlexDirection.Row;
-            Small("CAREER", "ui_m_career", UiKit.Hex("#F77F00"), OpenCareer, row1, false, true);
-            Small("GARAGE", "ui_m_garage", UiKit.Hex("#E63946"), OpenGarage, row1, false, true);
-            var missions = Small("MISSIONS", "ui_m_missions", UiKit.Hex("#2A9D8F"), OpenMissions, row1, true, true);
+            // feature cards: what's worth doing today
+            var cards = UiKit.Box();
+            cards.style.flexDirection = FlexDirection.Row;
+            cards.style.marginBottom = 14;
+            cards.Add(FeatureCard("CAREER", "ui_m_career", UiKit.Hex("#F77F00"), OpenCareer, out _careerSub));
+            var modes = FeatureCard("MODES", "ui_m_modes", UiKit.Hex("#E63946"), OpenModes, out _modesSub);
+            _modesBadge = Badge("NEW");
+            modes.Add(_modesBadge);
+            cards.Add(modes);
+            cards.Add(FeatureCard("GARAGE", "ui_m_garage", UiKit.Hex("#2A9D8F"), OpenGarage, out _garageSub, true));
+            buttons.Add(cards);
+            // the dock: everything else, one tap away
+            var dock = UiKit.Box();
+            dock.style.flexDirection = FlexDirection.Row;
+            dock.Add(DockButton("SHOP", "ui_m_shop", UiKit.Hex("#9B5DE5"), OpenShop));
+            var missions = DockButton("MISSIONS", "ui_m_missions", UiKit.Hex("#2A9D8F"), OpenMissions);
             _missionDot = UiKit.Box();
             _missionDot.style.position = Position.Absolute;
-            _missionDot.style.right = 10;
-            _missionDot.style.top = 10;
-            _missionDot.style.width = _missionDot.style.height = 34;
+            _missionDot.style.right = 14;
+            _missionDot.style.top = 0;
+            _missionDot.style.width = _missionDot.style.height = 32;
             _missionDot.style.backgroundColor = UiKit.Red;
-            UiKit.Border(_missionDot.style, 4, Color.white, 17);
+            UiKit.Border(_missionDot.style, 4, Color.white, 16);
             missions.Add(_missionDot);
-            buttons.Add(row1);
-            var row2 = UiKit.Box();
-            row2.style.flexDirection = FlexDirection.Row;
-            Small("ROUTES", "ui_m_routes", UiKit.Hex("#3A86FF"), OpenRoutes, row2, false, true);
-            Small("SHOP", "ui_m_shop", UiKit.Hex("#9B5DE5"), OpenShop, row2, false, true);
-            Small("SETTINGS", "ui_m_settings", UiKit.Hex("#5C677D"), () => OpenModal(_settings), row2, true, true);
-            buttons.Add(row2);
-            // Phase 3: online
-            var row3 = UiKit.Box();
-            row3.style.flexDirection = FlexDirection.Row;
-            Small("MODES", "ui_m_modes", UiKit.Hex("#FF8C42"), OpenModes, row3, false, true); // daily challenge, rush hour, night shift, ghost race
-            Small("RANKINGS", "ui_m_rank", UiKit.Hex("#E0A100"), () => OpenRanks(), row3, false, true);
-            Small("ACCOUNT", "ui_m_account", UiKit.Hex("#06AED5"), OpenAccount, row3, true, true);
-            buttons.Add(row3);
+            dock.Add(missions);
+            dock.Add(DockButton("RANKINGS", "ui_m_rank", UiKit.Hex("#E0A100"), () => OpenRanks()));
+            dock.Add(DockButton("ROUTES", "ui_m_routes", UiKit.Hex("#3A86FF"), OpenRoutes));
+            dock.Add(DockButton("ACCOUNT", "ui_m_account", UiKit.Hex("#06AED5"), OpenAccount));
+            dock.Add(DockButton("SETTINGS", "ui_m_settings", UiKit.Hex("#5C677D"), () => OpenModal(_settings)));
+            buttons.Add(dock);
             _menu.Add(buttons);
-            var ver = UiKit.Text($"v{Application.version} · Beep beep! Tap the horn on the road.", 26, new Color(1, 1, 1, 0.85f), false);
-            ver.style.marginBottom = 16;
+            _menu.Add(NewsTicker());
+            var ver = UiKit.Text($"v{Application.version} · Beep beep! Tap the horn on the road.", 22, new Color(1, 1, 1, 0.8f), false);
+            ver.style.marginBottom = 10;
             _menu.Add(ver);
+            // over everything on the street: bunting and the barker calling riders
+            _menu.Add(BarkerBubble());
+            _menu.Insert(0, Banderitas());
         }
 
         public void ShowMainMenu()
@@ -499,8 +503,9 @@ namespace JeepneyRush
             {
                 var env = Logic.Environments.Get((Logic.EnvironmentKind)d.selectedEnvironment);
                 var jeep = JeepneyCatalog.Get(d.selectedJeepney);
-                _playSub.text = $"{env.Name.ToUpperInvariant()} · {jeep.DisplayName}{(jeep.SoundSystem && d.soundTrip ? " · SOUND TRIP" : "")}";
+                _playSub.text = $"{env.Name.ToUpperInvariant()} · {jeep.DisplayName}{(jeep.SoundSystem && d.soundTrip ? " · SOUND TRIP" : "")} · BEST {Mathf.FloorToInt(d.bestDistance):N0} M";
             }
+            RefreshHome();
         }
 
         // ======================================================================= modals

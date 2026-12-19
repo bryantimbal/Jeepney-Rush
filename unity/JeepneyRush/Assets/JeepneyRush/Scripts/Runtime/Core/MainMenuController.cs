@@ -81,6 +81,7 @@ namespace JeepneyRush
             Services.Audio.EnsureLoaded(); // when Play is pressed directly in this scene
             var env = (EnvironmentKind)Services.Save.Data.selectedEnvironment;
             EnvironmentSetup.Apply(env);
+            ApplyMenuSky();
             _camera = EnvironmentSetup.EnsureCamera().GetComponent<CameraController>();
             var roadGo = new GameObject("RoadManager");
             roadGo.transform.SetParent(transform, false);
@@ -137,8 +138,56 @@ namespace JeepneyRush
         {
             if (_road.Environment == env) return;
             EnvironmentSetup.Apply(env);
+            ApplyMenuSky();
             _road.Rebuild(env);
         }
+
+        /// <summary>
+        /// The home street follows the real time in the Philippines: soft morning light, plain day,
+        /// a warm golden hour in the late afternoon, and a blue, dimmer night (never too dark to see).
+        /// </summary>
+        private static void ApplyMenuSky()
+        {
+            var sun = RenderSettings.sun != null ? RenderSettings.sun : EnvironmentSetup.EnsureSun();
+            var mood = HomeScreen.MoodAt((float)PhilippineTime.Now.TimeOfDay.TotalHours);
+            switch (mood)
+            {
+                case HomeScreen.Mood.Morning:
+                    sun.color = new Color(1f, 0.9f, 0.78f);
+                    sun.transform.rotation = Quaternion.Euler(26f, 55f, 0f);
+                    break;
+                case HomeScreen.Mood.GoldenHour:
+                    sun.color = new Color(1f, 0.72f, 0.45f);
+                    sun.intensity = 1.35f;
+                    sun.transform.rotation = Quaternion.Euler(16f, -62f, 0f);
+                    RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, new Color(1f, 0.74f, 0.52f), 0.6f);
+                    RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, new Color(1f, 0.82f, 0.62f), 0.4f);
+                    RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(1f, 0.76f, 0.52f), 0.6f);
+                    break;
+                case HomeScreen.Mood.Night:
+                    sun.color = new Color(0.62f, 0.72f, 1f); // moonlight
+                    sun.intensity = 0.6f;
+                    sun.transform.rotation = Quaternion.Euler(40f, -20f, 0f);
+                    RenderSettings.ambientSkyColor *= 0.5f;
+                    RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor * 0.55f, new Color(0.35f, 0.38f, 0.6f), 0.4f);
+                    RenderSettings.ambientGroundColor *= 0.5f;
+                    RenderSettings.fogColor = new Color(0.16f, 0.19f, 0.3f);
+                    break;
+            }
+            // the sky: a dark copy at night (the shared skybox asset is never changed)
+            if (RenderSettings.skybox == null) return;
+            if (_menuSky == null || _menuSkySource != RenderSettings.skybox)
+            {
+                if (_menuSky != null) Destroy(_menuSky);
+                _menuSkySource = RenderSettings.skybox;
+                _menuSky = new Material(_menuSkySource) { name = "JR_Skybox_Menu" };
+            }
+            RenderSettings.skybox = _menuSky;
+            if (_menuSky.HasProperty("_Exposure")) _menuSky.SetFloat("_Exposure", mood == HomeScreen.Mood.Night ? 0.22f : mood == HomeScreen.Mood.GoldenHour ? 1.15f : 1.3f);
+            if (_menuSky.HasProperty("_Tint")) _menuSky.SetColor("_Tint", mood == HomeScreen.Mood.Night ? new Color(0.3f, 0.34f, 0.5f) : Color.white);
+        }
+
+        private static Material _menuSky, _menuSkySource;
 
         private void Update()
         {

@@ -123,6 +123,8 @@ namespace JeepneyRush.Logic
         public AdState ads = new AdState();
         // ---- login streak (offline; online the server keeps it): day numbers since 1 Jan 2024 PH
         public int streakLast = -1, streakCount, streakSaveWeek, streakDoubled = -1;
+        /// <summary>PH day key on which MODES was last opened (the home card shows NEW until then).</summary>
+        public int modesSeenDay = -1;
         // ---- Christmas event (offline; online the server keeps it)
         public int eventSeason, eventTokens, eventDayKey, eventDayTokens, eventNights, eventClaimed;
         public bool eventGolden;

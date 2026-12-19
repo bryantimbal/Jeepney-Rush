@@ -356,6 +356,31 @@ const textures = await page.evaluate(() => {
     outlined(x, 'PARA', 0, 0, 170, 54, '#FFFFFF', '#5a3a00', 8); x.restore();
     save('para_zone', c);
   }
+  // -------------------------------------------------- home screen: sunburst behind the logo + banderitas bunting
+  {
+    let [c, x] = cv(512, 512);
+    const g = x.createRadialGradient(256, 256, 20, 256, 256, 256);
+    g.addColorStop(0, 'rgba(255,236,150,0.85)'); g.addColorStop(0.55, 'rgba(255,190,60,0.35)'); g.addColorStop(1, 'rgba(255,160,40,0)');
+    x.fillStyle = g;
+    for (let i = 0; i < 18; i++) {
+      const a0 = (i / 18) * Math.PI * 2, a1 = a0 + Math.PI / 18;
+      x.beginPath(); x.moveTo(256, 256); x.arc(256, 256, 256, a0, a1); x.closePath(); x.fill();
+    }
+    x.fillStyle = 'rgba(255,245,200,0.6)'; x.beginPath(); x.arc(256, 256, 70, 0, Math.PI * 2); x.fill();
+    save('ui_sunburst', c);
+    [c, x] = cv(1024, 112);
+    const cols = ['#CE1126', '#FCD116', '#0038A8', '#FFFFFF', '#2A9D8F', '#F77F00'];
+    const sag = (t) => 14 + Math.sin(t * Math.PI) * 26; // the string droops in the middle
+    x.strokeStyle = '#3b2a1a'; x.lineWidth = 4; x.beginPath();
+    for (let px = 0; px <= 1024; px += 8) { const y = sag(px / 1024); px === 0 ? x.moveTo(px, y) : x.lineTo(px, y); } x.stroke();
+    for (let i = 0; i < 22; i++) {
+      const cx = 12 + i * 46.5, t = cx / 1024, y = sag(t);
+      x.fillStyle = cols[i % cols.length];
+      x.beginPath(); x.moveTo(cx - 18, y); x.lineTo(cx + 18, y); x.lineTo(cx, y + 50); x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,0.25)'; x.lineWidth = 2; x.stroke();
+    }
+    save('ui_banderitas', c);
+  }
   // -------------------------------------------------- UI logo
   {
     const [c, x] = cv(1024, 520);

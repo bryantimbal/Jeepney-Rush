@@ -47,6 +47,9 @@ namespace JeepneyRush
         private void OpenModes()
         {
             ShowTipOnce("modes");
+            Services.Save.Data.modesSeenDay = PhilippineTime.DayKey; // the home card's NEW badge goes away for today
+            Services.Save.Save();
+            RefreshHome();
             var env = (EnvironmentKind)Services.Save.Data.selectedEnvironment;
             _modesRoute.text = $"Route: {Environments.Get(env).Name} (change it in ROUTES) · Rankings: MODES tab";
             OpenModal(_modes);
