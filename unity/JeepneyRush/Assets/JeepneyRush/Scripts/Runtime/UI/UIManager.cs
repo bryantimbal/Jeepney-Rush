@@ -593,6 +593,9 @@ namespace JeepneyRush
                 label.style.backgroundColor = on ? UiKit.Green : UiKit.Hex("#B9B2C6");
             }
             foreach (var seg in _segments) seg();
+            // dark theme: re-theme the open screen in the same frame, or the light colours the switches
+            // and tabs just painted would show until the next pass (the buttons flickered when pressed)
+            if (AnyAccessLook && _modals.Count > 0) ApplyAccess(_modals.Peek());
         }
 
         private readonly List<System.Action> _segments = new List<System.Action>();
