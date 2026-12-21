@@ -98,14 +98,14 @@ namespace JeepneyRush.Logic
         public int Overtakes { get; private set; }
         public float SinceLast { get; private set; } = float.MaxValue;
 
-        public int Multiplier
+        public int Multiplier => MultiplierFor(Chain);
+
+        /// <summary>Score multiplier a chain of this length reaches (x1..x5).</summary>
+        public static int MultiplierFor(int chain)
         {
-            get
-            {
-                int m = 1;
-                for (int i = 1; i < Steps.Length; i++) if (Chain >= Steps[i]) m = i + 1;
-                return Math.Min(MaxMultiplier, m);
-            }
+            int m = 1;
+            for (int i = 1; i < Steps.Length; i++) if (chain >= Steps[i]) m = i + 1;
+            return Math.Min(MaxMultiplier, m);
         }
 
         /// <summary>0..1 time left before the combo lapses (HUD bar).</summary>

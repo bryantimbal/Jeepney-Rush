@@ -669,6 +669,8 @@ namespace JeepneyRush
                 }
             }
             Services.UI.SetArcade(_arcade.Chain, _arcade.Multiplier, _arcade.Remaining01);
+            // the pop-up lane goes see-through while something is close ahead
+            Services.UI.SetCalloutDim(Logic.Callouts.DangerAhead(_passItems, _cfg.playerHalfWidth, _speed));
         }
 
         private void CollectPassables(IReadOnlyList<Hazard> list, Vector3 player, bool traffic)
@@ -2196,7 +2198,7 @@ namespace JeepneyRush
             var summary = new RunSummary
             {
                 Score = _score.Score, Distance = _score.MaxDistance, Coins = _score.Coins, Gems = _runGems, Passengers = route.PickedUp,
-                NearMisses = _arcade.NearMisses, Overtakes = _arcade.Overtakes,
+                NearMisses = _arcade.NearMisses, Overtakes = _arcade.Overtakes, BestChain = _arcade.BestChain,
                 Deliveries = route.Delivered, PowerUps = _powerUps.State.UsedThisRun, SmoothHumps = _smoothHumps, WetDistance = _wetDistance, Refuels = _refuels, Hits = _hits,
                 CleanDistance = _bestClean, BestStreak = route.BestStreak, Crashed = !_arrived, Environment = _env,
                 Tips = route.TipsEarned, DodgersCaught = route.DodgersCaught, SmoothLolas = route.SmoothLolas, OnTime = route.OnTimeCount,
@@ -2239,6 +2241,7 @@ namespace JeepneyRush
                 Environment = _env, Jeepney = RunJeepney,
                 GhostName = Racing ? Ghost.name : null, GhostScore = Racing ? Ghost.score : 0, BeatGhost = Racing && Ghosts.Beat(Ghost, _score.Score),
                 EventTokens = eventTokens, SimbangGabiNight = sgNight,
+                Parols = _runParols, BestChain = _arcade.BestChain, NearMisses = _arcade.NearMisses, Overtakes = _arcade.Overtakes, Hits = _hits,
             };
             Services.Game.SetState(GameState.GameOver);
             GameEvents.RaiseRunEnded(result);

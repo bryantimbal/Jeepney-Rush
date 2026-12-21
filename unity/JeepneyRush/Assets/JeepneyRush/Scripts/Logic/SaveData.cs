@@ -170,6 +170,8 @@ namespace JeepneyRush.Logic
         public List<JeepneyLook> looks = new List<JeepneyLook>();
         /// <summary>Newest optional update the player said MAMAYA NA to (asked again only for a newer one).</summary>
         public int updateDismissedCode;
+        /// <summary>Single-run records shown as RECORD! badges on the results screen.</summary>
+        public int bestChain, bestNearMisses, bestPassengers;
 
         public bool Owns(string jeepneyId) => ownedJeepneys != null && ownedJeepneys.Contains(jeepneyId);
         public int UpgradeLevel(UpgradeKind k) => upgradeLevels != null && (int)k < upgradeLevels.Length ? upgradeLevels[(int)k] : 0;
@@ -236,6 +238,9 @@ namespace JeepneyRush.Logic
             d.looks.RemoveAll(l => l == null || string.IsNullOrEmpty(l.jeepney));
             d.bestScore = NonNeg(d.bestScore);
             d.bestDistance = NonNeg(d.bestDistance);
+            d.bestChain = Math.Max(0, d.bestChain);
+            d.bestNearMisses = Math.Max(0, d.bestNearMisses);
+            d.bestPassengers = Math.Max(0, d.bestPassengers);
             if (float.IsNaN(d.swipeSensitivity) || d.swipeSensitivity < 0.5f || d.swipeSensitivity > 1.5f) d.swipeSensitivity = 1f;
             if (d.graphicsQuality < 0 || d.graphicsQuality > 3) d.graphicsQuality = 3;
             // the steering wheel is the default: saves where the player never chose a mode get it too
@@ -302,6 +307,8 @@ namespace JeepneyRush.Logic
         public sealed class RunRewards
         {
             public bool NewBestScore, NewBestDistance;
+            /// <summary>Personal records for the results screen badges.</summary>
+            public bool NewBestChain, NewBestNearMisses, NewBestPassengers;
             public int CoinBonus;            // from the Coin Bonus upgrade
             public int Gems;                 // road gems credited (after the daily cap)
             public int XpGained;
@@ -325,6 +332,13 @@ namespace JeepneyRush.Logic
             foreach (var e in Environments.All) if (!Environments.IsUnlocked(e.Kind, d.bestDistance)) lockedBefore.Add(e.Kind);
             if (res.NewBestScore) d.bestScore = score;
             if (res.NewBestDistance) d.bestDistance = r.Distance;
+            // badge records only count once there is something to beat (a first run is not a "record")
+            res.NewBestChain = r.BestChain > d.bestChain && d.runs > 0;
+            res.NewBestNearMisses = r.NearMisses > d.bestNearMisses && d.runs > 0;
+            res.NewBestPassengers = r.Passengers > d.bestPassengers && d.runs > 0;
+            d.bestChain = Math.Max(d.bestChain, Math.Max(0, r.BestChain));
+            d.bestNearMisses = Math.Max(d.bestNearMisses, Math.Max(0, r.NearMisses));
+            d.bestPassengers = Math.Max(d.bestPassengers, Math.Max(0, r.Passengers));
             foreach (var k in lockedBefore) if (Environments.IsUnlocked(k, d.bestDistance)) res.RoutesUnlocked.Add(k);
 
             int coins = Math.Max(0, r.Coins);

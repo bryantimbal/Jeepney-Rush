@@ -63,12 +63,7 @@ namespace JeepneyRush
                 try { build(); }
                 catch (System.Exception e) { Debug.LogException(e); }
             }
-            _floats = UiKit.Box("floats");
-            _floats.style.position = Position.Absolute;
-            _floats.style.left = _floats.style.right = 0;
-            _floats.style.top = Length.Percent(25f); // above the warning banner
-            _floats.style.alignItems = Align.Center;
-            _root.Add(_floats);
+            _floats = _lane; // pop-up words: UIManager.Callouts.cs
             _flash = UiKit.Box("flash");
             _flash.style.position = Position.Absolute;
             _flash.style.left = _flash.style.right = _flash.style.top = _flash.style.bottom = 0;
@@ -749,6 +744,7 @@ namespace JeepneyRush
         {
             _hud = MakeScreen("hud");
             var top = UiKit.Box();
+            _hudTopBox = top; // the pop-up lane starts under this
             top.style.flexDirection = FlexDirection.Row;
             top.style.justifyContent = Justify.SpaceBetween;
             UiKit.Pad(top.style, 20, 30);
@@ -988,7 +984,8 @@ namespace JeepneyRush
             bottom.Add(_ctlRight);
             ApplyControlLayout(Services.Save != null ? GameplaySession.EffectiveSteerMode(Services.Save.Data) : Logic.SteerMode.Wheel);
             _hud.Add(bottom);
-            BuildArcade(_hud);
+            BuildCalloutLane();
+            BuildArcade(_laneChip);
 
             _tutorial = UiKit.Box("tutorial");
             _tutorial.style.position = Position.Absolute;
@@ -1021,7 +1018,8 @@ namespace JeepneyRush
             ClearJuice();
             _lastHealth = _lastScore = _lastCoins = _lastPax = _lastDist = _lastSpeed = -1;
             _lastStop = long.MaxValue;
-            _floats.Clear();
+            ClearCallouts();
+            _laneY = -1f;
             if (tutorial)
             {
                 _tutorial.schedule.Execute(() =>
@@ -1036,6 +1034,7 @@ namespace JeepneyRush
 
         public void UpdateHud(GameplaySession s)
         {
+            TickCallouts();
             var score = s.Score;
             if (score.Score != _lastScore) { _lastScore = score.Score; _score.text = score.Score.ToString("N0"); }
             int dist = Mathf.FloorToInt(score.Distance);
@@ -1091,32 +1090,6 @@ namespace JeepneyRush
                 if (on) fill.style.width = Length.Percent(pu.Fraction((PowerUpKind)i) * 100f);
             }
             if (_showDebug) _debug.text = $"{(1f / Mathf.Max(1e-4f, Time.smoothDeltaTime)):0} fps · {s.DebugText()}";
-        }
-
-        public void Float(string text, FloatKind kind)
-        {
-            foreach (var c in _floats.Children()) { var same = c as Label ?? c.Q<Label>(); if (same != null && same.text == text) return; } // the same message never stacks
-            if (_floats.childCount > 3) _floats.RemoveAt(0);
-            var color = kind == FloatKind.Good ? UiKit.Hex("#3EE07A") : kind == FloatKind.Bad ? UiKit.Hex("#FF5A5A") : kind == FloatKind.Big ? UiKit.Yellow : UiKit.Yellow;
-            float ts = Services.Save != null ? Accessibility.TextScale(Services.Save.Data.largeText) : 1f;
-            var label = UiKit.Text(text, (kind == FloatKind.Big ? 96 : 56) * ts, color, true, 3.5f);
-            label.style.whiteSpace = WhiteSpace.Normal;
-            label.style.unityTextAlign = TextAnchor.MiddleCenter;
-            var l = MarkFor(kind, label); // colour-blind mode: a check / cross mark in front
-            l.style.maxWidth = Length.Percent(92f);
-            _floats.Add(l);
-            long start = 0;
-            l.schedule.Execute(t =>
-            {
-                if (start == 0) start = t.now;
-                float k = (t.now - start) / 1300f;
-                float sc = k < 0.15f ? Mathf.Lerp(0.4f, 1.15f, k / 0.15f) : k < 0.25f ? Mathf.Lerp(1.15f, 1f, (k - 0.15f) / 0.1f) : 1f;
-                if (ReduceMotion) sc = 1f;
-                l.style.scale = new Scale(new Vector3(sc, sc, 1));
-                l.style.opacity = k < 0.8f ? 1f : Mathf.Clamp01(1 - (k - 0.8f) / 0.2f);
-                l.style.translate = new Translate(0, k > 0.8f ? -(k - 0.8f) * 250f : 0, 0);
-                if (k >= 1f) l.RemoveFromHierarchy();
-            }).Every(16).Until(() => l.parent == null);
         }
 
         public void FlashDamage()
@@ -1180,148 +1153,5 @@ namespace JeepneyRush
                 Services.Save.Save();
                 Services.Audio.SetRadio(d().radioStation, true);
             });
-
-        // ======================================================================= game over
-        private Label _goScore, _goDist, _goCoins, _goPax, _goBest, _goBadge, _goDelivered, _goReason, _goRating;
-        private VisualElement _goRewards;
-        private Label _goTitle;
-        private Button _pauseEndShift;
-
-        private void BuildGameOver()
-        {
-            _gameOver = ModalShell("gameover", "GAME OVER", out var card);
-            _goTitle = card.ElementAt(0) as Label;
-            _goBadge = UiKit.Text("NEW BEST!", 46, UiKit.Ink);
-            _goBadge.style.backgroundColor = UiKit.Yellow;
-            UiKit.Border(_goBadge.style, 5, UiKit.Ink, 20);
-            UiKit.Pad(_goBadge.style, 8, 30);
-            _goBadge.style.alignSelf = Align.Center;
-            _goBadge.style.rotate = new Rotate(-4);
-            card.Add(_goBadge);
-            _goReason = UiKit.Text("", 40, UiKit.Red, true);
-            _goReason.style.marginBottom = 6;
-            card.Add(_goReason);
-            _goScore = UiKit.Text("0", 150, UiKit.Blue, true, 4f);
-            card.Add(_goScore);
-            _goRating = UiKit.Text("", 34, UiKit.Ink, false);
-            _goRating.style.marginBottom = 4;
-            card.Add(_goRating);
-            var grid = UiKit.Box();
-            grid.style.flexDirection = FlexDirection.Row;
-            grid.style.flexWrap = Wrap.Wrap;
-            grid.style.justifyContent = Justify.SpaceBetween;
-            grid.style.marginTop = 10;
-            Label Cell(string title)
-            {
-                var c = UiKit.Box();
-                c.style.width = Length.Percent(48.5f);
-                c.style.backgroundColor = Color.white;
-                UiKit.Border(c.style, 4, UiKit.Hex("#E2DBC6"), 24);
-                UiKit.Pad(c.style, 12, 16);
-                c.style.marginBottom = 14;
-                c.Add(UiKit.Text(title.ToUpperInvariant(), 26, UiKit.Grey, false));
-                var v = UiKit.Text("0", 50, UiKit.Ink);
-                c.Add(v);
-                grid.Add(c);
-                return v;
-            }
-            _goDist = Cell("Distance");
-            _goCoins = Cell("Coins");
-            _goPax = Cell("Picked up");
-            _goDelivered = Cell("Delivered");
-            card.Add(grid);
-            _goBest = UiKit.Text("", 32, UiKit.Grey, false);
-            card.Add(_goBest);
-            BuildCareerGameOver(card);
-            _goRewards = UiKit.Box("rewards");
-            _goRewards.style.marginTop = 8;
-            card.Add(_goRewards);
-            _goOnline = UiKit.Text("", 32, UiKit.Blue, false);
-            _goOnline.style.whiteSpace = WhiteSpace.Normal;
-            _goOnline.style.marginBottom = 6;
-            card.Add(_goOnline);
-            BuildDoubleCoins(card);
-            // an interstitial may play here – between runs, never during one (capped by AdPolicy)
-            float LastRunSeconds() => Services.Game.Session != null ? Services.Game.Session.LastRunSeconds : 0f;
-            BuildNextShiftButton(card);
-            card.Add(UiKit.Button("I-SHARE ANG SCORE", ShareResult, UiKit.Hex("#1877F2"), Color.white, 48, 120));
-            card.Add(UiKit.Button("RESTART", () => Services.Ads.BetweenRuns(LastRunSeconds(), () => { Show(_gameOver, false); Services.Game.Restart(); }), UiKit.Yellow, UiKit.Ink, 64, 160));
-            card.Add(UiKit.Button("HOME", () => Services.Ads.BetweenRuns(LastRunSeconds(), () => { Show(_gameOver, false); Services.Game.GoToMainMenu(); }), Color.white, UiKit.Ink, 48, 128));
-        }
-
-        public void ShowGameOver(RunResult r)
-        {
-            _lastResult = r;
-            ClearJuice();
-            Show(_hud, false);
-            Show(_gameOver, true);
-            ApplyAccess(_gameOver);
-            Show(_goBadge, r.NewBestScore);
-            var cr = r.Rewards != null ? r.Rewards.Career : null;
-            ReviewPrompt.MaybeAsk(r.NewBestScore || r.BeatGhost || cr != null && cr.NewMask != 0); // happy moments only
-            _goDist.text = $"{Mathf.FloorToInt(r.Distance):N0} m";
-            _goCoins.text = $"+{r.Coins:N0}";
-            _goPax.text = r.Passengers.ToString();
-            _goDelivered.text = r.Deliveries.ToString();
-            _goBest.text = $"Best score {r.BestScore:N0} · best distance {Mathf.FloorToInt(r.BestDistance):N0} m";
-            var sess = Services.Game.Session;
-            string reason = sess != null ? sess.LastEndReason : null;
-            // the driver's sign-off ("AY, PAHINGA MUNA TAYO!") after the reason, if any
-            string signOff = sess != null ? sess.GameOverLine : null;
-            _goReason.text = string.IsNullOrEmpty(reason) ? signOff ?? "" : string.IsNullOrEmpty(signOff) ? reason : $"{reason}\n“{signOff}”";
-            Show(_goReason, !string.IsNullOrEmpty(_goReason.text));
-            string rating = sess != null ? sess.LastRating : null;
-            _goRating.text = string.IsNullOrEmpty(rating) ? "" : $"Driver rating: {rating} / 5";
-            Show(_goRating, !string.IsNullOrEmpty(rating));
-            _goRewards.Clear();
-            ShowCareerResult(r.Rewards?.Career, _goTitle);
-            if (r.Mode != GameMode.FreeRide && (r.Rewards == null || r.Rewards.Career == null))
-            {
-                bool good = r.Finished || r.BeatGhost;
-                _goTitle.text = r.Mode == GameMode.RushHour ? (r.Finished ? "ORAS NA!" : "RUSH HOUR") : r.Mode == GameMode.NightShift ? (r.Finished ? "UWI NA!" : "NIGHT SHIFT")
-                    : r.Mode == GameMode.Ghost && r.GhostName != null ? (r.BeatGhost ? "PANALO!" : "TALO!") : GameModes.Name(r.Mode);
-                _goTitle.style.color = good ? UiKit.Green : UiKit.Red;
-            }
-            PrepareOnlineGameOver();
-            PrepareDoubleCoins(r);
-            var rw = r.Rewards;
-            void Line(string text, Color c)
-            {
-                if (_goRewards.childCount >= (rw != null && rw.Career != null ? 2 : 5)) return; // keep the card on screen (career results take room)
-                var l = UiKit.Text(text, 34, c, false);
-                l.style.backgroundColor = Color.white;
-                UiKit.Border(l.style, 3, UiKit.Hex("#E2DBC6"), 18);
-                UiKit.Pad(l.style, 8, 14);
-                l.style.marginBottom = 8;
-                _goRewards.Add(l);
-            }
-            if (rw == null || rw.Career == null) { string money = MoneySummary(r); if (money != null) Line(money, UiKit.Hex("#1E7B45")); }
-            if (r.GhostName != null) Line($"vs {r.GhostName}: {r.Score:N0} – {r.GhostScore:N0}" + (r.BeatGhost ? " · TINALO MO!" : ""), r.BeatGhost ? UiKit.Green : UiKit.Red);
-            if (r.SimbangGabiNight > 0) Line($"SIMBANG GABI · GABI {r.SimbangGabiNight} COMPLETE!", UiKit.Hex("#1F3FBF"));
-            if (r.EventTokens > 0) Line($"+{r.EventTokens} PAROLS · PASKONG PASADA", UiKit.Hex("#C8102E"));
-            string riders = RidersSummary(r);
-            if (riders != null) Line(riders, UiKit.Hex("#B8860B"));
-            if (rw != null)
-            {
-                if (rw.CoinBonus > 0) Line($"Coin Bonus upgrade: +{rw.CoinBonus} coins", UiKit.Ink);
-                if (rw.Gems > 0) Line($"Gems found on the road: +{rw.Gems}", UiKit.Hex("#7C3AED"));
-                Line($"+{rw.XpGained} XP", UiKit.Blue);
-                if (rw.LevelsGained > 0) { Line($"LEVEL UP! Level {Services.Save.Data.level} · +{rw.LevelReward} coins", UiKit.Green); Services.Audio.Play(Logic.Audio.Sfx.LevelUp); }
-                foreach (var m in rw.MissionsCompleted) Line($"Mission complete: {m.Text} (claim +{m.Reward})", UiKit.Green);
-                foreach (var a in rw.AchievementsUnlocked) Line($"Achievement: {a.Name} (claim +{a.Reward})", UiKit.Hex("#B8860B"));
-                foreach (var e in rw.RoutesUnlocked) Line($"New route unlocked: {Environments.Get(e).Name}!", UiKit.Red);
-            }
-            UiKit.PopIn(_gameOver.Q("card"), 320);
-            // satisfying score count-up
-            long start = 0;
-            _goScore.text = "0";
-            _goScore.schedule.Execute(t =>
-            {
-                if (start == 0) start = t.now;
-                float k = Mathf.Clamp01((t.now - start) / 900f);
-                k = 1 - Mathf.Pow(1 - k, 3);
-                _goScore.text = Mathf.RoundToInt(r.Score * k).ToString("N0");
-            }).Every(16).Until(() => start != 0 && _goScore.text == r.Score.ToString("N0"));
-        }
     }
 }

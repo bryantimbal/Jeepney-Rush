@@ -81,5 +81,7 @@ namespace JeepneyRush
         public bool BeatGhost;
         /// <summary>Christmas event: tokens this run earns (before the daily cap) and the Simbang Gabi night it lit (0 = none).</summary>
         public int EventTokens, SimbangGabiNight;
+        /// <summary>Results screen: parols picked up, arcade combo stats and bumps this run.</summary>
+        public int Parols, BestChain, NearMisses, Overtakes, Hits;
     }
 }

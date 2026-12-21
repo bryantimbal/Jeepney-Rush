@@ -93,6 +93,8 @@ namespace JeepneyRush.Logic
         public int Gems;
         /// <summary>Near misses and overtakes this run (arcade combo).</summary>
         public int NearMisses, Overtakes;
+        /// <summary>Longest near-miss / overtake chain this run.</summary>
+        public int BestChain;
         public int Passengers;
         public int Deliveries;
         public int PowerUps;

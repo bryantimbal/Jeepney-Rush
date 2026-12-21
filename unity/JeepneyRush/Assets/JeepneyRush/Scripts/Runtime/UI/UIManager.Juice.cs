@@ -57,7 +57,16 @@ namespace JeepneyRush
             inner.Add(_bannerLabel);
             _banner.Add(inner);
             Show(_banner, false);
-            _hud.Add(_banner);
+            if (_lane != null)
+            {
+                // in the pop-up lane, between the chain chip and the info pill (never over the road)
+                _banner.style.position = Position.Relative;
+                _banner.style.top = StyleKeyword.Auto;
+                _banner.style.alignSelf = Align.Stretch;
+                _banner.style.marginBottom = 4;
+                _lane.Insert(1, _banner);
+            }
+            else _hud.Add(_banner);
         }
 
         private Vector2? WorldToPanel(Vector3 world)
@@ -87,15 +96,22 @@ namespace JeepneyRush
         {
             if (_flyingCoins >= 14) { BumpCoins(); return; }
             var from = WorldToPanel(world);
+            if (from == null) { BumpCoins(); return; }
+            CoinFlyFromPanel(from.Value, 0.5f);
+        }
+
+        /// <summary>A coin flies from a panel position into the HUD coin counter.</summary>
+        private void CoinFlyFromPanel(Vector2 from, float seconds)
+        {
             var target = _coins.worldBound.center;
-            if (from == null || float.IsNaN(target.x) || target == Vector2.zero) { BumpCoins(); return; }
+            if (_flyingCoins >= 14 || float.IsNaN(target.x) || target == Vector2.zero) { BumpCoins(); return; }
             _flyingCoins++;
             var icon = UiKit.Icon("ui_coin", 62);
             icon.style.position = Position.Absolute;
             _fxLayer.Add(icon);
-            var a = from.Value;
+            var a = from;
             var ctrl = new Vector2((a.x + target.x) / 2 - 120, Mathf.Min(a.y, target.y) - 80); // curved path
-            Animate(icon, 0.5f, k =>
+            Animate(icon, seconds, k =>
             {
                 float e = k * k; // accelerate into the counter
                 var p = (1 - e) * (1 - e) * a + 2 * (1 - e) * e * ctrl + e * e * target;
@@ -130,18 +146,17 @@ namespace JeepneyRush
 
         private void BuildArcade(VisualElement parent)
         {
+            // sits in the pop-up lane under the HUD (it used to cover the passenger panel)
             _arcadeBox = UiKit.Box("arcade");
-            _arcadeBox.style.position = Position.Absolute;
-            _arcadeBox.style.top = Length.Percent(17);
-            _arcadeBox.style.left = 0; _arcadeBox.style.right = 0;
             _arcadeBox.style.alignItems = Align.Center;
             _arcadeBox.pickingMode = PickingMode.Ignore;
             var chip = UiKit.Box();
-            chip.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.85f);
+            chip.name = "chip";
+            chip.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.88f);
             UiKit.Border(chip.style, 4, UiKit.Yellow, 30);
-            UiKit.Pad(chip.style, 6, 26);
+            UiKit.Pad(chip.style, 4, 26);
             chip.style.alignItems = Align.Center;
-            _arcadeLabel = UiKit.Text("", 44, UiKit.Yellow, true, 2f);
+            _arcadeLabel = UiKit.Text("", 38, UiKit.Yellow, true, 2f);
             chip.Add(_arcadeLabel);
             var track = UiKit.Box();
             track.style.width = 220; track.style.height = 10; track.style.marginTop = 4;
@@ -154,7 +169,7 @@ namespace JeepneyRush
             track.Add(_arcadeFill);
             chip.Add(track);
             _arcadeBox.Add(chip);
-            Show(_arcadeBox, false);
+            _arcadeBox.style.visibility = Visibility.Hidden; // keeps its row, so nothing below jumps
             parent.Add(_arcadeBox);
         }
 
@@ -165,13 +180,15 @@ namespace JeepneyRush
             {
                 bool up = multiplier > _arcadeMult && _arcadeMult > 0;
                 _arcadeChain = chain; _arcadeMult = multiplier;
-                Show(_arcadeBox, chain > 0);
+                _arcadeBox.style.visibility = chain > 0 ? Visibility.Visible : Visibility.Hidden;
                 if (chain > 0)
                 {
-                    _arcadeLabel.text = multiplier > 1 ? $"x{multiplier}  ·  {chain} CHAIN" : $"{chain} CHAIN";
+                    _arcadeLabel.text = $"x{multiplier}  ·  {chain} CHAIN";
+                    var chip = _arcadeBox.Q("chip");
                     var col = multiplier >= 5 ? UiKit.Hex("#FF5AF0") : multiplier >= 4 ? UiKit.Hex("#FF8A1F") : multiplier >= 3 ? UiKit.Hex("#3EE07A") : UiKit.Yellow;
                     _arcadeLabel.style.color = col;
                     _arcadeFill.style.backgroundColor = col;
+                    if (chip != null) UiKit.Border(chip.style, 4, col, 30);
                     if (up) UiKit.PopIn(_arcadeBox, 260);
                 }
             }
@@ -636,6 +653,7 @@ namespace JeepneyRush
             _bubbleOrder.Clear();
             _saidAt.Clear();
             _fxLayer.Clear();
+            ClearCallouts();
             _flyingCoins = 0;
             _lastCombo = -1;
             SetCombo(0);
