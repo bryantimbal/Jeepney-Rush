@@ -62,5 +62,6 @@ The clips are rebuilt with `python3 scripts/sfx/jeepney_recording.py <recording.
 the engine loop is time-warped to one steady pitch (~50.5 Hz firing ≈ 1515 rpm, `EngineAudio.RecordedRpm`)
 and crossfaded into a seamless loop; the brake is 7:58.5–7:59.5 of the recording as it is.
 
-`Resources/Audio/jeepney_start.wav` (pulling away from a stop, 3.1 s) is made from the engine loop and the rev above
-(the start of the drive preview). While it plays, the engine loop steps back so the engine isn't doubled.
+`Resources/Audio/jeepney_start.wav` (pulling away from a stop, 7.4 s) is 0:01.4–0:08.8 of the owner's pull-away
+recording (same file as the rev: first-gear roar, gear change, into second gear; same CHECK BEFORE RELEASE).
+While it plays, the engine loop steps back so the engine isn't doubled; BRAKE fades it out.

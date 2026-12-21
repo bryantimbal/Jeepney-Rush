@@ -719,7 +719,7 @@ namespace JeepneyRush
             {
                 _revCooldown = 1.2f; // the rev recording is ~3 s: tapping GAS should not stack many of them
                 // stepping on the accelerator: diesel rev (pulling away from a stop has its own sound) + a black cough of smoke
-                if (Mathf.Abs(_speed) < Logic.Audio.SoundBank.PullAwaySpeed) { Services.Audio.PullAway(); _revCooldown = 2.5f; } // not again on every tap at a stop
+                if (Mathf.Abs(_speed) < Logic.Audio.SoundBank.PullAwaySpeed) { Services.Audio.PullAway(); _revCooldown = 4f; } // not again on every tap at a stop (BRAKE cuts it short)
                 else Services.Audio.Rev();
                 _fx.GasPuff(_player.transform.position, _speed);
             }

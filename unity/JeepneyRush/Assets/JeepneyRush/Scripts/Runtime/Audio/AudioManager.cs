@@ -104,7 +104,7 @@ namespace JeepneyRush
             // coin sounds are played by the session with the combo pitch (PlayCoin)
             GameEvents.Landed += () => Play(Sfx.Land, 0.8f);
             GameEvents.LaneChanged += _ => Play(Sfx.Lane, 0.6f);
-            GameEvents.Braked += () => Play(Sfx.Brake, 0.7f);
+            GameEvents.Braked += () => { Play(Sfx.Brake, 0.7f); CutPullAway(); };
             GameEvents.Honked += () => Play(HornSfx);
             GameEvents.Hit += (_, __) => Play(Sfx.Crash);
             GameEvents.PassengersServed += r =>
@@ -303,7 +303,7 @@ namespace JeepneyRush
 
         public void StartEngine() { if (_engineAudio != null && !_engineAudio.Running) _engineAudio.Run(true); }
 
-        public void StopEngine() { if (_engineAudio != null) _engineAudio.Run(false); }
+        public void StopEngine() { if (_engineAudio != null) _engineAudio.Run(false); if (_pullSrc != null) _pullSrc.Stop(); }
 
         /// <summary>
         /// Feeds the engine: road speed (m/s) and pedals. Revs follow a 5-speed manual
@@ -316,16 +316,40 @@ namespace JeepneyRush
             _engineAudio.Drive(Time.deltaTime, speed, gas, braking);
         }
 
+        private AudioSource _pullSrc;
+        private Coroutine _pullFade;
+
         /// <summary>GAS from a standstill: the recorded pull-away (falls back to the rev).</summary>
         public void PullAway()
         {
             var clip = _engineAudio != null ? _engineAudio.RecordedStart : null;
             if (clip == null || !_sfxOn) { Rev(); return; }
-            var v = _voices[_nextVoice];
-            _nextVoice = (_nextVoice + 1) % _voices.Count;
-            v.pitch = 1f;
-            v.PlayOneShot(clip, 0.85f * Mathf.Clamp01(_engineAudio.Volume / 0.9f));
+            if (_pullSrc == null) _pullSrc = NewSource("PullAway", false);
+            if (_pullFade != null) { StopCoroutine(_pullFade); _pullFade = null; }
+            _pullSrc.clip = clip;
+            _pullSrc.volume = 0.85f * Mathf.Clamp01(_engineAudio.Volume / 0.9f); // modern / electric jeeps are quieter
+            _pullSrc.Play();
             _engineAudio.Duck(clip.length);
+        }
+
+        /// <summary>BRAKE during the pull-away: it fades out quickly and the engine loop comes back.</summary>
+        private void CutPullAway()
+        {
+            if (_pullSrc == null || !_pullSrc.isPlaying || _pullFade != null) return;
+            _engineAudio?.Duck(0f);
+            _pullFade = StartCoroutine(FadePullAway());
+        }
+
+        private IEnumerator FadePullAway()
+        {
+            float v0 = _pullSrc.volume;
+            for (float t = 0; t < 0.3f; t += Time.unscaledDeltaTime)
+            {
+                _pullSrc.volume = Mathf.Lerp(v0, 0f, t / 0.3f);
+                yield return null;
+            }
+            _pullSrc.Stop();
+            _pullFade = null;
         }
 
         /// <summary>Stepping on the accelerator: the engine itself revs; a recorded rev is layered on top if provided.</summary>
