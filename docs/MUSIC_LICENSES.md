@@ -51,7 +51,7 @@ Not allowed:
 |---|---|---|
 | `Resources/Audio/jeepney_engine.wav` | Engine / exhaust loop (pitched with the rpm in game) | Cut from "250802_084244_ph_jeepney_sounds" by **kevp888**, Freesound sound 832290 (freesound.org/people/kevp888/sounds/832290/) |
 | `Resources/Audio/jeepney_rev.wav` | Rev when GAS is pressed | Same recording |
-| `Resources/Audio/jeepney_brake.wav` | Brake whistle when stopping (3 s) | Same recording |
+| `Resources/Audio/jeepney_brake.wav` | Brake whistle when stopping (1 s) | Same recording |
 
 **Licence: CHECK BEFORE RELEASE.** It must be CC0 or CC BY (Attribution). With CC BY, the credit line
 "Jeepney sounds: kevp888 (freesound.org)" must be shown in the game (e.g. Settings ▸ credits) and on the
@@ -60,4 +60,4 @@ delete the three files and the game goes back to its synthesised engine and brak
 
 The clips are rebuilt with `python3 scripts/sfx/jeepney_recording.py <recording.mp3> <out_dir>`:
 the engine loop is time-warped to one steady pitch (~50.5 Hz firing ≈ 1515 rpm, `EngineAudio.RecordedRpm`)
-and crossfaded into a seamless loop; the brake is 7:57.5–8:00.5 of the recording as it is (a ~1.4 kHz whistle over the engine).
+and crossfaded into a seamless loop; the brake is 7:58.5–7:59.5 of the recording as it is.
