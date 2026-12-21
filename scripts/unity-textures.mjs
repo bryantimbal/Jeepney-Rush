@@ -253,30 +253,31 @@ const textures = await page.evaluate(() => {
     save('road_twoway', c2);
   }
 
-  // -------------------------------------------------- mountain highway: concrete slabs (Halsema style), 3 lanes, 12 m per tile
+  // -------------------------------------------------- mountain highway: concrete slabs (Halsema style), a true two-lane road
+  // (one lane each way, 3.6 m lanes at x = -1.8 / +1.8), double yellow centre line, white edge lines
+  // at +-3.7 m and wide paved shoulders out to the tile edge; 12 m per tile
   {
     const W = 512, H = 512, roadW = 11.2;
     const [c, x] = cv(W, H);
     const px = (m) => W / 2 + (m / roadW) * W;
     x.fillStyle = '#a3a29c'; x.fillRect(0, 0, W, H);
-    // each slab (one lane wide, 4 m long) is poured separately: slightly different shade
-    const edges = [-5.6, -1.6, 1.6, 5.6];
-    for (let i = 0; i < 3; i++) for (let r = 0; r < 3; r++) { const g = 150 + Math.random() * 22 | 0; x.fillStyle = `rgba(${g},${g - 2},${g - 8},0.55)`; x.fillRect(px(edges[i]), r * H / 3, px(edges[i + 1]) - px(edges[i]), H / 3); }
+    // each slab (one lane or shoulder wide, 4 m long) is poured separately: slightly different shade
+    const edges = [-5.6, -3.7, 0, 3.7, 5.6];
+    for (let i = 0; i < 4; i++) for (let r = 0; r < 3; r++) { const sh = i === 0 || i === 3; const g = (sh ? 140 : 150) + Math.random() * 22 | 0; x.fillStyle = `rgba(${g},${g - 2},${g - 8},0.55)`; x.fillRect(px(edges[i]), r * H / 3, px(edges[i + 1]) - px(edges[i]), H / 3); }
     noise(x, W, H, 4200, 0.16); noise(x, W, H, 1400, 0.1, true);
     // oil and tyre grime down the middle of each lane
-    for (const lx of [-3.2, 0, 3.2]) for (const off of [-0.8, 0.8]) { x.fillStyle = 'rgba(60,58,55,0.13)'; x.fillRect(px(lx + off) - 12, 0, 24, H); }
-    // joints: transverse every 4 m, longitudinal along the lane lines
+    for (const lx of [-1.8, 1.8]) for (const off of [-0.8, 0.8]) { x.fillStyle = 'rgba(60,58,55,0.13)'; x.fillRect(px(lx + off) - 12, 0, 24, H); }
+    // joints: transverse every 4 m, longitudinal at the centre and along the shoulders
     x.fillStyle = 'rgba(55,52,48,0.75)';
     for (let r = 0; r < 3; r++) x.fillRect(0, r * H / 3, W, 3);
-    for (const lx of [-1.6, 1.6]) x.fillRect(px(lx) - 1, 0, 2, H);
+    for (const lx of [-3.7, 3.7]) x.fillRect(px(lx) - 1, 0, 2, H);
     // hairline cracks
     for (let i = 0; i < 6; i++) { let cx = Math.random() * W, cy = Math.random() * H; x.beginPath(); x.moveTo(cx, cy); for (let k = 0; k < 6; k++) { cx += (Math.random() - 0.5) * 30; cy += Math.random() * 18; x.lineTo(cx, cy); } x.strokeStyle = 'rgba(50,46,42,0.45)'; x.lineWidth = 1.5; x.stroke(); }
-    // a little dried mud washed onto the edges
-    for (const side of [-1, 1]) for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(${95 + Math.random() * 30 | 0},${70 + Math.random() * 20 | 0},45,0.35)`; x.fillRect(px(side * (5.1 + Math.random() * 0.5)), Math.random() * H, 3 + Math.random() * 5, 3 + Math.random() * 8); }
-    // paint: white dashed lane lines and solid white edge lines
-    x.fillStyle = '#f2f2ee';
-    for (const lx of [-1.6, 1.6]) for (let d = 0; d < 2; d++) x.fillRect(px(lx) - 5, d * H / 2 + H / 8, 10, H / 4);
-    x.fillRect(px(-5.2) - 5, 0, 10, H); x.fillRect(px(5.2) - 5, 0, 10, H);
+    // dried mud and gravel washed onto the shoulders
+    for (const side of [-1, 1]) for (let i = 0; i < 220; i++) { x.fillStyle = `rgba(${95 + Math.random() * 30 | 0},${70 + Math.random() * 20 | 0},45,${0.25 + Math.random() * 0.2})`; x.fillRect(px(side * (4.0 + Math.random() * 1.6)), Math.random() * H, 3 + Math.random() * 5, 3 + Math.random() * 8); }
+    // paint: solid double yellow centre line (no overtaking on the bends) and solid white edge lines
+    x.fillStyle = '#f5c518'; x.fillRect(px(0) - 12, 0, 9, H); x.fillRect(px(0) + 3, 0, 9, H);
+    x.fillStyle = '#f2f2ee'; x.fillRect(px(-3.7) - 5, 0, 10, H); x.fillRect(px(3.7) - 5, 0, 10, H);
     save('road_concrete', c);
   }
   {

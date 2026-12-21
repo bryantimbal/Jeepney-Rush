@@ -218,7 +218,7 @@ namespace JeepneyRush
             if (c.Shape == CalloutShape.Shatter) { BuildShatter(el, c, ts); }
             else
             {
-                VisualElement back = c.Shape == CalloutShape.Hit ? PowBurst(ray) : Sunburst(ray);
+                VisualElement back = c.Shape == CalloutShape.Hit ? PowBurst(ray) : Shockwave(c.Tier);
                 el.Add(back);
                 var body = UiKit.Box();
                 body.style.alignItems = Align.Center;
@@ -236,12 +236,13 @@ namespace JeepneyRush
                     row.Add(_hypeCount);
                 }
                 body.Add(row);
-                if (!string.IsNullOrEmpty(c.Board)) body.Add(Board(c.Board, c.Shape == CalloutShape.Hit));
+                Label tag = null;
+                if (!string.IsNullOrEmpty(c.Board)) body.Add(tag = Board(c.Board, c.Shape == CalloutShape.Hit));
                 body.Add(FireRow(c));
                 el.Add(body);
                 // "shine": the title starts white and settles into its colour
                 Animate(title, 0.45f, k => title.style.color = Color.Lerp(Color.white, light, k));
-                if (c.Shape == CalloutShape.Hit) HitIn(body); else SlamIn(body, c.Tier);
+                if (c.Shape == CalloutShape.Hit) HitIn(body); else { SlamIn(body, c.Tier); if (tag != null) StampIn(tag); }
             }
 
             _hypeArea.Add(el);
@@ -319,20 +320,64 @@ namespace JeepneyRush
             UiKit.PopIn(b, 220);
         }
 
+        // Slam + shockwave timing (seconds): the words drop in from big, hit at Impact, then
+        // squash and stretch: 0.86/1.12 -> 1.1/0.92 -> 0.97/1.03 -> 1 (x/y)
+        private const float SlamDrop = 0.16f, SlamSettle = 0.34f;
+
         private void SlamIn(VisualElement body, int tier)
         {
             float s0 = body.style.scale.value.value.x;
-            if (ReduceMotion) { body.style.rotate = new Rotate(-4); Animate(body, 0.2f, k => body.style.opacity = k); return; }
+            body.style.rotate = new Rotate(-4);
+            if (ReduceMotion) { Animate(body, 0.2f, k => body.style.opacity = k); return; }
             body.style.opacity = 0;
-            Animate(body, 0.45f, k =>
+            Animate(body, SlamDrop + SlamSettle, k =>
             {
-                float back = 1 + 2.4f * Mathf.Pow(k - 1, 3) + 1.4f * Mathf.Pow(k - 1, 2); // ease-out-back
-                float s = Mathf.LerpUnclamped(2.4f, 1f, back) * s0;
-                body.style.scale = new Scale(new Vector3(s, s, 1));
-                body.style.rotate = new Rotate(Mathf.LerpUnclamped(-14f, -4f, back));
-                body.style.opacity = Mathf.Clamp01(k * 2.5f);
+                float t = k * (SlamDrop + SlamSettle);
+                float sx, sy;
+                if (t < SlamDrop)
+                {
+                    float e = t / SlamDrop; e *= e; // accelerate into the road
+                    sx = sy = Mathf.Lerp(2.6f, 1f, e);
+                    body.style.opacity = Mathf.Clamp01(t / SlamDrop * 3f);
+                }
+                else
+                {
+                    float u = (t - SlamDrop) / SlamSettle;
+                    (sx, sy) = Squash(u);
+                    body.style.opacity = 1;
+                }
+                body.style.scale = new Scale(new Vector3(sx * s0, sy * s0, 1));
             });
-            if (tier >= 4) Shake(body, 8f, 0.3f, 0.45f);
+            // tiny shake on impact (bigger for the top tiers)
+            Shake(body, tier >= 4 ? 8f : 3.5f, tier >= 4 ? 0.3f : 0.18f, SlamDrop);
+        }
+
+        private static (float x, float y) Squash(float u)
+        {
+            // keyframes at 0, 0.3, 0.65, 1 with smooth steps between them
+            var xs = new[] { 0.86f, 1.10f, 0.97f, 1f };
+            var ys = new[] { 1.12f, 0.92f, 1.03f, 1f };
+            var at = new[] { 0f, 0.3f, 0.65f, 1f };
+            for (int i = 0; i < 3; i++)
+                if (u <= at[i + 1])
+                {
+                    float f = Mathf.SmoothStep(0, 1, (u - at[i]) / (at[i + 1] - at[i]));
+                    return (Mathf.Lerp(xs[i], xs[i + 1], f), Mathf.Lerp(ys[i], ys[i + 1], f));
+                }
+            return (1f, 1f);
+        }
+
+        /// <summary>The little tag under the words ("AYOS!") stamps down just after the slam.</summary>
+        private static void StampIn(VisualElement tag)
+        {
+            if (ReduceMotion) return;
+            tag.style.opacity = 0;
+            tag.schedule.Execute(() => Animate(tag, 0.2f, k =>
+            {
+                float s = k < 0.6f ? Mathf.Lerp(1.9f, 0.92f, k / 0.6f) : Mathf.Lerp(0.92f, 1f, (k - 0.6f) / 0.4f);
+                tag.style.scale = new Scale(new Vector3(s, s, 1));
+                tag.style.opacity = Mathf.Clamp01(k * 3f);
+            })).StartingIn((long)((SlamDrop + 0.1f) * 1000));
         }
 
         private void HitIn(VisualElement body)
@@ -415,21 +460,85 @@ namespace JeepneyRush
             return row;
         }
 
-        private VisualElement Sunburst(Color ray)
+        private static readonly Color ShockBlue = UiKit.Hex("#9FE6FF"), ShockGold = UiKit.Hex("#FFD640");
+
+        /// <summary>
+        /// Slam + shockwave: when the words hit, a white flash, two rings (light blue and gold) and a
+        /// burst of spark streaks shoot out once and are gone. Nothing keeps spinning behind the text.
+        /// </summary>
+        private static VisualElement Shockwave(int tier)
         {
-            var img = new Image { image = SunburstTex, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
-            img.tintColor = new Color(ray.r, ray.g, ray.b, 0.55f);
-            img.style.position = Position.Absolute;
-            img.style.width = img.style.height = 420;
-            img.style.left = Length.Percent(50); img.style.top = Length.Percent(50);
-            img.style.marginLeft = img.style.marginTop = -210;
-            if (!ReduceMotion)
+            var wrap = UiKit.Box();
+            wrap.pickingMode = PickingMode.Ignore;
+            wrap.style.position = Position.Absolute;
+            wrap.style.left = wrap.style.right = wrap.style.top = wrap.style.bottom = 0;
+            if (ReduceMotion) return wrap; // no flashes or bursts
+            long hit = (long)(SlamDrop * 1000);
+
+            Image Circle(Texture2D tex, Color col, float size)
             {
-                float angle = 0;
-                img.schedule.Execute(() => { angle += 1.2f; img.style.rotate = new Rotate(angle); }).Every(16).Until(() => img.parent == null);
-                Animate(img, 0.4f, k => { float s = Mathf.Lerp(0.2f, 1f, 1 - (1 - k) * (1 - k)); img.style.scale = new Scale(new Vector3(s, s, 1)); });
+                var img = new Image { image = tex, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+                img.tintColor = col;
+                img.style.position = Position.Absolute;
+                img.style.width = img.style.height = size;
+                img.style.left = img.style.top = Length.Percent(50);
+                img.style.marginLeft = img.style.marginTop = -size / 2;
+                img.style.opacity = 0;
+                wrap.Add(img);
+                return img;
             }
-            return img;
+
+            // white flash
+            var flash = Circle(DiscTex, Color.white, 360);
+            wrap.schedule.Execute(() => Animate(flash, 0.22f, k =>
+            {
+                float s = Mathf.Lerp(0.5f, 1.25f, 1 - (1 - k) * (1 - k));
+                flash.style.scale = new Scale(new Vector3(s * 1.3f, s * 0.75f, 1));
+                flash.style.opacity = 0.85f * (1 - k);
+            })).StartingIn(hit);
+
+            // two rings shooting out once (the gold one just behind the blue one)
+            foreach (var (col, delay, reach) in new[] { (ShockBlue, 0L, 2.3f), (ShockGold, 70L, 1.9f) })
+            {
+                var ring = Circle(RingTex, col, 220);
+                wrap.schedule.Execute(() => Animate(ring, 0.42f, k =>
+                {
+                    float e = 1 - (1 - k) * (1 - k) * (1 - k);
+                    float s = Mathf.Lerp(0.35f, reach, e);
+                    ring.style.scale = new Scale(new Vector3(s * 1.35f, s, 1));
+                    ring.style.opacity = k < 0.15f ? k / 0.15f : 1 - (k - 0.15f) / 0.85f;
+                }, ring.RemoveFromHierarchy)).StartingIn(hit + delay);
+            }
+
+            // spark streaks flying outward
+            int n = tier >= 4 ? 16 : 12;
+            for (int i = 0; i < n; i++)
+            {
+                float ang = (i + Random.Range(-0.3f, 0.3f)) / n * 360f;
+                float dist = Random.Range(190f, 280f) * (Mathf.Abs(Mathf.Cos(ang * Mathf.Deg2Rad)) * 0.35f + 0.75f);
+                var spark = UiKit.Box();
+                spark.pickingMode = PickingMode.Ignore;
+                spark.style.position = Position.Absolute;
+                spark.style.width = Random.Range(30f, 48f); spark.style.height = 6;
+                spark.style.left = spark.style.top = Length.Percent(50);
+                spark.style.marginTop = -3;
+                spark.style.backgroundColor = i % 3 == 0 ? Color.white : i % 3 == 1 ? ShockGold : ShockBlue;
+                UiKit.Border(spark.style, 0, Color.clear, 3);
+                spark.style.transformOrigin = new TransformOrigin(0, Length.Percent(50));
+                spark.style.rotate = new Rotate(ang);
+                spark.style.opacity = 0;
+                wrap.Add(spark);
+                float rad = ang * Mathf.Deg2Rad, start = 70f;
+                wrap.schedule.Execute(() => Animate(spark, 0.36f, k =>
+                {
+                    float e = 1 - (1 - k) * (1 - k);
+                    float d = Mathf.Lerp(start, dist, e);
+                    spark.style.translate = new Translate(Mathf.Cos(rad) * d, Mathf.Sin(rad) * d, 0);
+                    spark.style.scale = new Scale(new Vector3(Mathf.Lerp(1.2f, 0.3f, k), 1, 1));
+                    spark.style.opacity = 1 - k * k;
+                }, spark.RemoveFromHierarchy)).StartingIn(hit);
+            }
+            return wrap;
         }
 
         private static VisualElement PowBurst(Color red)
@@ -569,14 +678,18 @@ namespace JeepneyRush
         }
 
         // ------------------------------------------------------------------ textures (made once, no art files)
-        private static Texture2D _calloutRays, _pow, _flame;
+        private static Texture2D _disc, _ring, _pow, _flame;
 
-        private static Texture2D SunburstTex => _calloutRays != null ? _calloutRays : (_calloutRays = MakeTex(128, (x, y) =>
+        private static Texture2D DiscTex => _disc != null ? _disc : (_disc = MakeTex(64, (x, y) =>
         {
-            float a = Mathf.Atan2(y, x) * Mathf.Rad2Deg + 180f, r = Mathf.Sqrt(x * x + y * y);
-            bool rayOn = Mathf.Repeat(a, 20f) < 10f;
-            float fade = Mathf.Clamp01(1f - (r - 0.15f) / 0.85f);
-            return new Color(1, 1, 1, rayOn ? fade : fade * 0.15f);
+            float r = Mathf.Sqrt(x * x + y * y);
+            return new Color(1, 1, 1, Mathf.Clamp01(1f - r) * Mathf.Clamp01(1f - r) * 1.6f); // soft glow
+        }));
+
+        private static Texture2D RingTex => _ring != null ? _ring : (_ring = MakeTex(128, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y);
+            return new Color(1, 1, 1, Mathf.Clamp01(1f - Mathf.Abs(r - 0.86f) / 0.08f)); // thin bright ring
         }));
 
         private static Texture2D PowTex => _pow != null ? _pow : (_pow = MakeTex(128, (x, y) =>

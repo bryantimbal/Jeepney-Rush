@@ -34,6 +34,7 @@ namespace JeepneyRush.Tests
             }
 
             public readonly List<(HazardKind kind, int lane)> Oncoming = new List<(HazardKind, int)>();
+            public int MaxLane = -1, SameWayInLeftLane;
             public readonly Dictionary<HazardKind, int> Spawned = new Dictionary<HazardKind, int>();
             public void SpawnHazard(HazardKind kind, int lane, float z, float speed, bool solid)
             {
@@ -41,6 +42,8 @@ namespace JeepneyRush.Tests
                 if (Environment.GetEnvironmentVariable("DEBUG_SPAWN") is string ds && Distance > float.Parse(ds) && Distance < float.Parse(ds) + 40) Console.WriteLine($"SPAWN @{Distance:0.0} {kind} L{lane} z={z:0.0} v={speed:0.0} lanes={string.Join("/", Lanes)}");
                 Spawned[kind] = Spawned.TryGetValue(kind, out var n) ? n + 1 : 1;
                 if (speed < 0) Oncoming.Add((kind, lane));
+                MaxLane = Math.Max(MaxLane, lane);
+                if (speed > 0 && lane == Environments.OncomingLane) SameWayInLeftLane++;
             }
             public void SpawnCoins(CoinFormation f, int lane, int lane2, float z, int count, float spacing) => CoinFormations++;
             public void SpawnStop(PassengerStop stop, float z) => Stops.Add((stop, z));
@@ -60,7 +63,7 @@ namespace JeepneyRush.Tests
 
         private static (List<string> hits, int stops, int coins, int passengers, int powerUps, List<string> zoneIntrusions, MockWorld world) Simulate(int seed, float metres, EnvironmentKind env = EnvironmentKind.Manila, GameMode mode = GameMode.FreeRide)
         {
-            var cfg = new BalanceConfig();
+            var cfg = Environments.ApplyLanes(new BalanceConfig(), env); // the mountain is a two-lane road
             var rng = new GameRandom(seed);
             var world = new MockWorld();
             var route = new PassengerRoute(cfg, rng, StopNames.ForEnvironment(env));
@@ -73,8 +76,8 @@ namespace JeepneyRush.Tests
             };
             const float dt = 1f / 30f;
             float distance = 0, speed = -1, brakeHold = 0;
-            int lane = 1, from = 1;
-            float laneT = 1, x = cfg.LaneX(1), laneDur = cfg.laneChangeDuration;
+            int lane = Environments.StartLane(cfg.laneCount), from = lane, all = (1 << cfg.laneCount) - 1;
+            float laneT = 1, x = cfg.LaneX(lane), laneDur = cfg.laneChangeDuration;
             var hits = new List<string>();
             var intrusions = new List<string>();
             var blockers = new List<PredictBlocker>();
@@ -167,7 +170,7 @@ namespace JeepneyRush.Tests
                         if (cautious) for (int i = 0; i < blockers.Count; i++) { var b = blockers[i]; b.Soft = false; blockers[i] = b; }
                         LaneOccupancy.BlockedIntervals(blockers, pv, 30.5f, cfg.playerHalfLength, ivs);
                         var free = new int[horizonSteps + maxMove + 1];
-                        for (int k = 0; k < free.Length; k++) free[k] = 7;
+                        for (int k = 0; k < free.Length; k++) free[k] = all;
                         foreach (var iv in ivs)
                         {
                             int k0 = Math.Max(0, (int)Math.Floor(iv.T0 / step));
@@ -176,28 +179,28 @@ namespace JeepneyRush.Tests
                         }
                         bool Clear(int l, int k0, int n) { for (int k = k0; k < k0 + n; k++) if ((free[k] & (1 << l)) == 0) return false; return true; }
                         var alive = new int[horizonSteps + maxMove + 1];
-                        for (int k = horizonSteps; k < alive.Length; k++) alive[k] = 7;
+                        for (int k = horizonSteps; k < alive.Length; k++) alive[k] = all;
                         for (int k = horizonSteps - 1; k >= 0; k--)
                         {
                             int m = 0;
-                            for (int l = 0; l < 3; l++)
+                            for (int l = 0; l < cfg.laneCount; l++)
                             {
                                 if (Clear(l, k, 1) && (alive[k + 1] & (1 << l)) != 0) { m |= 1 << l; continue; }
                                 foreach (int n in new[] { l - 1, l + 1 })
-                                    if (n >= 0 && n <= 2 && Clear(l, k, move) && Clear(n, k, move) && (alive[k + move] & (1 << n)) != 0) m |= 1 << l;
+                                    if (n >= 0 && n < cfg.laneCount && Clear(l, k, move) && Clear(n, k, move) && (alive[k + move] & (1 << n)) != 0) m |= 1 << l;
                             }
                             alive[k] = m;
                         }
                         if (Clear(lane, 0, 1) && (alive[1] & (1 << lane)) != 0) best = lane;
                         else foreach (int n in new[] { lane - 1, lane + 1 })
-                                if (n >= 0 && n <= 2 && Clear(lane, 0, move) && Clear(n, 0, move) && (alive[move] & (1 << n)) != 0) { best = n; break; }
+                                if (n >= 0 && n < cfg.laneCount && Clear(lane, 0, move) && Clear(n, 0, move) && (alive[move] & (1 << n)) != 0) { best = n; break; }
                         if (best >= 0) break;
                     }
                     if (best >= 0) break; }
                     if (Environment.GetEnvironmentVariable("DEBUG_FROM") is string df && Environment.GetEnvironmentVariable("DEBUG_SEED") == seed.ToString() && distance > float.Parse(df) && distance < float.Parse(df) + 40)
                     {
                         var dbg = new List<PredictBlocker>(); world.CollectBlockers(dbg);
-                        Console.WriteLine($"@{distance:0.0} v={speed:0.0} lane={lane} best={best} passable={LaneOccupancy.IsPassable(dbg, speed, 12f, cfg.playerHalfLength, 3, cfg.laneChangeDuration + cfg.laneChangeSlack, new[] { lane })} bot-dur={laneDur:0.00} dir-dur={cfg.laneChangeDuration + cfg.laneChangeSlack:0.00}");
+                        Console.WriteLine($"@{distance:0.0} v={speed:0.0} lane={lane} best={best} passable={LaneOccupancy.IsPassable(dbg, speed, 12f, cfg.playerHalfLength, cfg.laneCount, cfg.laneChangeDuration + cfg.laneChangeSlack, new[] { lane })} bot-dur={laneDur:0.00} dir-dur={cfg.laneChangeDuration + cfg.laneChangeSlack:0.00}");
                         foreach (var q in world.Objs) if (q.Z > -400 && q.Z < 15) Console.WriteLine($"     {q.Kind} L{q.Lane} z={q.Z:0.0} v={q.Speed:0.0}");
                     }
                     if (best < 0) brakeHold = 0.35f;
@@ -346,6 +349,31 @@ namespace JeepneyRush.Tests
                 floods += (world.Spawned.TryGetValue(HazardKind.FloodPuddle, out var a) ? a : 0) + (world.Spawned.TryGetValue(HazardKind.FloodWide, out var b) ? b : 0);
             }
             Assert.Greater(floods, 0);
+        }
+
+        [Test]
+        public void MountainIsATrueTwoLaneRoad()
+        {
+            var cfg = Environments.ApplyLanes(new BalanceConfig(), EnvironmentKind.Mountain);
+            Assert.AreEqual(2, cfg.laneCount);
+            Assert.IsTrue(Environments.TwoWay(EnvironmentKind.Mountain));
+            Assert.AreEqual(1, Environments.StartLane(cfg.laneCount), "the jeepney starts in its own (right) lane");
+            Assert.AreEqual(1, Environments.StartLane(3), "middle lane on three-lane roads");
+            Assert.AreEqual(1.8f, cfg.LaneX(1), 0.001f);
+            Assert.AreEqual(3, Environments.ApplyLanes(new BalanceConfig(), EnvironmentKind.Manila).laneCount);
+            int oncoming = 0;
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                var (hits, _, _, _, _, _, w) = Simulate(seed, 3000, EnvironmentKind.Mountain);
+                Assert.LessOrEqual(w.MaxLane, 1, "nothing spawns outside the two lanes");
+                Assert.AreEqual(0, w.SameWayInLeftLane, "the left lane only carries oncoming traffic");
+                foreach (var (_, lane) in w.Oncoming) Assert.AreEqual(Environments.OncomingLane, lane);
+                foreach (var (stop, _) in w.Stops) Assert.AreEqual(1, stop.Lane, "stops are on the right");
+                foreach (var (st, _) in w.Stations) Assert.AreEqual(1, st.Lane, "gas stations are on the right");
+                Assert.IsEmpty(hits, "a careful driver gets through the two-lane road");
+                oncoming += w.Oncoming.Count;
+            }
+            Assert.Greater(oncoming, 3, "oncoming traffic to overtake around");
         }
 
         [Test]

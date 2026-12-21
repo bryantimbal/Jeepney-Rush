@@ -34,15 +34,17 @@ namespace JeepneyRush
         public void Init(BalanceConfig cfg, bool battery = false)
         {
             _cfg = cfg;
-            _pool = battery ? "gas_station_ev" : "gas_station";
+            // the pad sits in the curb lane: its position depends on the route's lanes (two-lane mountain road)
+            float curbX = cfg.LaneX(cfg.laneCount - 1);
+            _pool = (battery ? "gas_station_ev" : "gas_station") + "@" + curbX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
             string pool = _pool;
             if (!Services.Pools.Has(pool))
                 Services.Pools.Register(pool, () =>
                 {
                     float laneX = cfg.LaneX(cfg.laneCount - 1);
-                    var go = ModelLibrary.Instantiate(ModelLibrary.Get("gasstation", () => PropBuilder.GasStation(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength)), "GasStation");
+                    var go = ModelLibrary.Instantiate(ModelLibrary.Get("gasstation@" + laneX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), () => PropBuilder.GasStation(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength)), "GasStation");
                     var v = go.AddComponent<StationView>();
-                    var pad = ModelLibrary.Instantiate(ModelLibrary.Get(battery ? "evpad" : "gaspad", () => PropBuilder.GasPad(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength, battery)), "Pad", go.transform, castShadows: false);
+                    var pad = ModelLibrary.Instantiate(ModelLibrary.Get((battery ? "evpad@" : "gaspad@") + laneX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), () => PropBuilder.GasPad(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength, battery)), "Pad", go.transform, castShadows: false);
                     pad.AddComponent<RoadDecal>().Root = go.transform; // the pad paint follows hills and bends
                     var person = ModelLibrary.Instantiate(ModelLibrary.Person(4 % PropBuilder.PersonVariants), "Attendant", go.transform);
                     v.AttendantHome = new Vector3(SceneryBuilder.RoadHalfWidth + 0.45f, SceneryBuilder.SidewalkHeight, -1.2f);

@@ -12,6 +12,7 @@ namespace JeepneyRush
     public sealed class PassengerManager : MonoBehaviour
     {
         private const string StopPool = "stop";
+        private string _stopPool = StopPool;
         private BalanceConfig _cfg;
         private PassengerRoute _route;
         private readonly List<PassengerStopView> _stops = new List<PassengerStopView>();
@@ -49,7 +50,9 @@ namespace JeepneyRush
         {
             _cfg = cfg;
             _player = playerBody;
-            if (!Services.Pools.Has(StopPool)) Services.Pools.Register(StopPool, () => PassengerStopView.Create(cfg.laneSpacing - 0.5f, cfg.stopZoneLength), 3);
+            // the stop's width follows the lane width (wider lanes on the two-lane mountain road)
+            _stopPool = StopPool + "@" + cfg.laneSpacing.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            if (!Services.Pools.Has(_stopPool)) Services.Pools.Register(_stopPool, () => PassengerStopView.Create(cfg.laneSpacing - 0.5f, cfg.stopZoneLength), 3);
             for (int i = 0; i < PropBuilder.PersonVariants; i++)
             {
                 int v = i;
@@ -230,7 +233,7 @@ namespace JeepneyRush
 
         public void SpawnStop(PassengerStop stop, float unityZ)
         {
-            var v = Services.Pools.Get(StopPool, transform).GetComponent<PassengerStopView>();
+            var v = Services.Pools.Get(_stopPool, transform).GetComponent<PassengerStopView>();
             // A stop returned by Pools.ReleaseAll (quit / restart / new mode) skipped ReleaseStop: it still
             // carries its old sign (e.g. GUADALUPE from an EDSA run, showing on every Beach stop) and
             // references to commuters that now belong to someone else. Start clean.

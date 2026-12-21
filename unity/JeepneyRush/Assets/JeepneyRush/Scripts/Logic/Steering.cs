@@ -108,7 +108,7 @@ namespace JeepneyRush.Logic
 
         public SteeringModel(BalanceConfig cfg) { _cfg = cfg; Reset(); }
 
-        public void Reset() { X = _cfg.LaneX((_cfg.laneCount - 1) / 2); VelocityX = 0; Wheel = 0; _kick = 0; _lastDir = 0; StepTarget = -1; _prevSign = 0; _stepping = false; }
+        public void Reset() { X = _cfg.LaneX(Environments.StartLane(_cfg.laneCount)); VelocityX = 0; Wheel = 0; _kick = 0; _lastDir = 0; StepTarget = -1; _prevSign = 0; _stepping = false; }
 
         // ---- Buttons mode: each lane change follows one planned, smooth curve (minimum-jerk path)
         // from where the jeepney is to the centre of the target lane. It eases in, eases out and

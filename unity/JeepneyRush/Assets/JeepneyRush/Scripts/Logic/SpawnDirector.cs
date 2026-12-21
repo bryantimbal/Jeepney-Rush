@@ -390,20 +390,23 @@ namespace JeepneyRush.Logic
             float wet = _wetness(at);
             float jam = _rowJam;
             if (jam > 0.15f) k *= 1f - 0.5f * jam; // the jam pattern takes over
+            // two-lane road (one lane each way): rows that fill both lanes are rarer, single
+            // obstacles and lone vehicles carry the road instead
+            float two = _cfg.laneCount <= 2 ? 0.35f : 1f;
             return _rng.Weighted(new (Pattern, float)[]
             {
-                (Pattern.Jam, jam > 0.15f ? 9f * jam : 0f),
+                (Pattern.Jam, jam > 0.15f ? 9f * jam * two : 0f),
                 (Pattern.Breather, (0.9f - d * 0.6f) * (mountain ? 1.8f : 1f)),
                 (Pattern.Single, mountain ? 2.6f : 2.2f),
                 (Pattern.Vehicle, 2.6f * k),
-                (Pattern.Double, (early ? 0.2f : 0.6f + 2.2f * d) * k),
+                (Pattern.Double, (early ? 0.2f : 0.6f + 2.2f * d) * k * two),
                 (Pattern.HumpRow, humps ? 0.45f + 0.5f * d : 0f),
                 (Pattern.Flood, wet > 0.25f ? 1.0f + 2.0f * wet : 0f),
                 (Pattern.Mud, mountain ? 1.6f + 1.4f * wet : 0f),
                 (Pattern.Convoy, (early ? 0.3f : 0.9f + 0.5f * d) * k),
                 (Pattern.Roadwork, mountain ? 0.35f : 0.7f),
                 (Pattern.Parked, 0.8f * k),
-                (Pattern.Weaver, (early ? 0f : 0.4f + 0.9f * d) * k),
+                (Pattern.Weaver, (early ? 0f : 0.4f + 0.9f * d) * k * two),
             });
         }
 

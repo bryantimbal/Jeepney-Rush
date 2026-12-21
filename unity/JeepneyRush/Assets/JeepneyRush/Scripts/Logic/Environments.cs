@@ -43,8 +43,27 @@ namespace JeepneyRush.Logic
         public static float RowGapScale(EnvironmentKind k) => k == EnvironmentKind.Edsa ? 0.8f : k == EnvironmentKind.Manila ? 0.85f : 1f;
         /// <summary>How bad the traffic jams get (0 = none). EDSA is the real deal; Cebu has lighter jams.</summary>
         public static float JamIntensity(EnvironmentKind k) => k == EnvironmentKind.Edsa ? 1f : k == EnvironmentKind.Cebu ? 0.55f : 0f;
-        /// <summary>Two-way roads: the left lane (0) carries oncoming traffic (provincial and coastal highways).</summary>
-        public static bool TwoWay(EnvironmentKind k) => k == EnvironmentKind.Provincial || k == EnvironmentKind.Beach;
+        /// <summary>
+        /// Two-way roads: the left lane (0) carries oncoming traffic (provincial and coastal highways,
+        /// and the mountain road, where it is the only other lane).
+        /// </summary>
+        public static bool TwoWay(EnvironmentKind k) => k == EnvironmentKind.Provincial || k == EnvironmentKind.Beach || k == EnvironmentKind.Mountain;
+        /// <summary>
+        /// Lanes on the route. The mountain zigzag is a true two-lane road (one lane each way, like the
+        /// Halsema): passing a slow truck means pulling into the oncoming lane.
+        /// </summary>
+        public static int LaneCount(EnvironmentKind k, int normal = 3) => k == EnvironmentKind.Mountain ? 2 : normal;
+        /// <summary>Lane width (m): the two mountain lanes are wider, with paved shoulders outside them.</summary>
+        public static float LaneSpacing(EnvironmentKind k, float normal) => k == EnvironmentKind.Mountain ? 3.6f : normal;
+        /// <summary>Applies the route's lane layout to a run's balance (lane count and width).</summary>
+        public static BalanceConfig ApplyLanes(BalanceConfig c, EnvironmentKind k)
+        {
+            c.laneCount = LaneCount(k, c.laneCount);
+            c.laneSpacing = LaneSpacing(k, c.laneSpacing);
+            return c;
+        }
+        /// <summary>The lane the jeepney starts in: the middle one, or your own lane on a two-lane road.</summary>
+        public static int StartLane(int laneCount) => laneCount / 2;
         public const int OncomingLane = 0;
 
         /// <summary>Tricycles are banned on EDSA and in Baguio.</summary>

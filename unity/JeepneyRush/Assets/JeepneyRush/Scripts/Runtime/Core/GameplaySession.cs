@@ -185,7 +185,7 @@ namespace JeepneyRush
         private BalanceConfig BuildRunConfig()
         {
             var d = Services.Save.Data;
-            return Upgrades.Apply(_baseCfg, JeepneyCatalog.Get(RunJeepney), d.UpgradeLevel);
+            return Environments.ApplyLanes(Upgrades.Apply(_baseCfg, JeepneyCatalog.Get(RunJeepney), d.UpgradeLevel), _env); // the mountain is a two-lane road
         }
 
         private void Awake()
@@ -193,9 +193,9 @@ namespace JeepneyRush
             Services.Game.Register(this);
             Services.Audio.EnsureLoaded(); // when Play is pressed directly in this scene
             _baseCfg = GameBalance.Active;
-            _cfg = BuildRunConfig();
             _env = Challenge.HasValue ? Challenge.Value.Environment : Shift != null ? Shift.Env
                 : Racing ? (EnvironmentKind)Ghost.env : (EnvironmentKind)Services.Save.Data.selectedEnvironment;
+            _cfg = BuildRunConfig();
             Services.Audio.SetRoute(_env);
             EnvironmentSetup.Apply(_env);
             _camera = EnvironmentSetup.EnsureCamera().GetComponent<CameraController>();
