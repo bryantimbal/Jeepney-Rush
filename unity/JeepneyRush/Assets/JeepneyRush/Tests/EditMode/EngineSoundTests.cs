@@ -98,5 +98,15 @@ namespace JeepneyRush.Tests
             Assert.LessOrEqual(SoundBank.RecordedEnginePitch(JeepneyDrivetrain.RedLine), 1.3f, "never a chipmunk");
             Assert.Less(SoundBank.RecordedEnginePitch(1200), SoundBank.RecordedEnginePitch(2400), "revs still rise");
         }
+    
+        [Test]
+        public void EachJeepneyKindHasItsOwnEngineSound()
+        {
+            Assert.AreEqual(JeepneyRush.Logic.EngineSound.Recorded, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get("pilipinas")), "classic: the recordings");
+            Assert.AreEqual(JeepneyRush.Logic.EngineSound.Recorded, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get("cogeo")), "patok: the recordings");
+            foreach (var id in new[] { "modern", "aircon", "minibus", "airport", "nightowl", "sarao" })
+                Assert.AreEqual(JeepneyRush.Logic.EngineSound.Synth, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get(id)), id + ": the original sounds");
+            Assert.AreEqual(JeepneyRush.Logic.EngineSound.Silent, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get("ejeep")), "electric: silent");
+        }
     }
 }

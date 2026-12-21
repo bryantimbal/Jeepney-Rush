@@ -1,3 +1,4 @@
+using JeepneyRush.Logic;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -147,9 +148,10 @@ namespace JeepneyRush
             int total = all.Count + 9, done = 0;
             foreach (var s in all)
             {
+                _clips[s] = Clip(s.ToString(), SoundBank.Make(s));
                 string rec = SoundBank.RecordingFor(s);
                 var recorded = rec != null ? Resources.Load<AudioClip>(rec) : null;
-                _clips[s] = recorded != null ? recorded : Clip(s.ToString(), SoundBank.Make(s));
+                if (recorded != null) _recClips[s] = recorded; // used by the classic (recorded) jeepneys only
                 progress?.Invoke(++done / (float)total);
                 yield return null;
             }
@@ -299,6 +301,9 @@ namespace JeepneyRush
         // ------------------------------------------------------------------ engine
         /// <summary>Starts the live jeepney engine (diesel synth, or your recording if provided).</summary>
         /// <summary>Engine loudness for the current jeepney (1 = old diesel; modern PUVs are quieter, electric nearly silent).</summary>
+        /// <summary>Classic: recordings; modern PUV: the original synthesised sounds; E-Jeepney: silent motor.</summary>
+        public void SetEngineSound(EngineSound mode) { if (_engineAudio != null) _engineAudio.SetMode(mode); }
+
         public void SetEngineLoudness(float factor) { if (_engineAudio != null) _engineAudio.Volume = 0.9f * Mathf.Clamp01(factor); }
 
         public void StartEngine() { if (_engineAudio != null && !_engineAudio.Running) _engineAudio.Run(true); }
@@ -323,7 +328,7 @@ namespace JeepneyRush
         public void PullAway()
         {
             var clip = _engineAudio != null ? _engineAudio.RecordedStart : null;
-            if (clip == null || !_sfxOn) { Rev(); return; }
+            if (clip == null || !_sfxOn || !_engineAudio.UsingRecording) { Rev(); return; } // modern: the synth revs by itself; electric: silent
             if (_pullSrc == null) _pullSrc = NewSource("PullAway", false);
             if (_pullFade != null) { StopCoroutine(_pullFade); _pullFade = null; }
             _pullSrc.clip = clip;
@@ -355,7 +360,7 @@ namespace JeepneyRush
         /// <summary>Stepping on the accelerator: the engine itself revs; a recorded rev is layered on top if provided.</summary>
         public void Rev()
         {
-            if (_engineAudio != null && _engineAudio.RecordedRev != null && _sfxOn)
+            if (_engineAudio != null && _engineAudio.UsingRecording && _engineAudio.RecordedRev != null && _sfxOn)
             {
                 var v = _voices[_nextVoice];
                 _nextVoice = (_nextVoice + 1) % _voices.Count;
@@ -403,9 +408,13 @@ namespace JeepneyRush
         }
 
         // ------------------------------------------------------------------ sfx
+        private readonly Dictionary<Sfx, AudioClip> _recClips = new Dictionary<Sfx, AudioClip>();
+
         public void Play(Sfx s, float volume = 1f, float pitch = 1f)
         {
             if (!_sfxOn || !_clips.TryGetValue(s, out var clip)) return;
+            if (s == Sfx.Sputter && _engineAudio != null && _engineAudio.Mode == EngineSound.Silent) return; // an electric motor doesn't cough
+            if (_engineAudio != null && _engineAudio.UsingRecording && _recClips.TryGetValue(s, out var rec)) clip = rec;
             var v = _voices[_nextVoice];
             _nextVoice = (_nextVoice + 1) % _voices.Count;
             v.pitch = pitch;

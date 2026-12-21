@@ -1,3 +1,4 @@
+using JeepneyRush.Logic;
 using JeepneyRush.Logic.Audio;
 using UnityEngine;
 
@@ -35,8 +36,11 @@ namespace JeepneyRush
         private float _lastSpeed;
 
         public float Volume = 0.9f;
-        public bool UsingRecording => _recorded != null;
         public JeepneyDrivetrain Drivetrain => _drive;
+
+        private AudioClip _carrier;
+        private volatile bool _synthOn;
+        public EngineSound Mode { get; private set; } = EngineSound.Recorded;
 
         private void Awake()
         {
@@ -47,20 +51,36 @@ namespace JeepneyRush
             _recorded = Resources.Load<AudioClip>("Audio/jeepney_engine");
             RecordedRev = Resources.Load<AudioClip>("Audio/jeepney_rev");
             RecordedStart = Resources.Load<AudioClip>("Audio/jeepney_start");
-            if (_recorded != null)
-            {
-                _src.clip = _recorded;
-                Debug.Log("[Audio] using recorded jeepney engine: Resources/Audio/jeepney_engine");
-            }
-            else
-            {
-                int rate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000;
-                _synth = new DieselEngineSynth(rate);
-                // a silent looping clip keeps the source (and OnAudioFilterRead) running
-                _src.clip = AudioClip.Create("EngineCarrier", rate, 1, rate, false);
-                _src.volume = 1f;
-            }
+            int rate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000;
+            _synth = new DieselEngineSynth(rate);
+            // a silent looping clip keeps the source (and OnAudioFilterRead) running for the synthesiser
+            _carrier = AudioClip.Create("EngineCarrier", rate, 1, rate, false);
+            SetMode(_recorded != null ? EngineSound.Recorded : EngineSound.Synth);
         }
+
+        /// <summary>
+        /// Classic jeepneys: the recording; modern PUVs: the synthesised diesel; E-Jeepney: silent.
+        /// Without the recording in Resources the classic ones fall back to the synthesiser.
+        /// </summary>
+        public void SetMode(EngineSound mode)
+        {
+            if (mode == EngineSound.Recorded && _recorded == null) mode = EngineSound.Synth;
+            bool wasPlaying = _src.isPlaying;
+            Mode = mode;
+            _synthOn = mode == EngineSound.Synth;
+            var clip = mode == EngineSound.Recorded ? _recorded : _carrier;
+            if (_src.clip != clip)
+            {
+                _src.Stop();
+                _src.clip = clip;
+                if (wasPlaying && _running) _src.Play();
+            }
+            _src.pitch = 1f;
+            _src.volume = mode == EngineSound.Synth ? 1f : 0f;
+        }
+
+        /// <summary>The recorded pull-away / rev / brake belong to the recorded (classic) engine only.</summary>
+        public bool UsingRecording => Mode == EngineSound.Recorded;
 
         public bool Running => _running;
 
@@ -72,7 +92,7 @@ namespace JeepneyRush
                 _drive.Reset();
                 if (!_src.isPlaying) _src.Play();
             }
-            else if (_recorded != null) _src.Stop();
+            else if (Mode == EngineSound.Recorded) _src.Stop();
         }
 
         /// <summary>The loop gets quiet for a while (the pull-away recording is playing over it).</summary>
@@ -89,8 +109,8 @@ namespace JeepneyRush
             _drive.Tick(dt, speed, gas, brake, accelerating);
             _rpm = _drive.Rpm;
             _throttle = _drive.Throttle;
-            _volume = Volume * (0.7f + 0.3f * _drive.Throttle);
-            if (_recorded != null)
+            _volume = Mode == EngineSound.Silent ? 0f : Volume * (0.7f + 0.3f * _drive.Throttle);
+            if (Mode == EngineSound.Recorded)
             {
                 _src.pitch = SoundBank.RecordedEnginePitch(_drive.Rpm);
                 // while the pull-away recording plays, the loop steps back so the engine isn't doubled
@@ -102,7 +122,7 @@ namespace JeepneyRush
 
         private void OnAudioFilterRead(float[] data, int channels)
         {
-            if (_synth == null) return;
+            if (_synth == null || !_synthOn) return; // recording (passes through) or silent
             int frames = data.Length / channels;
             if (frames > _mono.Length) return; // never allocate on the audio thread
             _synth.TargetRpm = _rpm;

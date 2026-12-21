@@ -5,10 +5,13 @@ namespace JeepneyRush.Logic
     /// <summary>Special ability of a jeepney (the new modern PUVs).</summary>
     public enum JeepneyPerk { None, Aircon, Electric, BigCapacity, Heritage, Airport, NightOwl }
 
+    /// <summary>The jeepney's engine sound (see <see cref="JeepneyPerks.EngineSoundFor"/>).</summary>
+    public enum EngineSound { Recorded, Synth, Silent }
+
     /// <summary>
     /// Jeepney perks and emissions (engine-free rules, also used by the garage text):
     ///  • Aircon PUJ – riders stay patient longer in traffic (complaints come slower)
-    ///  • E-Jeepney – charging/fuel stops cost half; no smoke, an electric hum instead of a diesel
+    ///  • E-Jeepney – charging/fuel stops cost half; no smoke and a silent motor
     ///  • Modern Minibus – the most seats (the catalog stats), slower lane changes
     ///  • Retro-Modern "Sarao" – more barkers call riders, and riders tip more
     ///  • Airport Express – balikbayans board twice as often
@@ -31,6 +34,14 @@ namespace JeepneyRush.Logic
         public static float Smoke(JeepneyLivery j) => j?.Perk == JeepneyPerk.Electric ? 0f : LowEmission(j) ? 0.3f : 1f;
 
         /// <summary>Engine loudness (1 = old diesel jeepney).</summary>
+        /// <summary>
+        /// Which engine sound a jeepney has: classic jeepneys use the real recordings (engine loop,
+        /// pull-away, rev, brake whistle), the modern PUVs keep the original synthesised diesel and
+        /// brake, and the E-Jeepney's motor is silent (no rev, no pull-away, no cough).
+        /// </summary>
+        public static EngineSound EngineSoundFor(JeepneyLivery j) =>
+            j?.Perk == JeepneyPerk.Electric ? EngineSound.Silent : LowEmission(j) ? EngineSound.Synth : EngineSound.Recorded;
+
         public static float EngineVolume(JeepneyLivery j) => j?.Perk == JeepneyPerk.Electric ? 0.3f : LowEmission(j) ? 0.6f : 1f;
 
         public static float FuelPrice(JeepneyLivery j) => j?.Perk == JeepneyPerk.Electric ? ElectricFuelPrice : 1f;

@@ -382,6 +382,7 @@ namespace JeepneyRush
             _passengers.BarkerBonus = JeepneyPerks.BarkerBonus(livery);
             _fx.SmokeFactor = JeepneyPerks.Smoke(livery);
             Services.Audio.SetEngineLoudness(JeepneyPerks.EngineVolume(livery));
+            Services.Audio.SetEngineSound(JeepneyPerks.EngineSoundFor(livery));
             _dodgerT = 0; _dodgerFare = _dodgerCount = 0; _riderTalkT = 8f; _ridersHudT = 0;
             route.AllowSabit(Sabit.ExtraFor(_env)); // provincial roads: riders may hang on the back
             _passengers.Env = _env;
