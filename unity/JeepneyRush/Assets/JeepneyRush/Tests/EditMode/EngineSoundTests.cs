@@ -83,11 +83,9 @@ namespace JeepneyRush.Tests
         }
     
         [Test]
-        public void BrakeSquealUsesTheRecordedWhistle()
+        public void EverySoundIsSynthesised()
         {
-            Assert.AreEqual("Audio/jeepney_brake", SoundBank.RecordingFor(Sfx.BrakeSqueal));
-            Assert.IsNull(SoundBank.RecordingFor(Sfx.Coin), "everything else stays synthesised");
-            Assert.IsNull(SoundBank.RecordingFor(Sfx.AirBrake));
+            foreach (var sfx in SoundBank.AllSfx) Assert.IsNull(SoundBank.RecordingFor(sfx), sfx.ToString());
         }
     
         [Test]

@@ -47,27 +47,8 @@ Not allowed:
 
 # Recorded sound effects
 
-| File | What | Source |
-|---|---|---|
-| `Resources/Audio/jeepney_engine.wav` | Engine / exhaust loop (pitched with the rpm in game) | Cut from "250802_084244_ph_jeepney_sounds" by **kevp888**, Freesound sound 832290 (freesound.org/people/kevp888/sounds/832290/) |
-| `Resources/Audio/jeepney_rev.wav` | Rev when GAS is pressed (2.9 s) | 0:01.4–0:04.3 of a jeepney pull-away recording supplied by the owner (file "1491048556283928.mp3"). **Source and licence: CHECK BEFORE RELEASE** – it must be the owner's own recording or licensed for commercial use |
-| `Resources/Audio/jeepney_brake.wav` | Brake whistle when stopping (1 s) | Same recording |
-
-**Licence: CHECK BEFORE RELEASE.** It must be CC0 or CC BY (Attribution). With CC BY, the credit line
-"Jeepney sounds: kevp888 (freesound.org)" must be shown in the game (e.g. Settings ▸ credits) and on the
-store listing or website. A NonCommercial (NC) licence can't be used (the game earns from ads); then
-delete the three files and the game goes back to its synthesised engine and brake.
-
-The clips are rebuilt with `python3 scripts/sfx/jeepney_recording.py <recording.mp3> <out_dir>`:
-the engine loop is time-warped to one steady pitch (~50.5 Hz firing ≈ 1515 rpm, `EngineAudio.RecordedRpm`)
-and crossfaded into a seamless loop; the brake is 7:58.5–7:59.5 of the recording as it is.
-
-All four clips (engine, rev, pull-away, brake) are then cleaned in place with
-`python3 scripts/sfx/polish_recordings.py unity/JeepneyRush/Assets/JeepneyRush/Resources/Audio`:
-rumble and top hiss filtered, steady background noise (wind, road hiss, far traffic) removed with a
-learned noise profile, the hiss between the engine's notes turned down above ~900 Hz, the click after the
-brake whistle faded out. Loudness is kept (the brake keeps its whistle level), so the in-game mix is the same.
-
-`Resources/Audio/jeepney_start.wav` (pulling away from a stop, 7.4 s) is 0:01.4–0:08.8 of the owner's pull-away
-recording (same file as the rev: first-gear roar, gear change, into second gear; same CHECK BEFORE RELEASE).
-While it plays, the engine loop steps back so the engine isn't doubled; BRAKE fades it out.
+None. The jeepney engine, rev, pull-away and brake are all synthesised by the game
+(`DieselEngineSynth`, `SoundBank`). The field recordings tried in December 2026 (Freesound kevp888 and
+the owner's clips) were removed at the owner's request, so no recording licence or credit is needed.
+If `.wav` files are ever put back in `Resources/Audio/` (`jeepney_engine`, `jeepney_rev`, `jeepney_start`),
+classic jeepneys will use them again: check their licence first.

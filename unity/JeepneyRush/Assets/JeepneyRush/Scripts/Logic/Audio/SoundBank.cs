@@ -14,9 +14,9 @@ namespace JeepneyRush.Logic.Audio
     {
         /// <summary>
         /// Resources/Audio clip (a real recording) that replaces the synthesised sound, or null.
-        /// The brake squeal is the "wheet" of a real jeepney's brakes (docs/MUSIC_LICENSES.md).
+        /// None at the moment: every jeepney sound is synthesised (the field recordings were removed).
         /// </summary>
-        public static string RecordingFor(Sfx s) => s == Sfx.BrakeSqueal ? "Audio/jeepney_brake" : null;
+        public static string RecordingFor(Sfx s) => null;
 
         /// <summary>
         /// Playback speed of the recorded engine loop for an engine speed. The loop is heard at its
