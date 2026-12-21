@@ -361,69 +361,131 @@ namespace JeepneyRush.Logic.Geometry
             }
         }
 
+        /// <summary>Height of the drop beside a mountain road at <paramref name="x"/> (x &lt; 0, matches RoadManager.CliffGround).</summary>
+        public static float CliffDropY(float x)
+        {
+            float d = -SceneryBuilder.SidewalkOuter - x; // metres past the shoulder edge
+            if (d <= 0) return SY;
+            if (d <= 11f) return -d * 14f / 11f;
+            if (d <= 36f) return -14f - (d - 11f) * 46f / 25f;
+            return -60f;
+        }
+
         /// <summary>
-        /// Mountain Province: unpaved road through pine forest; a cut rock wall with
-        /// boulders on one side, rice terraces on the other, misty peaks behind,
-        /// wooden fence posts, highland huts and the odd vegetable stall.
+        /// Mountain Province (Halsema style): a concrete road cut into the cliffside.
+        /// Right: a rock wall with moss, a pine-topped ridge above it and the odd
+        /// waterfall or vegetable stand. Left: a guardrail with chevron signs, then a
+        /// drop with pines down to a valley of rice terraces and misty peaks.
+        /// The sides are fixed (gas stations are on the right, so the wall is too).
         /// </summary>
         public static MeshData MountainProvince(int seed, bool waterfall)
         {
             var rng = new GameRandom(seed);
             var b = new MeshBuilder();
-            float wallSide = rng.Chance(0.5) ? -1f : 1f;
-            foreach (float side in new[] { -1f, 1f })
+            const float rail = -(SceneryBuilder.SidewalkOuter - 0.4f);
+
+            // ---------------- left: guardrail and the drop
+            for (float pz = -L / 2 + 1.6f; pz < L / 2; pz += 3.2f)
             {
-                bool wall = side == wallSide;
-                // fence posts / guard logs along the dirt shoulder
-                for (float pz = -L / 2 + 2; pz < L / 2; pz += rng.Range(3.5f, 5.5f))
-                    b.Box("paint", rng.Pick(new[] { "#6B4F35", "#5B4331" }), 0.16f, rng.Range(0.7f, 1.0f), 0.16f, side * (R + 1.6f), SY + 0.4f, pz);
-                if (wall)
+                b.Box("paint", "#F4F4F0", 0.16f, 0.9f, 0.16f, rail, SY + 0.45f, pz);
+                b.Box("paint", "#222222", 0.17f, 0.16f, 0.17f, rail, SY + 0.55f, pz);
+            }
+            for (float pz = -L / 2; pz < L / 2; pz += 4f)
+            {
+                b.Box("paint", "#C9CED2", 0.08f, 0.32f, 4.02f, rail + 0.12f, SY + 0.68f, pz + 2f);
+                b.Box("paint", "#9AA1A6", 0.1f, 0.06f, 4.02f, rail + 0.12f, SY + 0.68f, pz + 2f);
+            }
+            // chevron boards on the rail (black arrows on yellow)
+            for (int i = 0; i < rng.Int(0, 3); i++)
+            {
+                float cz = rng.Range(-L / 2 + 3, L / 2 - 3);
+                b.Box("paint", "#2B2B2B", 0.08f, 1.2f, 0.08f, rail, SY + 0.6f, cz);
+                b.Box("paint", "#FFC400", 0.06f, 0.9f, 0.75f, rail + 0.06f, SY + 1.45f, cz, new Rot(0, (float)(Math.PI / 2), 0));
+                for (int k = -1; k <= 1; k += 2)
+                    b.Box("paint", "#1B1B1B", 0.5f, 0.12f, 0.07f, rail + 0.1f, SY + 1.45f + k * 0.14f, cz, new Rot(k * 0.75f, (float)(Math.PI / 2), 0));
+            }
+            if (waterfall)
+            {
+                // ZIGZAG · MENOR LANG warning on the rail side, facing the jeepney
+                float zz = rng.Range(-6f, 6f), sx = rail + 0.4f;
+                b.Cylinder("paint", "#888888", 0.06f, 0.06f, 2.6f, 6, sx, SY + 1.3f, zz);
+                b.Box("paint", "#222222", 2.1f, 1.1f, 0.06f, sx, SY + 2.6f, zz + 0.04f);
+                b.Quad("tex:sign_zigzag", new V3(sx - 1f, SY + 2.1f, zz), new V3(sx + 1f, SY + 2.1f, zz), new V3(sx + 1f, SY + 3.1f, zz), new V3(sx - 1f, SY + 3.1f, zz), new V3(0, 0, -1),
+                    new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+            }
+            // pines clinging to the slope, their tops near road level
+            for (int i = 0; i < rng.Int(4, 7); i++)
+            {
+                float x = -rng.Range(SceneryBuilder.SidewalkOuter + 3f, SceneryBuilder.SidewalkOuter + 30f);
+                PineTree(b, rng, x, CliffDropY(x) - 0.3f, rng.Range(-L / 2, L / 2), rng.Range(9f, 15f));
+            }
+            // across the valley: rice terraces climbing the far hillside, then peaks
+            {
+                float tz = rng.Range(-3f, 3f), tl = L - rng.Range(0f, 6f), x0 = 70f + rng.Range(0f, 10f);
+                string[] paddies = { "#6A994E", "#7CB518", "#5E8C3A", "#8DB255", "#6FA8A0" };
+                for (int step = 0; step < 12; step++)
                 {
-                    // cut rock face rising from the shoulder, streaked with moss
-                    for (float pz = -L / 2; pz < L / 2; pz += 5f)
-                    {
-                        float h = rng.Range(5f, 10f);
-                        b.Box("paint", rng.Pick(new[] { "#7A7064", "#6E655A", "#857A6C" }), 4f, h, 5.2f, side * (R + 5f), h / 2f - 0.05f, pz + 2.5f, new Rot(0, 0, side * rng.Range(0.05f, 0.18f)));
-                        if (rng.Chance(0.6)) b.Box("paint", "#4F6B3A", 0.3f, h * 0.6f, rng.Range(1f, 3f), side * (R + 3.05f), h * 0.4f, pz + rng.Range(0.5f, 4.5f));
-                    }
-                    for (int i = 0; i < rng.Int(2, 4); i++) Boulder(b, rng, side * rng.Range(R + 1.8f, R + 2.8f), SY, rng.Range(-L / 2, L / 2), rng.Range(0.4f, 0.9f));
-                    for (int i = 0; i < rng.Int(5, 9); i++) PineTree(b, rng, side * rng.Range(R + 7.5f, 24f), rng.Range(6f, 10f), rng.Range(-L / 2, L / 2), rng.Range(9f, 15f));
-                    if (waterfall)
-                    {
-                        b.Box("glow", "#CFE8F2", 1.4f, 9f, 0.3f, side * (R + 3.1f), 4.4f, 0, new Rot(0, (float)(Math.PI / 2), 0)); // falling water
-                        b.Box("water", "#5F8FA0", 3f, 0.1f, 3.5f, side * (R + 2.4f), SY + 0.05f, 0);                              // pool
-                        for (int i = 0; i < 4; i++) Boulder(b, rng, side * (R + 2.2f + rng.Range(-0.6f, 0.6f)), SY, rng.Range(-2f, 2f), rng.Range(0.3f, 0.5f));
-                    }
+                    float x = -(x0 + step * 5f), top = -60f + 3.4f * (step + 1);
+                    string paddy = rng.Pick(paddies);
+                    b.Box("paint", "#6E6558", 5f, top + 60.2f, tl, x, (top - 60.2f) / 2f, tz);
+                    b.Box("paint", paddy, 4.7f, 0.12f, tl - 0.3f, x, top + 0.04f, tz);
+                    b.Box("paint", Palette.Shade(paddy, 0.85f), 0.3f, 0.2f, tl - 0.3f, x + 2.3f, top + 0.1f, tz);
                 }
-                else
+                for (int i = 0; i < rng.Int(1, 3); i++)
                 {
-                    // terraces and pine forest on the open side
-                    Terraces(b, rng, side, R + 6f, rng.Range(-6f, 6f), rng.Range(18f, 30f));
-                    for (int i = 0; i < rng.Int(4, 7); i++) PineTree(b, rng, side * rng.Range(R + 2.2f, R + 5f), SY, rng.Range(-L / 2, L / 2), rng.Range(7f, 12f));
-                    float roll = rng.Range(0, 1);
-                    float hz = rng.Range(-L / 2 + 6, L / 2 - 6);
-                    if (roll < 0.35f) HighlandHut(b, side * rng.Range(R + 4.5f, R + 6f), hz, rng.Range(0, 6.28f));
-                    else if (roll < 0.55f)
-                    {
-                        // roadside vegetable stand (cabbage, carrots, sayote)
-                        float vx = side * (R + 3.2f);
-                        b.Box("paint", "#8D6E4F", 2.4f, 0.9f, 1.4f, vx, SY + 0.45f, hz);
-                        for (int k = 0; k < 6; k++) b.Sphere("paint", k % 3 == 0 ? "#9BC53D" : k % 3 == 1 ? "#F18F01" : "#C5D86D", 0.22f, vx + (k % 3 - 1) * 0.6f, SY + 1.05f, hz + (k / 3 - 0.5f) * 0.6f, 6);
-                        b.Box("paint", "#2E86AB", 2.8f, 0.08f, 1.9f, vx, SY + 2.2f, hz);
-                        foreach (float sz in new[] { -0.8f, 0.8f }) b.Box("paint", "#5B4331", 0.08f, 2.2f, 0.08f, vx - side * 1.2f, SY + 1.1f, hz + sz);
-                    }
-                    for (int i = 0; i < rng.Int(0, 2); i++) Boulder(b, rng, side * rng.Range(R + 1.8f, R + 4f), SY, rng.Range(-L / 2, L / 2), rng.Range(0.3f, 0.7f));
-                    if (rng.Chance(0.3)) VendorBuilder.Random(b, rng, EnvironmentKind.Mountain, side, SY, rng.Range(-L / 2 + 4, L / 2 - 4));
-                    // villagers
-                    for (int i = 0; i < rng.Int(0, 2); i++)
-                    {
-                        b.Push(new V3(side * rng.Range(R + 1.2f, R + 3f), SY, rng.Range(-L / 2, L / 2)), new Rot(0, rng.Range(0, 6.28f), 0));
-                        PropBuilder.AddPerson(b, rng.Int(0, 7), false);
-                        b.Pop();
-                    }
+                    b.Push(new V3(-(x0 + rng.Int(1, 10) * 5f), -60f + 3.4f * 6, rng.Range(-L / 2, L / 2)), Rot.None, 1.6f);
+                    HighlandHut(b, 0, 0, rng.Range(0, 6.28f));
+                    b.Pop();
                 }
-                // tall misty peaks behind
-                for (int i = 0; i < 3; i++) Mountain(b, side * rng.Range(55, 100), rng.Range(-L / 2, L / 2), rng.Range(38, 70), rng.Range(20, 34), rng.Pick(new[] { "#4F6F63", "#5A7A6E", "#456558", "#6B8A80" }));
+                for (int i = 0; i < rng.Int(3, 6); i++) PineTree(b, rng, -rng.Range(48f, 66f), -60f, rng.Range(-L / 2, L / 2), rng.Range(10f, 16f));
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                b.Push(new V3(0, -60f, 0), Rot.None);
+                Mountain(b, -rng.Range(150, 200), rng.Range(-L / 2, L / 2), rng.Range(90, 120), rng.Range(55, 75), rng.Pick(new[] { "#4F6F63", "#5A7A6E", "#456558", "#6B8A80" }));
+                b.Pop();
+            }
+
+            // ---------------- right: the cut rock wall and the ridge above it
+            float wx = R + 6.4f;
+            float ridge = 0;
+            for (float pz = -L / 2; pz < L / 2; pz += 5f)
+            {
+                float h = rng.Range(8f, 16f);
+                ridge = Math.Max(ridge, h);
+                b.Box("paint", rng.Pick(new[] { "#7A7064", "#6E655A", "#857A6C", "#736A5E" }), 4f, h, 5.2f, wx, h / 2f - 0.05f, pz + 2.5f, new Rot(0, 0, -rng.Range(0.04f, 0.14f)));
+                if (rng.Chance(0.6)) b.Box("paint", "#4F6B3A", 0.3f, h * rng.Range(0.3f, 0.7f), rng.Range(1f, 3f), wx - 2.05f, h * 0.35f, pz + rng.Range(0.5f, 4.5f));
+            }
+            // pine-covered ridge behind the wall
+            float rh = ridge - 1f;
+            b.Box("paint", "#3F5E37", 34f, rh, L + 0.2f, wx + 19f, rh / 2f - 0.05f, 0);
+            for (int i = 0; i < rng.Int(6, 10); i++) PineTree(b, rng, rng.Range(wx + 3f, wx + 30f), rh, rng.Range(-L / 2, L / 2), rng.Range(9f, 15f));
+            for (int i = 0; i < rng.Int(1, 3); i++) Boulder(b, rng, rng.Range(R + 2.2f, R + 3.2f), SY, rng.Range(-L / 2, L / 2), rng.Range(0.4f, 0.8f));
+            if (waterfall)
+            {
+                b.Box("glow", "#CFE8F2", 1.4f, 11f, 0.3f, wx - 2.1f, 5.4f, 0, new Rot(0, (float)(Math.PI / 2), 0)); // falling water
+                b.Box("water", "#5F8FA0", 2.2f, 0.1f, 3.5f, wx - 3.2f, SY + 0.05f, 0);                                // pool at the foot
+                for (int i = 0; i < 4; i++) Boulder(b, rng, wx - 3.2f + rng.Range(-0.6f, 0.6f), SY, rng.Range(-2f, 2f), rng.Range(0.3f, 0.5f));
+            }
+            else
+            {
+                float hz = rng.Range(-L / 2 + 6, L / 2 - 6);
+                if (rng.Chance(0.35))
+                {
+                    // roadside vegetable stand (cabbage, carrots, sayote)
+                    float vx = R + 2.4f;
+                    b.Box("paint", "#8D6E4F", 1.4f, 0.9f, 2.4f, vx, SY + 0.45f, hz);
+                    for (int k = 0; k < 6; k++) b.Sphere("paint", k % 3 == 0 ? "#9BC53D" : k % 3 == 1 ? "#F18F01" : "#C5D86D", 0.22f, vx + (k / 3 - 0.5f) * 0.5f, SY + 1.05f, hz + (k % 3 - 1) * 0.6f, 6);
+                    b.Box("paint", "#2E86AB", 1.9f, 0.08f, 2.8f, vx, SY + 2.2f, hz);
+                    foreach (float sz in new[] { -1.2f, 1.2f }) b.Box("paint", "#5B4331", 0.08f, 2.2f, 0.08f, vx + 0.7f, SY + 1.1f, hz + sz);
+                }
+                else if (rng.Chance(0.3)) VendorBuilder.Random(b, rng, EnvironmentKind.Mountain, 1f, SY, hz);
+            }
+            for (int i = 0; i < rng.Int(0, 2); i++)
+            {
+                b.Push(new V3(rng.Range(R + 1.2f, R + 2.6f), SY, rng.Range(-L / 2, L / 2)), new Rot(0, rng.Range(0, 6.28f), 0));
+                PropBuilder.AddPerson(b, rng.Int(0, 7), false);
+                b.Pop();
             }
             return b.Data;
         }

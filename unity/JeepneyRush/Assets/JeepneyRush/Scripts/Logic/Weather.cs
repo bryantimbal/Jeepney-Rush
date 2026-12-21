@@ -120,6 +120,18 @@ namespace JeepneyRush.Logic
         public static float LaneChangeFactor(BalanceConfig cfg, float wetness) => 1f + cfg.wetLaneChangePenalty * Math.Max(0, Math.Min(1, wetness));
     }
 
+    /// <summary>Steep climbs slow the jeepney (Mountain Province); downhill is unchanged.</summary>
+    public static class HillRules
+    {
+        public const float MinFactor = 0.7f;
+        /// <summary>A climb steeper than this shows the PAAKYAT warning.</summary>
+        public const float WarnGrade = 0.08f;
+
+        /// <summary>Top-speed factor on a grade (rise / run; positive = uphill).</summary>
+        public static float SpeedFactor(float grade, float drag) =>
+            grade <= 0f || drag <= 0f ? 1f : Math.Max(MinFactor, 1f - drag * grade);
+    }
+
     /// <summary>Speed humps and potholes: cross them slowly (hold BRAKE) or jolt your passengers.</summary>
     public static class HumpRules
     {
@@ -259,11 +271,14 @@ namespace JeepneyRush.Logic
     /// </summary>
     public sealed class RoadShape
     {
-        private readonly float _h1, _h2, _l1, _l2, _hp, _lp;
-        private readonly float _hL1, _hL2, _lL1, _lL2;
+        private readonly float _hp, _lp;
+        private readonly float _h1, _h2, _l1, _l2, _hL1, _hL2, _lL1, _lL2;
 
         /// <summary>Steepest grade a route may have (Baguio's city streets are famously steep).</summary>
-        public static float MaxGrade(EnvironmentKind env) => env == EnvironmentKind.Baguio ? 0.18f : 0.12f;
+        /// <summary>How far the road 10 m ahead may drift sideways (lanes must stay readable): the zigzag road allows a bit more.</summary>
+        public static float NearDrift(EnvironmentKind env) => env == EnvironmentKind.Mountain ? 1f : 0.3f;
+
+        public static float MaxGrade(EnvironmentKind env) => env == EnvironmentKind.Baguio ? 0.18f : env == EnvironmentKind.Mountain ? 0.15f : 0.12f;
 
         public RoadShape(int seed, EnvironmentKind env)
         {
@@ -285,6 +300,15 @@ namespace JeepneyRush.Logic
             _lL2 = rng.Range(80, 110);
             _hp = rng.Range(0, 6.28f);
             _lp = rng.Range(0, 6.28f);
+            if (env == EnvironmentKind.Mountain)
+            {
+                // zigzag cliff road: tight S-bends one after another, and long climbs and
+                // descents of ~25 m (up to ~14% grade). The near field stays readable (tests).
+                _l1 = 24f * rng.Range(0.85f, 1f); _lL1 = rng.Range(55, 62);
+                _l2 = 6f * rng.Range(0.8f, 1f); _lL2 = rng.Range(26, 30);
+                _h1 = 26f * rng.Range(0.85f, 1f); _hL1 = rng.Range(260, 320);
+                _h2 = 2.4f * rng.Range(0.8f, 1f); _hL2 = rng.Range(55, 65);
+            }
         }
 
         /// <summary>Flat at the start so the run begins on a level, straight road.</summary>

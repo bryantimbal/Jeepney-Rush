@@ -33,6 +33,8 @@ namespace JeepneyRush
 
         /// <summary>Slope under the jeepney (radians).</summary>
         public static float PlayerPitch => Shape == null ? 0 : Shape.Pitch(Distance, 0);
+        /// <summary>Grade under the jeepney (rise / run, positive = uphill).</summary>
+        public static float PlayerGrade => Shape == null ? 0 : Shape.Slope(Distance);
     }
 
     /// <summary>
@@ -79,6 +81,20 @@ namespace JeepneyRush
                     var t = root.GetChild(i);
                     if (!t.gameObject.activeSelf) continue;
                     var p = t.localPosition;
+                    if (t.TryGetComponent<SlicedSegment>(out _))
+                    {
+                        // bend each slice at its own distance so the scenery hugs tight bends
+                        for (int k = 0; k < t.childCount; k++)
+                        {
+                            var c = t.GetChild(k);
+                            var cp = c.localPosition;
+                            float z = p.z + cp.z;
+                            _saved.Add(new Saved { T = c, P = cp, R = c.localRotation });
+                            c.localPosition = cp + RoadCurve.Offset(z);
+                            c.localRotation = RoadCurve.Rotation(z) * c.localRotation;
+                        }
+                        continue;
+                    }
                     _saved.Add(new Saved { T = t, P = p, R = t.localRotation });
                     t.localPosition = p + RoadCurve.Offset(p.z);
                     t.localRotation = RoadCurve.Rotation(p.z) * t.localRotation;

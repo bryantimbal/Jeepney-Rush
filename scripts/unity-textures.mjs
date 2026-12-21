@@ -252,6 +252,33 @@ const textures = await page.evaluate(() => {
     x2.fillStyle = '#f5c518'; x2.fillRect(px(-1.6) - 14, 0, 9, H); x2.fillRect(px(-1.6) + 5, 0, 9, H);
     save('road_twoway', c2);
   }
+
+  // -------------------------------------------------- mountain highway: concrete slabs (Halsema style), 3 lanes, 12 m per tile
+  {
+    const W = 512, H = 512, roadW = 11.2;
+    const [c, x] = cv(W, H);
+    const px = (m) => W / 2 + (m / roadW) * W;
+    x.fillStyle = '#a3a29c'; x.fillRect(0, 0, W, H);
+    // each slab (one lane wide, 4 m long) is poured separately: slightly different shade
+    const edges = [-5.6, -1.6, 1.6, 5.6];
+    for (let i = 0; i < 3; i++) for (let r = 0; r < 3; r++) { const g = 150 + Math.random() * 22 | 0; x.fillStyle = `rgba(${g},${g - 2},${g - 8},0.55)`; x.fillRect(px(edges[i]), r * H / 3, px(edges[i + 1]) - px(edges[i]), H / 3); }
+    noise(x, W, H, 4200, 0.16); noise(x, W, H, 1400, 0.1, true);
+    // oil and tyre grime down the middle of each lane
+    for (const lx of [-3.2, 0, 3.2]) for (const off of [-0.8, 0.8]) { x.fillStyle = 'rgba(60,58,55,0.13)'; x.fillRect(px(lx + off) - 12, 0, 24, H); }
+    // joints: transverse every 4 m, longitudinal along the lane lines
+    x.fillStyle = 'rgba(55,52,48,0.75)';
+    for (let r = 0; r < 3; r++) x.fillRect(0, r * H / 3, W, 3);
+    for (const lx of [-1.6, 1.6]) x.fillRect(px(lx) - 1, 0, 2, H);
+    // hairline cracks
+    for (let i = 0; i < 6; i++) { let cx = Math.random() * W, cy = Math.random() * H; x.beginPath(); x.moveTo(cx, cy); for (let k = 0; k < 6; k++) { cx += (Math.random() - 0.5) * 30; cy += Math.random() * 18; x.lineTo(cx, cy); } x.strokeStyle = 'rgba(50,46,42,0.45)'; x.lineWidth = 1.5; x.stroke(); }
+    // a little dried mud washed onto the edges
+    for (const side of [-1, 1]) for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(${95 + Math.random() * 30 | 0},${70 + Math.random() * 20 | 0},45,0.35)`; x.fillRect(px(side * (5.1 + Math.random() * 0.5)), Math.random() * H, 3 + Math.random() * 5, 3 + Math.random() * 8); }
+    // paint: white dashed lane lines and solid white edge lines
+    x.fillStyle = '#f2f2ee';
+    for (const lx of [-1.6, 1.6]) for (let d = 0; d < 2; d++) x.fillRect(px(lx) - 5, d * H / 2 + H / 8, 10, H / 4);
+    x.fillRect(px(-5.2) - 5, 0, 10, H); x.fillRect(px(5.2) - 5, 0, 10, H);
+    save('road_concrete', c);
+  }
   {
     const [c, x] = cv(256, 256);
     x.fillStyle = '#bdb6aa'; x.fillRect(0, 0, 256, 256); noise(x, 256, 256, 1200, 0.12);
@@ -334,6 +361,21 @@ const textures = await page.evaluate(() => {
       const slug = ('stop_' + route + '_' + n.toLowerCase().replace(/[^a-z0-9]/g, '_')).replace(/__/g, '_').replace(/_+$/, '');
       save(slug, c1);
     });
+  }
+  // -------------------------------------------------- mountain road warning sign: ZIGZAG / MENOR LANG
+  {
+    const [c, x] = cv(512, 256);
+    x.fillStyle = '#1b1b1b'; x.fillRect(0, 0, 512, 256);
+    x.fillStyle = '#FFC400'; x.fillRect(10, 10, 492, 236);
+    x.strokeStyle = '#1b1b1b'; x.lineWidth = 8; x.strokeRect(22, 22, 468, 212);
+    // zigzag arrow on the left
+    x.strokeStyle = '#1b1b1b'; x.lineWidth = 16; x.lineJoin = 'miter'; x.beginPath();
+    x.moveTo(60, 210); x.lineTo(110, 160); x.lineTo(60, 120); x.lineTo(110, 80); x.lineTo(85, 52); x.stroke();
+    x.beginPath(); x.moveTo(62, 58); x.lineTo(100, 32); x.lineTo(108, 72); x.closePath(); x.fillStyle = '#1b1b1b'; x.fill();
+    x.fillStyle = '#1b1b1b'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '900 86px Arial Black, Arial, sans-serif'; x.fillText('ZIGZAG', 305, 100);
+    x.font = '900 46px Arial Black, Arial, sans-serif'; x.fillText('MENOR LANG', 305, 182);
+    save('sign_zigzag', c);
   }
   // -------------------------------------------------- PARA zone road decal ("SAKAYAN" box)
   // canvas top = far end of the box (+z). Bold enough to read at a grazing angle, in rain and at night.

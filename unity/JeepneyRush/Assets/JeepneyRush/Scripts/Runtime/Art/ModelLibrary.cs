@@ -88,6 +88,27 @@ namespace JeepneyRush
         public static Model Chunk(int i) => Chunk(EnvironmentKind.Manila, i);
         public static Model Chunk(EnvironmentKind env, int i) =>
             Get($"chunk_{env}_{i}", () => SceneryProvinces.Chunk(env, (int)env * 100000 + 1000 + i * 7919, i == 2 || i == 6, i == FeatureChunk));
+        /// <summary>
+        /// A chunk cut into <paramref name="count"/> pieces along Z (for roads with tight
+        /// bends, see <see cref="SlicedSegment"/>). Each piece is centred on its own middle.
+        /// </summary>
+        public static List<(Model Model, float Z)> ChunkSlices(EnvironmentKind env, int i, int count)
+        {
+            string key = $"chunk_{env}_{i}_s{count}";
+            if (Slices.TryGetValue(key, out var cached) && cached.Count > 0 && cached[0].Model.Mesh != null) return cached;
+            var whole = SceneryProvinces.Chunk(env, (int)env * 100000 + 1000 + i * 7919, i == 2 || i == 6, i == FeatureChunk);
+            var list = new List<(Model, float)>();
+            int k = 0;
+            foreach (var sl in MeshSlicer.SliceZ(whole, SceneryBuilder.ChunkLength, count))
+            {
+                if (sl.Mesh.SubmeshKeys.Count == 0) { k++; continue; }
+                var data = sl.Mesh;
+                list.Add((Get(key + "_" + k++, () => data), sl.CentreZ));
+            }
+            Slices[key] = list;
+            return list;
+        }
+        private static readonly Dictionary<string, List<(Model Model, float Z)>> Slices = new Dictionary<string, List<(Model Model, float Z)>>();
         /// <summary>The variant used for the route's landmark slice (EDSA flyover, coastal bridge).</summary>
         public const int FeatureChunk = 4;
         public static Model PowerUp(PowerUpKind k) => Get("pu_" + k, () => PropBuilder.PowerUp(k));

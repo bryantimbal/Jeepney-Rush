@@ -19,4 +19,10 @@ namespace JeepneyRush
             transform.localPosition = p;
         }
     }
+
+    /// <summary>
+    /// Marks a segment built from short slices (mountain zigzags): <see cref="RoadBender"/>
+    /// bends each slice on its own instead of the segment as one rigid piece.
+    /// </summary>
+    public sealed class SlicedSegment : MonoBehaviour { }
 }

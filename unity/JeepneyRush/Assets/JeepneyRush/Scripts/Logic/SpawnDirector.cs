@@ -383,7 +383,7 @@ namespace JeepneyRush.Logic
         private Pattern PickPattern(float d, float at)
         {
             bool early = at < 300;
-            bool humps = at >= _cfg.humpMinDistance && Environments.Paved(_env); // no painted humps on a dirt road
+            bool humps = at >= _cfg.humpMinDistance && Environments.Humps(_env); // no humps on the zigzag mountain road
             bool mountain = _env == EnvironmentKind.Mountain;
             float k = _density * DensityScale;
             float wet = _wetness(at);

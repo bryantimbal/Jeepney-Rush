@@ -120,6 +120,13 @@ namespace JeepneyRush
         /// <summary>The first press of the accelerator: a fat black cough of diesel smoke.</summary>
         public void GasPuff(Vector3 playerPos, float worldSpeed)
         {
+            if (SmokeFactor <= 0f) return; // electric: no tail pipe, no smoke
+            if (SmokeFactor < 1f)
+            {
+                // modern engine: a small, light grey breath instead of the black diesel cough
+                Burst(_exhaust, playerPos + Pipe, Mathf.Max(1, Mathf.RoundToInt(10 * SmokeFactor)), new Vector3(0.3f, 0.8f, -worldSpeed * 0.4f - 2f), 0.6f);
+                return;
+            }
             Burst(_diesel, playerPos + Pipe, 14, new Vector3(0.6f, 1.4f, -worldSpeed * 0.35f - 3f), 1.4f);
         }
 
@@ -154,7 +161,7 @@ namespace JeepneyRush
             else if (_exhaustTimer <= 0 && Random.value > SmokeFactor) _exhaustTimer = gas ? 0.035f : 0.12f; // modern engine: most puffs skipped
             else if (_exhaustTimer <= 0)
             {
-                if (gas)
+                if (gas && SmokeFactor >= 1f)
                 {
                     // accelerating: dense, dark, rolling diesel smoke
                     _exhaustTimer = 0.035f;

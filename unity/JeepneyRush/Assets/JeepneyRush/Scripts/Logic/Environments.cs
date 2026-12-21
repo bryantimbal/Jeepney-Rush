@@ -22,7 +22,7 @@ namespace JeepneyRush.Logic
             new Def { Kind = EnvironmentKind.Manila, Name = "Manila Streets", Tagline = "Sari-sari stores, tangled wires and heavy traffic.", UnlockDistance = 0 },
             new Def { Kind = EnvironmentKind.Provincial, Name = "Provincial Road", Tagline = "Rice fields, coconut trees and tricycles.", UnlockDistance = 1000 },
             new Def { Kind = EnvironmentKind.Beach, Name = "Beach Highway", Tagline = "Ocean views, palm trees and bangkas.", UnlockDistance = 2500 },
-            new Def { Kind = EnvironmentKind.Mountain, Name = "Mountain Province", Tagline = "Muddy, rugged dirt roads, pine forests and rice terraces.", UnlockDistance = 4000 },
+            new Def { Kind = EnvironmentKind.Mountain, Name = "Mountain Province", Tagline = "Steep zigzag roads on the cliffside, mud patches, pine forests and rice terraces.", UnlockDistance = 4000 },
             new Def { Kind = EnvironmentKind.Edsa, Name = "EDSA", Tagline = "MRT overhead, buses, malls and the worst rush-hour traffic in the country.", UnlockDistance = 1800 },
             new Def { Kind = EnvironmentKind.Cebu, Name = "Cebu City", Tagline = "Downtown Colon, IT Park towers, the sea and the mountains.", UnlockDistance = 3200 },
             new Def { Kind = EnvironmentKind.Baguio, Name = "Baguio", Tagline = "Pine trees, fog, steep hills and Session Road.", UnlockDistance = 5000 },
@@ -55,9 +55,20 @@ namespace JeepneyRush.Logic
         public static float StationSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.12f : 1f;
         /// <summary>Signalised intersections are rare on mountain roads.</summary>
         public static float IntersectionSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 3.2f : k == EnvironmentKind.Edsa ? 1.8f : k == EnvironmentKind.Baguio ? 1.4f : 1f;
-        /// <summary>Unpaved, rutted road: constant shaking and loose (slippery) ground. 0 = paved.</summary>
-        public static float Roughness(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1f : 0f;
-        public static bool Paved(EnvironmentKind k) => k != EnvironmentKind.Mountain;
+        /// <summary>Road texture shake: the mountain road's concrete slabs give small jolts (mud patches do the rest). 0 = smooth.</summary>
+        public static float Roughness(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 0.3f : 0f;
+        public static bool Paved(EnvironmentKind k) => true;
+        /// <summary>Concrete slabs instead of asphalt (Halsema-style mountain highway).</summary>
+        public static bool Concrete(EnvironmentKind k) => k == EnvironmentKind.Mountain;
+        /// <summary>Painted speed humps (none on the zigzag mountain road).</summary>
+        public static bool Humps(EnvironmentKind k) => k != EnvironmentKind.Mountain;
+        /// <summary>
+        /// Cliff road: a rock wall on the right, a guardrail and a drop to the valley on the
+        /// left. Its scenery is cut into short slices so it can follow the tight bends.
+        /// </summary>
+        public static bool CliffRoad(EnvironmentKind k) => k == EnvironmentKind.Mountain;
+        /// <summary>How much an uphill grade slows the jeepney (0 = slopes don't matter).</summary>
+        public static float UphillDrag(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 2.2f : 0f;
 
         /// <summary>Relative traffic weights (sedan, suv, tricycle, motorcycle, bus, truck) per environment.</summary>
         public static float[] TrafficWeights(EnvironmentKind k)

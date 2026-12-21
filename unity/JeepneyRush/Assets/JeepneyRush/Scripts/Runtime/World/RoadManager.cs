@@ -15,6 +15,7 @@ namespace JeepneyRush
         private const float RoadLength = 320f;
         private const float RoadNear = 30f; // metres behind the player still covered
         private const float RoadTexMetres = 12f;
+        private const int CliffSlices = 5;
 
         private readonly List<RoadSegment> _active = new List<RoadSegment>();
         private readonly List<RoadSegment> _free = new List<RoadSegment>();
@@ -48,7 +49,7 @@ namespace JeepneyRush
             float centre = RoadLength / 2f - RoadNear; // spans z = -RoadNear .. RoadLength - RoadNear
             float roadW = SceneryBuilder.RoadHalfWidth * 2;
             bool paved = Environments.Paved(env);
-            _road = MaterialLibrary.Surface(!paved ? "road_dirt" : Environments.TwoWay(env) ? "road_twoway" : "road", new Vector2(1, RoadLength / RoadTexMetres));
+            _road = MaterialLibrary.Surface(!paved ? "road_dirt" : Environments.Concrete(env) ? "road_concrete" : Environments.TwoWay(env) ? "road_twoway" : "road", new Vector2(1, RoadLength / RoadTexMetres));
             if (_road.HasProperty("_Smoothness")) _roadDry = _road.GetFloat("_Smoothness");
             float swW = SceneryBuilder.SidewalkOuter - SceneryBuilder.RoadHalfWidth;
             string ground = env == EnvironmentKind.Provincial || env == EnvironmentKind.Baguio ? "grass" : env == EnvironmentKind.Beach ? "sand" : env == EnvironmentKind.Mountain ? "dirt" : "sidewalk";
@@ -68,21 +69,58 @@ namespace JeepneyRush
             var groundColor = env == EnvironmentKind.Provincial ? new Color(0.42f, 0.6f, 0.3f) : env == EnvironmentKind.Beach ? new Color(0.91f, 0.85f, 0.65f)
                 : env == EnvironmentKind.Mountain ? new Color(0.3f, 0.42f, 0.26f) : env == EnvironmentKind.Baguio ? new Color(0.28f, 0.42f, 0.3f)
                 : env == EnvironmentKind.Cebu ? new Color(0.45f, 0.44f, 0.42f) : new Color(0.42f, 0.42f, 0.44f);
-            var groundGo = Plane("Ground", MaterialLibrary.Lit(Texture2D.whiteTexture, groundColor, 0, 0.1f), new Vector3(0, -0.05f, centre), new Vector2(240, RoadLength));
-            groundGo.GetComponent<MeshRenderer>().receiveShadows = false;
+            var groundMat = MaterialLibrary.Lit(Texture2D.whiteTexture, groundColor, 0, 0.1f);
+            if (Environments.CliffRoad(env)) CliffGround(groundMat, centre);
+            else Plane("Ground", groundMat, new Vector3(0, -0.05f, centre), new Vector2(240, RoadLength)).GetComponent<MeshRenderer>().receiveShadows = false;
 
             SegmentRoot = new GameObject("Segments").transform;
             SegmentRoot.SetParent(transform, false);
             for (int i = 0; i < segmentVariants; i++)
             {
-                var model = ModelLibrary.Chunk(env, i);
-                var go = ModelLibrary.Instantiate(model, "Segment" + i, SegmentRoot, castShadows: false);
+                GameObject go;
+                if (Environments.CliffRoad(env))
+                {
+                    // tight switchbacks: each 8 m slice follows the bend on its own
+                    go = new GameObject("Segment" + i);
+                    go.transform.SetParent(SegmentRoot, false);
+                    go.AddComponent<SlicedSegment>();
+                    int k = 0;
+                    foreach (var (m, z) in ModelLibrary.ChunkSlices(env, i, CliffSlices))
+                        ModelLibrary.Instantiate(m, "Slice" + k++, go.transform, castShadows: false).transform.localPosition = new Vector3(0, 0, z);
+                }
+                else go = ModelLibrary.Instantiate(ModelLibrary.Chunk(env, i), "Segment" + i, SegmentRoot, castShadows: false);
                 var seg = go.AddComponent<RoadSegment>();
                 seg.Variant = i;
                 go.SetActive(false);
                 _free.Add(seg);
             }
             Layout();
+        }
+
+        /// <summary>
+        /// Mountain road: solid ground on the cliff side (right), and on the left a grassy
+        /// drop from the guardrail down to a valley floor 60 m below (terraces sit there).
+        /// </summary>
+        private void CliffGround(Material mat, float centre)
+        {
+            float z0 = centre - RoadLength / 2f, z1 = centre + RoadLength / 2f;
+            float edge = SceneryBuilder.SidewalkOuter;
+            var right = Plane("Ground", mat, new Vector3(edge + 60f, -0.05f, centre), new Vector2(120f, RoadLength));
+            right.GetComponent<MeshRenderer>().receiveShadows = false;
+            var dark = MaterialLibrary.Lit(Texture2D.whiteTexture, new Color(0.25f, 0.36f, 0.22f), 0, 0.1f);
+            // the drop: steep near the road, gentler further down, then the valley floor
+            var profile = new[] { new Vector2(-edge, 0f), new Vector2(-edge - 11f, -14f), new Vector2(-edge - 36f, -60f) };
+            for (int i = 0; i + 1 < profile.Length; i++)
+            {
+                Vector2 o = profile[i + 1], n = profile[i]; // outer (lower) and inner (upper) edges
+                var dir = n - o;
+                var nrm = new Vector3(-dir.y, dir.x, 0).normalized;
+                if (nrm.y < 0) nrm = -nrm;
+                Quad("Drop", i == 0 ? dark : mat, new Vector3(o.x, o.y, z0), new Vector3(n.x, n.y, z0), new Vector3(n.x, n.y, z1), new Vector3(o.x, o.y, z1), nrm,
+                    new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0)).GetComponent<MeshRenderer>().receiveShadows = false;
+            }
+            var valley = Plane("Valley", mat, new Vector3(-edge - 36f - 80f, -60f, centre), new Vector2(160f, RoadLength));
+            valley.GetComponent<MeshRenderer>().receiveShadows = false;
         }
 
         /// <summary>Flat quad lying on XZ (local +Y up), size x by z.</summary>

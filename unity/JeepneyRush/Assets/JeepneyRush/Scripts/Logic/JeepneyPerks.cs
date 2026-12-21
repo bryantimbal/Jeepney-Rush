@@ -31,7 +31,7 @@ namespace JeepneyRush.Logic
         public static bool LowEmission(JeepneyLivery j) => j != null && (j.Style == JeepneyStyle.Modern || j.ClosedBody);
 
         /// <summary>Exhaust smoke amount (1 = old diesel jeepney).</summary>
-        public static float Smoke(JeepneyLivery j) => j?.Perk == JeepneyPerk.Electric ? 0f : LowEmission(j) ? 0.3f : 1f;
+        public static float Smoke(JeepneyLivery j) => j?.Perk == JeepneyPerk.Electric ? 0f : LowEmission(j) ? 0.2f : 1f;
 
         /// <summary>Engine loudness (1 = old diesel jeepney).</summary>
         /// <summary>

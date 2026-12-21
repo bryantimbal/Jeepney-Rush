@@ -252,12 +252,12 @@ namespace JeepneyRush.Tests
             Assert.Greater(passengers, env == EnvironmentKind.Mountain ? 6 : 10);
             CollectionAssert.IsEmpty(intrusions, "vehicles/obstacles in PARA zones: " + string.Join(", ", intrusions));
             int Count(HazardKind k) => world.Spawned.TryGetValue(k, out var n) ? n : 0;
-            if (Environments.Paved(env)) Assert.Greater(Count(HazardKind.SpeedHump), 0, "no speed humps in 4 km");
+            if (Environments.Humps(env)) Assert.Greater(Count(HazardKind.SpeedHump), 0, "no speed humps in 4 km");
             else
             {
-                // unpaved mountain road: mud and fallen rocks, no painted humps
+                // concrete mountain zigzag: mud and fallen rocks, no humps
                 Assert.AreEqual(0, Count(HazardKind.SpeedHump));
-                Assert.Greater(Count(HazardKind.MudPatch), 3, "mud patches on the dirt road");
+                Assert.Greater(Count(HazardKind.MudPatch), 3, "mud patches on the mountain road");
                 Assert.Greater(Count(HazardKind.Rocks), 0, "fallen rocks");
             }
             // Turbo pickups are stored (BoostBank) and can't be USED near a stop, station or intersection,

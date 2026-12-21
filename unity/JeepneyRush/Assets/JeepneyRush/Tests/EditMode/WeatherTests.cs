@@ -166,7 +166,7 @@ namespace JeepneyRush.Tests
                 Assert.AreEqual(0f, r.RelLateral(d, 0), 1e-4);
                 Assert.AreEqual(0f, r.RelHeight(d, 0), 1e-4);
                 Assert.AreEqual(0f, r.RelYaw(d, 0), 1e-4);
-                Assert.Less(Math.Abs(r.RelLateral(d, 10)), 0.3f); // near field nearly straight: lanes still readable
+                Assert.Less(Math.Abs(r.RelLateral(d, 10)), RoadShape.NearDrift(env)); // near field nearly straight: lanes still readable
             }
         }
 

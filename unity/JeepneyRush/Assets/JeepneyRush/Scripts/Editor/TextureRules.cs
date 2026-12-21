@@ -14,10 +14,10 @@ namespace JeepneyRush.EditorTools
     public sealed class TextureRules : AssetPostprocessor
     {
         public const string Folder = "Assets/JeepneyRush/Resources/Textures/";
-        private static readonly string[] Tiled = { "road", "sidewalk", "curb", "facade", "grass", "sand", "road_dirt", "dirt", "curb_dirt" };
+        private static readonly string[] Tiled = { "road", "sidewalk", "curb", "facade", "grass", "sand", "road_dirt", "dirt", "curb_dirt", "road_concrete" };
 
         /// <summary>Bump when the rules change: Unity then re-imports every texture with the new rules.</summary>
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         private void OnPreprocessTexture()
         {

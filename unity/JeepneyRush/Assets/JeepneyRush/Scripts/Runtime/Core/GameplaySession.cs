@@ -134,6 +134,8 @@ namespace JeepneyRush
         private float _prevSpeed;
         private RoadBender _bender;
         private LifeManager _life;
+        private float _hill = 1f;
+        private bool _climbWarned;
         private float _speed, _runTime, _dyingTime, _cleanDistance, _bestClean, _turboFx, _wetDistance;
         private int _smoothHumps, _hits;
         private bool _gasWas;
@@ -449,6 +451,7 @@ namespace JeepneyRush
             _road.Layout();
             _speed = _runTime = _cleanDistance = _bestClean = 0;
             _smoothHumps = _hits = 0;
+            _hill = 1f; _climbWarned = false;
             _wetDistance = 0;
             _gasWas = false;
             _dwell = _loadT = _beepT = 0;
@@ -764,7 +767,7 @@ namespace JeepneyRush
             else
             {
                 if (_speed < 0) _speed = Mathf.MoveTowards(_speed, 0f, _cfg.brakeDecel * dt); // stop reversing first
-                float target = _difficulty.BaseSpeed * _jamCap * _player.SpeedMultiplier * pu.SpeedMultiplier * (0.35f + 0.65f * intro);
+                float target = _difficulty.BaseSpeed * _jamCap * _hill * _player.SpeedMultiplier * pu.SpeedMultiplier * (0.35f + 0.65f * intro);
                 float accel = _player.Braking ? 5f : gasHeld || pu.IsActive(PowerUpKind.Turbo) ? 3f : 2f;
                 _speed = Mathf.Lerp(_speed, target, 1f - Mathf.Exp(-dt * accel));
             }
@@ -788,7 +791,7 @@ namespace JeepneyRush
             float wet = _weather.Wetness;
             _player.SetRain(wet); // drops on the windshield + wipers (driver view)
             _life.Tick(dt, Mathf.Max(0f, _speed), _weather.Night, wet);
-            // unpaved mountain road: loose, slippery ground and constant small jolts
+            // mountain road: small jolts over the concrete slabs (the mud patches are hazards of their own)
             float rough = Environments.Roughness(_env);
             _player.SetWetness(Mathf.Max(wet, 0.35f * rough));
             if (rough > 0 && Mathf.Abs(_speed) > 2f && !_dying)
@@ -800,11 +803,19 @@ namespace JeepneyRush
                     _roughT = Random.Range(0.12f, 0.4f) / Mathf.Max(0.4f, k);
                     _player.Bump(Random.Range(0.015f, 0.05f) * rough * (0.4f + k));
                     _camera.AddShake(0.025f * k);
-                    if (Random.value < 0.25f * k) _fx.Dust(_player.transform.position + new Vector3(Random.Range(-1f, 1f), 0.1f, -2.6f));
+                    if (!Environments.Concrete(_env) && Random.value < 0.25f * k) _fx.Dust(_player.transform.position + new Vector3(Random.Range(-1f, 1f), 0.1f, -2.6f));
                 }
             }
             RoadCurve.Distance = _score.Distance;
             _player.SlopePitch = RoadCurve.PlayerPitch;
+            // steep climbs slow the jeepney (Mountain Province)
+            float grade = RoadCurve.PlayerGrade, drag = Environments.UphillDrag(_env);
+            _hill = Mathf.MoveTowards(_hill, HillRules.SpeedFactor(grade, drag), dt * 0.25f);
+            if (drag > 0 && !_dying)
+            {
+                if (grade > HillRules.WarnGrade && !_climbWarned) { _climbWarned = true; Services.UI.Float("PAAKYAT! MABIGAT ANG ARANGKADA", UIManager.FloatKind.Info); }
+                else if (grade < 0.02f) _climbWarned = false;
+            }
 
             // ---- player: one steering system for buttons / tilt / wheel / keys
             _player.Lanes.Steer = _dying ? 0f : _input.Steer;
