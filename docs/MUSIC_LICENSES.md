@@ -50,7 +50,7 @@ Not allowed:
 | File | What | Source |
 |---|---|---|
 | `Resources/Audio/jeepney_engine.wav` | Engine / exhaust loop (pitched with the rpm in game) | Cut from "250802_084244_ph_jeepney_sounds" by **kevp888**, Freesound sound 832290 (freesound.org/people/kevp888/sounds/832290/) |
-| `Resources/Audio/jeepney_rev.wav` | Rev when GAS is pressed | Same recording |
+| `Resources/Audio/jeepney_rev.wav` | Rev when GAS is pressed (2.9 s) | 0:01.4–0:04.3 of a jeepney pull-away recording supplied by the owner (file "1491048556283928.mp3"). **Source and licence: CHECK BEFORE RELEASE** – it must be the owner's own recording or licensed for commercial use |
 | `Resources/Audio/jeepney_brake.wav` | Brake whistle when stopping (1 s) | Same recording |
 
 **Licence: CHECK BEFORE RELEASE.** It must be CC0 or CC BY (Attribution). With CC BY, the credit line
