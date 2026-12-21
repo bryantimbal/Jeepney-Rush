@@ -849,6 +849,20 @@ const textures = await page.evaluate(() => {
     x.fillStyle = '#FF8C1A'; x.beginPath(); x.roundRect(4, 4, 248, 120, 26); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 8; x.stroke();
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#FFFFFF'; fit(x, 'GAS', 0, 0, 200, 90, (z) => `${z}px ${D}`); x.fillText('GAS', 128, 70);
     save('gas_label', c);
+    // E-Jeepney: green CHARGE label (pad lettering + floating marker) and the EV panel under the pylon
+    [c, x] = cv(256, 128);
+    x.fillStyle = '#22D065'; x.beginPath(); x.roundRect(4, 4, 248, 120, 26); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 8; x.stroke();
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#FFFFFF';
+    x.beginPath(); x.moveTo(44, 22); x.lineTo(22, 70); x.lineTo(40, 70); x.lineTo(30, 108); x.lineTo(60, 54); x.lineTo(42, 54); x.lineTo(54, 22); x.closePath(); x.fill();
+    fit(x, 'CHARGE', 0, 0, 170, 80, (z) => `${z}px ${D}`); x.fillText('CHARGE', 150, 70);
+    save('ev_label', c);
+    [c, x] = cv(512, 144);
+    x.fillStyle = '#22D065'; x.fillRect(0, 0, 512, 144); x.fillStyle = '#0B3D22'; x.fillRect(0, 128, 512, 16);
+    x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(62, 14); x.lineTo(30, 78); x.lineTo(56, 78); x.lineTo(42, 130); x.lineTo(88, 58); x.lineTo(62, 58); x.lineTo(78, 14); x.closePath(); x.fill();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    fit(x, 'EV CHARGING', 0, 0, 380, 64, (z) => `${z}px ${D}`); x.fillText('EV CHARGING', 300, 54);
+    x.fillStyle = '#0B3D22'; fit(x, 'PARA SA E-JEEPNEY · 24 ORAS', 0, 0, 380, 28, (z) => `900 ${z}px ${B}`); x.fillText('PARA SA E-JEEPNEY · 24 ORAS', 300, 106);
+    save('ev_sign', c);
     // colour-blind stop markers: SAKAY = orange square, BABA = blue diamond (shape + word, not only colour)
     [c, x] = cv(256, 128);
     x.fillStyle = '#FF9F1C'; x.beginPath(); x.roundRect(4, 4, 248, 120, 10); x.fill(); x.strokeStyle = '#1b1033'; x.lineWidth = 8; x.stroke();

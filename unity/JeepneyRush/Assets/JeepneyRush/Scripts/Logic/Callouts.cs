@@ -95,7 +95,7 @@ namespace JeepneyRush.Logic
                     if (text.Contains("GEM")) c.Look = CalloutLook.Purple;
                     else if (text.StartsWith("TURBO")) c.Look = CalloutLook.Orange;
                     else if (text.StartsWith("TERMINAL") || text.StartsWith("BUHAY PA") || text.StartsWith("CONTRACT DONE")) c.Look = CalloutLook.Green;
-                    else if (text.Contains("GAS") || text.Contains("PULIS") || text.Contains("BUSTED")) c.Look = CalloutLook.Red;
+                    else if (text.Contains("GAS") || text.Contains("LOWBAT") || text.Contains("BATT") || text.Contains("KURYENTE") || text.Contains("PULIS") || text.Contains("BUSTED")) c.Look = CalloutLook.Red;
                     return c;
                 case PopKind.Bad:
                     if (text == "COMBO BROKEN") { c.Shape = CalloutShape.Shatter; c.Look = CalloutLook.Grey; return c; }

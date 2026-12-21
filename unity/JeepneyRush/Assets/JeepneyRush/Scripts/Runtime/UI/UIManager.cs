@@ -996,7 +996,7 @@ namespace JeepneyRush
             tc.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.88f);
             UiKit.Border(tc.style, 5, UiKit.Yellow, 34);
             UiKit.Pad(tc.style, 26, 36);
-            foreach (var line in new[] { "Hold LEFT / RIGHT to steer (or TILT: Settings)", "Hold GAS to speed up · hold BRAKE to slow down", "BRAKE before speed HUMPS · STOP at RED lights", "BUSINA (horn): the car ahead moves over", "GEAR D/R: stop, tap R, hold GAS to back up", "Collect TURBO boosters · tap TURBO to use one", "Rain = slippery road · avoid floods (BAHA)", "Watch the GAS gauge · stop at GAS STATIONS to refuel", "PARA zone: hold BRAKE to a FULL STOP to load passengers", "GREEN arrow: stop there to drop them off for fares" })
+            foreach (var line in new[] { "Hold LEFT / RIGHT to steer (or TILT: Settings)", "Hold GAS to speed up · hold BRAKE to slow down", "BRAKE before speed HUMPS · STOP at RED lights", "BUSINA (horn): the car ahead moves over", "GEAR D/R: stop, tap R, hold GAS to back up", "Collect TURBO boosters · tap TURBO to use one", "Rain = slippery road · avoid floods (BAHA)", "Watch the GAS gauge (BATT on the E-Jeepney) · stop at GAS STATIONS to refuel or charge", "PARA zone: hold BRAKE to a FULL STOP to load passengers", "GREEN arrow: stop there to drop them off for fares" })
             {
                 var l = UiKit.Text(line, 36, Color.white, false);
                 l.style.marginBottom = 8;

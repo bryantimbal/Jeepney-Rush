@@ -394,7 +394,7 @@ namespace JeepneyRush
             row.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.75f);
             UiKit.Border(row.style, 3, new Color(1, 1, 1, 0.25f), 22);
             UiKit.Pad(row.style, 8, 16);
-            _fuelLabel = UiKit.Text("GAS", 26, Color.white, true, 1.5f);
+            _fuelLabel = UiKit.Text(_energy.Gauge, 26, Color.white, true, 1.5f);
             _fuelLabel.style.marginRight = 10;
             row.Add(_fuelLabel);
             row.Add(UiKit.Text("E", 22, UiKit.Hex("#FF6B6B"), true, 1f));
@@ -423,6 +423,16 @@ namespace JeepneyRush
             return _fuelBox;
         }
 
+        /// <summary>Diesel or battery wording for the current run (gauge label, receipts).</summary>
+        private EnergyWords _energy = EnergyWords.Fuel;
+
+        /// <summary>Switches the HUD between a diesel tank ("GAS") and a battery ("BATT ⚡").</summary>
+        public void SetEnergy(EnergyWords e)
+        {
+            _energy = e ?? EnergyWords.Fuel;
+            if (_fuelLabel != null) _fuelLabel.text = _energy.Gauge;
+        }
+
         /// <summary>Updates the gauge (green → yellow → red, blinking when low).</summary>
         public void SetFuel(float fraction, float stationMetres, bool low)
         {
@@ -435,7 +445,7 @@ namespace JeepneyRush
             float blink = low ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)) : 1f;
             _fuelBox.style.opacity = blink;
             _fuelLabel.style.color = low ? UiKit.Hex("#FF6B6B") : Color.white;
-            _fuelStation.text = stationMetres >= 0 ? $"GAS STATION {Mathf.CeilToInt(stationMetres):N0} m" : "";
+            _fuelStation.text = stationMetres >= 0 ? $"{_energy.Station} {Mathf.CeilToInt(stationMetres):N0} m" : "";
         }
         private VisualElement _lightning;
 

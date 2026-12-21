@@ -262,7 +262,7 @@ namespace JeepneyRush
             Check(c.MadeBoundary, $"Boundary {s.Boundary} in fares");
             Check(c.GoalMet, Career.GoalText(s.Goal, s.Target));
             // the money: fares collected, the boundary handed over, what the driver keeps
-            var money = UiKit.Text($"Pamasahe {c.Fares:N0} − gas {c.Gas:N0} − boundary {c.BoundaryPaid:N0} = KITA {c.TakeHome:N0}", 30, c.TakeHome > 0 ? UiKit.Green : UiKit.Red, true);
+            var money = UiKit.Text($"Pamasahe {c.Fares:N0} − {_energy.ReceiptLine.ToLowerInvariant()} {c.Gas:N0} − boundary {c.BoundaryPaid:N0} = KITA {c.TakeHome:N0}", 30, c.TakeHome > 0 ? UiKit.Green : UiKit.Red, true);
             money.style.marginTop = 4;
             money.style.whiteSpace = WhiteSpace.Normal;
             _goCareer.Add(money);

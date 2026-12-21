@@ -5,7 +5,9 @@ namespace JeepneyRush.Logic.Audio
 {
     public enum Sfx { Coin, Pickup, Full, Crash, Jump, Land, Lane, Brake, Horn, Click, GameOver, NewBest, Start, PowerUp, Deliver, Miss, Shield, Purchase, LevelUp, Turbo, Whistle, CoinRush, Complain, Rev, Bump, Splash, Thunder, ReverseBeep, Blinker, Fare, Refuel, Sputter, Bell, BrakeSqueal, AirBrake, Siren, RoofBang, Wiper, Tapik, NearMiss, ComboUp,
         // talyer horns (customization)
-        HornToot, HornMusical, HornAir, HornCucaracha, HornJingle }
+        HornToot, HornMusical, HornAir, HornCucaracha, HornJingle,
+        // E-Jeepney plugged in at the EV charger
+        Charge }
 
     /// <summary>Recipes for every sound effect plus the looping diesel engine.</summary>
     public static class SoundBank
@@ -178,6 +180,14 @@ namespace JeepneyRush.Logic.Audio
                     Synth.Noise(b, 0, 0.03f, 0.4f, 6000, 6000, 1f, highpass: true);
                     Synth.Noise(b, 0.07f, 0.03f, 0.3f, 6000, 6000, 1f, highpass: true);
                     return Synth.Normalize(b, 0.55f);
+                case Sfx.Charge:
+                    // EV charger: soft rising hum with a bright "charging" chirp
+                    b = Synth.Buffer(1.1f);
+                    Synth.Tone(b, Synth.Wave.Sine, 0, 1.05f, 220, 330, 0.18f, 0.08f);
+                    Synth.Tone(b, Synth.Wave.Sine, 0, 1.05f, 440, 660, 0.08f, 0.08f);
+                    Synth.Tone(b, Synth.Wave.Sine, 0.05f, 0.09f, 1568, 1568, 0.3f, 0.005f);
+                    Synth.Tone(b, Synth.Wave.Sine, 0.17f, 0.12f, 2093, 2093, 0.3f, 0.005f);
+                    return Synth.Normalize(b, 0.45f);
                 case Sfx.Refuel:
                     // pump motor whirr + fuel gurgling into the tank
                     b = Synth.Buffer(1.2f);

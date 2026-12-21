@@ -301,7 +301,7 @@ namespace JeepneyRush
                     return l;
                 }
                 Line(r.Deliveries > 0 ? $"Pamasahe ×{r.Deliveries}" : "Pamasahe", $"₱{r.Fares:N0}");
-                Line("Gas", $"−₱{r.Gas:N0}");
+                Line(_energy.ReceiptLine, $"−₱{r.Gas:N0}");
                 int kita = r.Fares - r.Gas;
                 var tot = Line("KITA", $"₱{kita:N0}", true);
                 if (r.Tips > 0) Line("Tips (barya)", $"+{r.Tips:N0}");

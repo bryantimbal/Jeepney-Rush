@@ -354,7 +354,9 @@ namespace JeepneyRush
             _traffic.Clear();
             _obstacles.Clear();
             _stations.Clear();
-            _stations.Init(_cfg);
+            _energy = EnergyWords.For(JeepneyCatalog.Get(RunJeepney));
+            _stations.Init(_cfg, _energy.Battery);
+            Services.UI.SetEnergy(_energy);
             _crossings.Clear();
             _crossings.Init(_cfg, _env);
             _coins.Clear();
@@ -889,15 +891,15 @@ namespace JeepneyRush
             else if (LightBanner(out string light))
                 Services.UI.SetEnforcerBanner(light);
             else if (_refuelling)
-                Services.UI.SetEnforcerBanner(_refuelWalk > 0 ? "GAS STATION · PA-FULL TANK PO!" : $"NAGPAPAGASOLINA... {Mathf.RoundToInt(_fuel.Fraction * 100)}%");
+                Services.UI.SetEnforcerBanner(_refuelWalk > 0 ? $"{_energy.Station} · {_energy.Ask}" : $"{_energy.Filling} {Mathf.RoundToInt(_fuel.Fraction * 100)}%");
             else if (_fuel.Empty)
-                Services.UI.SetEnforcerBanner("UBOS ANG GAS! · STOP AT A GAS STATION");
+                Services.UI.SetEnforcerBanner($"{_energy.Empty} · {_energy.StopTo}");
             else if (_stationZone != null && _fuel.Fraction < 0.97f)
-                Services.UI.SetEnforcerBanner("GAS STATION · HOLD BRAKE · FULL STOP");
+                Services.UI.SetEnforcerBanner($"{_energy.Station} · HOLD BRAKE · FULL STOP");
             else if (NextStationAhead(out float stz) && stz < 90f && _fuel.Fraction < 0.8f && _inZone == null)
-                Services.UI.SetEnforcerBanner($"GASOLINAHAN {Mathf.CeilToInt(stz)} m · STOP TO REFUEL");
+                Services.UI.SetEnforcerBanner($"{_energy.StationAhead} {Mathf.CeilToInt(stz)} m · {_energy.StopTo}");
             else if (stz < 140f && stz > 0f && _inZone == null)
-                Services.UI.SetEnforcerBanner($"GASOLINAHAN AHEAD · {Mathf.CeilToInt(stz)} m");
+                Services.UI.SetEnforcerBanner($"{_energy.StationAhead} AHEAD · {Mathf.CeilToInt(stz)} m");
             else if (_loadT > 0)
                 Services.UI.SetEnforcerBanner("SAKAY / BABA... HINTAY LANG");
             else if (_inZone != null)
@@ -1625,6 +1627,9 @@ namespace JeepneyRush
             return metres > 0;
         }
 
+        /// <summary>Diesel or battery wording for this run's jeepney.</summary>
+        private EnergyWords _energy = EnergyWords.Fuel;
+
         private void BurnFuel(float dz, float dt)
         {
             bool wasEmpty = _fuel.Empty;
@@ -1632,9 +1637,9 @@ namespace JeepneyRush
             if (_fuel.Low && !_lowWarned)
             {
                 _lowWarned = true;
-                Services.UI.Float("PAUBOS NA ANG GAS!", UIManager.FloatKind.Bad);
+                Services.UI.Float(_energy.Low, UIManager.FloatKind.Bad);
                 Services.Audio.Play(Logic.Audio.Sfx.Full, 0.9f);
-                if (_passengers.Route.Count > 0) Services.UI.Say("KUYA, MAGPA-GAS KA NA!", _passengers.RiderHead());
+                if (_passengers.Route.Count > 0) Services.UI.Say(_energy.RiderNag, _passengers.RiderHead());
             }
             // last drops: the engine coughs
             if (!_fuel.Empty && _fuel.Fraction < 0.06f)
@@ -1647,7 +1652,7 @@ namespace JeepneyRush
                 _engineDead = true;
                 Services.Audio.Play(Logic.Audio.Sfx.Sputter, 1f);
                 Services.Audio.StopEngine();
-                Services.UI.Float("UBOS ANG GAS!", UIManager.FloatKind.Big);
+                Services.UI.Float(_energy.Empty, UIManager.FloatKind.Big);
                 if (_passengers.Route.Count > 0) Services.UI.Say("NAKU, NAUBUSAN!", _passengers.RiderHead(), true);
             }
             if (_fuel.Empty && Mathf.Abs(_speed) < 0.1f && _stationZone == null)
@@ -1661,7 +1666,7 @@ namespace JeepneyRush
         private void OutOfFuel()
         {
             if (_dying) return;
-            Services.UI.Float("TIRIK! UBOS ANG GAS", UIManager.FloatKind.Big);
+            Services.UI.Float(_energy.Stalled, UIManager.FloatKind.Big);
             BeginDeath();
         }
 
@@ -1675,7 +1680,7 @@ namespace JeepneyRush
                 _fuel.Add(add);
                 _refuelLeft -= add;
                 _pumpSfxT -= dt;
-                if (_pumpSfxT <= 0) { _pumpSfxT = 1.1f; Services.Audio.Play(Logic.Audio.Sfx.Refuel, 0.8f); }
+                if (_pumpSfxT <= 0) { _pumpSfxT = 1.1f; Services.Audio.Play(_energy.Battery ? Logic.Audio.Sfx.Charge : Logic.Audio.Sfx.Refuel, 0.8f); }
                 if (_refuelLeft <= 0.01f) FinishRefuel();
                 return;
             }
@@ -1698,7 +1703,7 @@ namespace JeepneyRush
             if (_quote.Total < 0.5f)
             {
                 s.Done = true;
-                Services.UI.Float("PUNO PA ANG TANGKE!", UIManager.FloatKind.Info);
+                Services.UI.Float(_energy.AlreadyFull, UIManager.FloatKind.Info);
                 return;
             }
             _refuelling = true;
@@ -1706,7 +1711,7 @@ namespace JeepneyRush
             _refuelWalk = 0.7f;
             _pumpSfxT = 0.7f;
             _stations.Serving = s;
-            Services.UI.Say(_quote.Credit > 0 && _quote.Paid < 1 ? "KUYA, UTANG MUNA PO..." : "PA-FULL TANK PO!", () => _player.Body.TransformPoint(PassengerManager.DriverSeat + new Vector3(0, 1.1f, 0)));
+            Services.UI.Say(_quote.Credit > 0 && _quote.Paid < 1 ? "KUYA, UTANG MUNA PO..." : _energy.Ask, () => _player.Body.TransformPoint(PassengerManager.DriverSeat + new Vector3(0, 1.1f, 0)));
             if (_engineDead) { _engineDead = false; }
         }
 
@@ -1723,13 +1728,12 @@ namespace JeepneyRush
             Services.Audio.Play(Logic.Audio.Sfx.Purchase);
             Services.Audio.StartEngine();
             _fx.GasPuff(_player.transform.position, 0);
-            int litres = Mathf.RoundToInt(_quote.Total);
-            if (_quote.Credit > 0.5f) Services.UI.Float($"UTANG MUNA! +{litres} L", UIManager.FloatKind.Info);
-            else Services.UI.Float($"FULL TANK! +{litres} L · GAS -{_quote.Cost} SA KITA", UIManager.FloatKind.Bad);
+            bool credit = _quote.Credit > 0.5f;
+            Services.UI.Float(_energy.Filled(_quote.Total, _fuel.Capacity, _quote.Cost, credit), credit ? UIManager.FloatKind.Info : UIManager.FloatKind.Bad);
             // the driver grumbles: the diesel comes out of his earnings
             string grumble = _quote.Cost > 0 && _rng.Chance(0.6)
-                ? string.Format(Lines.Pick(Lines.GasKita, _rng), Mathf.Max(0, _score.Kita - (IsCareer ? Shift.Boundary : 0)))
-                : Lines.Pick(Lines.GasPrice, _rng);
+                ? string.Format(Lines.Pick(_energy.KitaGrumbles, _rng), Mathf.Max(0, _score.Kita - (IsCareer ? Shift.Boundary : 0)))
+                : Lines.Pick(_energy.PriceGrumbles, _rng);
             Services.UI.Say(grumble, () => _player.Body.TransformPoint(PassengerManager.DriverSeat + new Vector3(0, 1.1f, 0)), true, 2.6f);
             Services.UI.Float("ARANGKADA! (GAS)", UIManager.FloatKind.Info);
         }

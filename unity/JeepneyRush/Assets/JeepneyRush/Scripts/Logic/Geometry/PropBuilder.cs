@@ -159,14 +159,18 @@ namespace JeepneyRush.Logic.Geometry
             foreach (float tx in new[] { -0.25f, 0f, 0.25f }) b.Box("glow", c2, r * 0.06f, r * 0.75f, r * 0.06f, x + tx * r, y - r * 1.05f, z);
         }
 
+        /// <summary>Colour of the EV charging bay (pad, marker, chargers).</summary>
+        public const string EvGreen = "#22D065";
+
         /// <summary>
         /// The refuelling pad painted in the lane: dashed white border, translucent orange fill (in
         /// ~1 m rows so it follows hills and bends), glowing chevrons, "GAS" on the road and arrows before it.
         /// </summary>
-        public static MeshData GasPad(float laneX, float laneWidth, float padLength)
+        public static MeshData GasPad(float laneX, float laneWidth, float padLength, bool battery = false)
         {
             var b = new MeshBuilder();
-            const string orange = "#FF8C1A", white = "#F4F4F0";
+            const string white = "#F4F4F0";
+            string orange = battery ? EvGreen : "#FF8C1A"; // EV charging bay: green paint, CHARGE lettering
             // ---- pad in the lane: dashed white border + orange chevrons
             float hx = laneWidth / 2f, hz = padLength / 2f;
             for (float z = -hz; z < hz; z += 1.6f)
@@ -188,8 +192,8 @@ namespace JeepneyRush.Logic.Geometry
                 b.Box("glow", orange, 1.1f, 0.012f, 0.26f, laneX + 0.42f, 0.011f, z, new Rot(0, 0.6f, 0));
             }
             // "GAS" painted on the road: on the pad, and an arrow + GAS ~15 m before it
-            RoadLabel(b, laneX, -hz + 1.6f, laneWidth - 0.6f);
-            RoadLabel(b, laneX, -hz - 15f, laneWidth - 0.6f);
+            RoadLabel(b, laneX, -hz + 1.6f, laneWidth - 0.6f, battery);
+            RoadLabel(b, laneX, -hz - 15f, laneWidth - 0.6f, battery);
             for (int i = 0; i < 3; i++)
             {
                 float z = -hz - 11.5f + i * 3.2f;
@@ -325,6 +329,30 @@ namespace JeepneyRush.Logic.Geometry
             NightKit.Pool(b, laneX, 0.04f, -hz / 2, 4.2f);
             NightKit.Pool(b, laneX, 0.04f, hz / 2, 4.2f);
             NightKit.Pool(b, rw + 2f, sh + 0.03f, 0, 4.0f);
+            // ---- EV charging bay at the far end of the island: two green chargers with coiled
+            //      cables and lit screens, and a green "EV CHARGING" panel under the pylon sign
+            b.Box("paint", EvGreen, 1.12f, 0.09f, 3.0f, px, sh + 0.05f, hz - 2.8f);                     // green kerb under the chargers
+            foreach (float z in new[] { hz - 3.5f, hz - 2.1f })
+            {
+                b.Box("paint", white, 0.6f, 2.0f, 0.6f, px + 0.1f, sh + 0.25f + 1.0f, z);
+                b.Box("paint", EvGreen, 0.62f, 0.34f, 0.62f, px + 0.1f, sh + 0.25f + 1.88f, z);         // green cap
+                b.Box("paint", EvGreen, 0.62f, 0.12f, 0.62f, px + 0.1f, sh + 0.25f + 0.2f, z);          // green base band
+                b.Box("glow", "#7CFFB2", 0.04f, 0.46f, 0.4f, px - 0.21f, sh + 0.25f + 1.3f, z);          // screen
+                b.Box("glow", EvGreen, 0.04f, 0.1f, 0.4f, px - 0.21f, sh + 0.25f + 0.95f, z);            // status light
+                b.Box("paint", "#151515", 0.05f, 0.32f, 0.32f, px - 0.22f, sh + 0.25f + 0.62f, z);       // cable coil
+                b.Box("paint", "#151515", 0.12f, 0.2f, 0.12f, px - 0.3f, sh + 0.25f + 0.62f, z);         // plug
+            }
+            // hanging EV CHARGING board under the canopy, facing the road
+            {
+                float bx = px - 0.1f, bz = hz - 2.8f, by = cy - 1.3f;
+                foreach (float e in new[] { -1.1f, 1.1f }) b.Box("paint", "#333333", 0.04f, cy - by - 0.45f, 0.04f, bx, (cy + by + 0.45f) / 2f, bz + e);
+                b.Box("paint", EvGreen, 0.12f, 0.9f, 3.0f, bx + 0.08f, by, bz);
+                b.Quad("utex:ev_sign", new V3(bx - 0.0f, by - 0.42f, bz + 1.45f), new V3(bx - 0.0f, by + 0.42f, bz + 1.45f), new V3(bx - 0.0f, by + 0.42f, bz - 1.45f), new V3(bx - 0.0f, by - 0.42f, bz - 1.45f), new V3(-1, 0, 0),
+                    new V2(0, 0), new V2(0, 1), new V2(1, 1), new V2(1, 0));
+            }
+            b.Box("paint", EvGreen, 3.4f, 1.0f, 0.4f, sx2, py - 0.75f, sz + 0.12f);
+            b.Quad("utex:ev_sign", new V3(sx2 - 1.6f, py - 1.2f, sz - 0.1f), new V3(sx2 + 1.6f, py - 1.2f, sz - 0.1f), new V3(sx2 + 1.6f, py - 0.3f, sz - 0.1f), new V3(sx2 - 1.6f, py - 0.3f, sz - 0.1f), new V3(0, 0, -1),
+                new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
             // drum of a gas can on the corner – unmistakably a fuel stop
             b.Cylinder("paint", "#D62828", 0.3f, 0.3f, 0.8f, 12, cx1 - 1.2f, sh + 0.4f, hz - 0.6f);
             return b.Data;
@@ -525,10 +553,10 @@ namespace JeepneyRush.Logic.Geometry
 
         /// <summary>Big orange marker that floats above the refuelling pad ("GAS" label + down arrow), seen from far away.</summary>
         /// <summary>"GAS" lettering lying on the road, readable by a driver heading +Z.</summary>
-        private static void RoadLabel(MeshBuilder b, float x, float z0, float w)
+        private static void RoadLabel(MeshBuilder b, float x, float z0, float w, bool battery = false)
         {
             float h = w * 0.5f, y = 0.013f;
-            b.Quad("utexa:gas_label", new V3(x - w / 2, y, z0), new V3(x + w / 2, y, z0), new V3(x + w / 2, y, z0 + h * 1.6f), new V3(x - w / 2, y, z0 + h * 1.6f), V3.Up,
+            b.Quad(battery ? "utexa:ev_label" : "utexa:gas_label", new V3(x - w / 2, y, z0), new V3(x + w / 2, y, z0), new V3(x + w / 2, y, z0 + h * 1.6f), new V3(x - w / 2, y, z0 + h * 1.6f), V3.Up,
                 new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1)); // stretched along the road: looks right in perspective
         }
 
@@ -536,18 +564,20 @@ namespace JeepneyRush.Logic.Geometry
         /// Floating GAS marker above the refuelling pad (placed ~7.4 m up): big double-sided label,
         /// a downward arrow and a light beam reaching down to the pad so it is visible from afar.
         /// </summary>
-        public static MeshData GasMarker()
+        public static MeshData GasMarker() => GasMarker(false);
+        public static MeshData GasMarker(bool battery)
         {
             var b = new MeshBuilder();
-            const string orange = "#FF8C1A";
+            string orange = battery ? EvGreen : "#FF8C1A";
+            string tex = battery ? "utexa:ev_label" : "utexa:gas_label";
             b.Cylinder("glow", orange, 0f, 1.0f, 1.4f, 4, 0, -0.2f, 0, new Rot((float)Math.PI, 0, 0));
             b.Box("glow", orange, 0.6f, 1.1f, 0.6f, 0, 1.0f, 0);
             b.Cylinder("bubble", orange, 0.75f, 0.35f, 6.6f, 12, 0, -4.3f, 0);  // light beam down to the pad
             float w = 3.6f, h = 1.8f, y = 1.75f;
             // both sides of the label so it reads while it turns
-            b.Quad("utexa:gas_label", new V3(-w / 2, y, -0.02f), new V3(w / 2, y, -0.02f), new V3(w / 2, y + h, -0.02f), new V3(-w / 2, y + h, -0.02f), new V3(0, 0, -1),
+            b.Quad(tex, new V3(-w / 2, y, -0.02f), new V3(w / 2, y, -0.02f), new V3(w / 2, y + h, -0.02f), new V3(-w / 2, y + h, -0.02f), new V3(0, 0, -1),
                 new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
-            b.Quad("utexa:gas_label", new V3(w / 2, y, 0.02f), new V3(-w / 2, y, 0.02f), new V3(-w / 2, y + h, 0.02f), new V3(w / 2, y + h, 0.02f), new V3(0, 0, 1),
+            b.Quad(tex, new V3(w / 2, y, 0.02f), new V3(-w / 2, y, 0.02f), new V3(-w / 2, y + h, 0.02f), new V3(w / 2, y + h, 0.02f), new V3(0, 0, 1),
                 new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
             return b.Data;
         }

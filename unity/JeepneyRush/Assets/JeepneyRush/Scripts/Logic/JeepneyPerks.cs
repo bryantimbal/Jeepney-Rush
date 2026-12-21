@@ -44,6 +44,8 @@ namespace JeepneyRush.Logic
 
         public static float EngineVolume(JeepneyLivery j) => j?.Perk == JeepneyPerk.Electric ? 0.3f : LowEmission(j) ? 0.6f : 1f;
 
+        /// <summary>The E-Jeepney runs on a battery: it charges at the station's EV chargers instead of buying diesel.</summary>
+        public static bool UsesBattery(JeepneyLivery j) => j?.Perk == JeepneyPerk.Electric;
         public static float FuelPrice(JeepneyLivery j) => j?.Perk == JeepneyPerk.Electric ? ElectricFuelPrice : 1f;
         public static float Patience(JeepneyLivery j) => j?.Perk == JeepneyPerk.Aircon ? AirconPatience : 1f;
         public static int ExtraComplaints(JeepneyLivery j) => j?.Perk == JeepneyPerk.Aircon ? AirconExtraComplaints : 0;

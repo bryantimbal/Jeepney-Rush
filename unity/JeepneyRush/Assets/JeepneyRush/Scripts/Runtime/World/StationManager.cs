@@ -22,7 +22,7 @@ namespace JeepneyRush
     /// </summary>
     public sealed class StationManager : MonoBehaviour
     {
-        private const string Pool = "gas_station";
+        private string _pool = "gas_station";
         private BalanceConfig _cfg;
         private readonly List<StationView> _stations = new List<StationView>();
         private float _time;
@@ -30,23 +30,26 @@ namespace JeepneyRush
         /// <summary>The station currently being used for a fill-up (attendant walks over), or null.</summary>
         public StationView Serving;
 
-        public void Init(BalanceConfig cfg)
+        /// <param name="battery">E-Jeepney: the pad leads to the EV chargers (green CHARGE pad and marker).</param>
+        public void Init(BalanceConfig cfg, bool battery = false)
         {
             _cfg = cfg;
-            if (!Services.Pools.Has(Pool))
-                Services.Pools.Register(Pool, () =>
+            _pool = battery ? "gas_station_ev" : "gas_station";
+            string pool = _pool;
+            if (!Services.Pools.Has(pool))
+                Services.Pools.Register(pool, () =>
                 {
                     float laneX = cfg.LaneX(cfg.laneCount - 1);
                     var go = ModelLibrary.Instantiate(ModelLibrary.Get("gasstation", () => PropBuilder.GasStation(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength)), "GasStation");
                     var v = go.AddComponent<StationView>();
-                    var pad = ModelLibrary.Instantiate(ModelLibrary.Get("gaspad", () => PropBuilder.GasPad(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength)), "Pad", go.transform, castShadows: false);
+                    var pad = ModelLibrary.Instantiate(ModelLibrary.Get(battery ? "evpad" : "gaspad", () => PropBuilder.GasPad(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength, battery)), "Pad", go.transform, castShadows: false);
                     pad.AddComponent<RoadDecal>().Root = go.transform; // the pad paint follows hills and bends
                     var person = ModelLibrary.Instantiate(ModelLibrary.Person(4 % PropBuilder.PersonVariants), "Attendant", go.transform);
                     v.AttendantHome = new Vector3(SceneryBuilder.RoadHalfWidth + 0.45f, SceneryBuilder.SidewalkHeight, -1.2f);
                     person.transform.localPosition = v.AttendantHome;
                     person.transform.localRotation = Quaternion.Euler(0, -90, 0); // facing the road
                     v.Attendant = person.transform;
-                    var marker = ModelLibrary.Instantiate(ModelLibrary.Get("gas_marker", PropBuilder.GasMarker), "GasMarker", go.transform, castShadows: false);
+                    var marker = ModelLibrary.Instantiate(ModelLibrary.Get(battery ? "ev_marker" : "gas_marker", () => PropBuilder.GasMarker(battery)), "GasMarker", go.transform, castShadows: false);
                     marker.transform.localPosition = new Vector3(laneX, 7.4f, 0);
                     v.Marker = marker.transform;
                     return go;
@@ -55,7 +58,7 @@ namespace JeepneyRush
 
         public void Spawn(GasStation st, float unityZ)
         {
-            var v = Services.Pools.Get(Pool, transform).GetComponent<StationView>();
+            var v = Services.Pools.Get(_pool, transform).GetComponent<StationView>();
             v.Station = st;
             v.Done = false;
             v.transform.localPosition = new Vector3(0, 0, unityZ);
