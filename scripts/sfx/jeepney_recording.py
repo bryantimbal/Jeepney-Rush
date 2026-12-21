@@ -13,8 +13,8 @@ SR = 44100
 LOOP = (355.2, 358.7)
 # pulling away: firing 34 -> 57 Hz (clip A2)
 REV = (193.15, 194.75)
-# the brake "wheet" (~2.6 kHz) in clip B5
-BRAKE = (478.70, 478.97)
+# the brake sound the owner picked: clip B5 as a whole (steady ~1.4 kHz whistle over the engine)
+BRAKE = (477.5, 480.55)
 LOOP_RPM_NOTE = "firing ~49 Hz = about 2x idle -> EngineAudio.RecordedRpm"
 
 
@@ -117,6 +117,5 @@ if __name__ == "__main__":
     loop = make_loop(loop)
     save(f"{dst}/jeepney_engine.wav", loop)
     save(f"{dst}/jeepney_rev.wav", fades(highpass(cut(x, *REV), 25), 0.02, 0.5))
-    br = isolate_whistle(cut(x, *BRAKE))
-    save(f"{dst}/jeepney_brake.wav", fades(br, 0.004, 0.05), 0.8)
+    save(f"{dst}/jeepney_brake.wav", fades(cut(x, *BRAKE), 0.02, 0.3), 0.8)
     print(f"engine loop {len(loop)/SR:.2f}s at {ref:.1f} Hz firing ({LOOP_RPM_NOTE})")
