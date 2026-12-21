@@ -103,8 +103,8 @@ namespace JeepneyRush.Logic
             S("c3s4", 2, "Sugbo Hustle", EnvironmentKind.Cebu, "FUENTE OSMENA", "CARBON", 3500, 140, ShiftGoal.MaxHits, 1,
               "Malinis na biyahe, buong boundary. Kaya mo 'yan."),
             // ---- Operator (prangkisa)
-            S("c4s1", 3, "Rice Terraces", EnvironmentKind.Mountain, "BONTOC", "SAGADA", 3500, 130, ShiftGoal.SmoothHumps, 6,
-              "May sarili ka nang prangkisa! Pero mabato dito, dahan-dahan sa lubak."),
+            S("c4s1", 3, "Rice Terraces", EnvironmentKind.Mountain, "BONTOC", "SAGADA", 3500, 130, ShiftGoal.CleanDistance, 1500,
+              "May sarili ka nang prangkisa! Pero zigzag dito, menor lang sa kurbada."),
             S("c4s2", 3, "Prangkisa Day", EnvironmentKind.Edsa, "QUEZON AVE", "GUADALUPE", 3800, 155, ShiftGoal.Deliveries, 16,
               "Unang araw ng sarili mong ruta sa EDSA. Patunayan mo!"),
             S("c4s3", 3, "Mud & Pine", EnvironmentKind.Mountain, "SAGADA", "BAUKO", 4100, 160, ShiftGoal.MaxHits, 1,

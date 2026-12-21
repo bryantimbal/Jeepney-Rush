@@ -266,7 +266,8 @@ namespace JeepneyRush.Tests
             Assert.That(world.Gems, Is.InRange(1, RoadGems.MaxPerRun), "road gems in 4 km");
             // gas stations: regular, never closer than the tank allows, never on top of a PARA stop
             Assert.GreaterOrEqual(world.Stations.Count, 2, "too few gas stations in 4 km"); // first ~0.7 km, then every 1.4–1.9 km
-            Assert.GreaterOrEqual(world.Crossings.Count, env == EnvironmentKind.Mountain ? 1 : env == EnvironmentKind.Edsa ? 2 : env == EnvironmentKind.Baguio ? 3 : 4, "too few intersections in 4 km");
+            if (Environments.Intersections(env)) Assert.GreaterOrEqual(world.Crossings.Count, env == EnvironmentKind.Edsa ? 2 : env == EnvironmentKind.Baguio ? 3 : 4, "too few intersections in 4 km");
+            else Assert.AreEqual(0, world.Crossings.Count, "no crossroads on the mountain cliff road");
             var cfg = new BalanceConfig();
             for (int i = 0; i < world.Stations.Count; i++)
             {

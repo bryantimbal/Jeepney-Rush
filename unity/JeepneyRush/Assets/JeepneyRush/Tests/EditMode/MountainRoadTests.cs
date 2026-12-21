@@ -14,12 +14,14 @@ namespace JeepneyRush.Tests
             Assert.IsTrue(Environments.CliffRoad(EnvironmentKind.Mountain));
             Assert.IsFalse(Environments.Humps(EnvironmentKind.Mountain), "no speed humps on a cliff road");
             Assert.IsTrue(Environments.Paved(EnvironmentKind.Mountain));
+            Assert.IsFalse(Environments.Intersections(EnvironmentKind.Mountain), "no crossroads on the cliff");
             foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
                 if (env != EnvironmentKind.Mountain)
                 {
                     Assert.IsFalse(Environments.CliffRoad(env), env.ToString());
                     Assert.IsTrue(Environments.Humps(env), env.ToString());
                     Assert.AreEqual(0f, Environments.UphillDrag(env), env.ToString());
+                    Assert.IsTrue(Environments.Intersections(env), env.ToString());
                 }
         }
 
@@ -85,6 +87,14 @@ namespace JeepneyRush.Tests
             }
             Assert.AreEqual(-60f, SceneryProvinces.CliffDropY(-100f));
             Assert.Less(SceneryProvinces.CliffDropY(-15f), 0f);
+        }
+    
+        [Test]
+        public void MountainCareerShiftsAreDoable()
+        {
+            foreach (var sh in Career.Shifts)
+                if (sh.Env == EnvironmentKind.Mountain)
+                    Assert.AreNotEqual(ShiftGoal.SmoothHumps, sh.Goal, sh.Id + ": no speed humps on the mountain");
         }
     }
 }

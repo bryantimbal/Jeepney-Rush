@@ -54,6 +54,8 @@ namespace JeepneyRush.Logic
         /// <summary>Gas stations farther apart (still within one tank – checked by tests).</summary>
         public static float StationSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.12f : 1f;
         /// <summary>Signalised intersections are rare on mountain roads.</summary>
+        /// <summary>Signalised crossroads (none on the mountain cliff road: a wall on one side, a drop on the other).</summary>
+        public static bool Intersections(EnvironmentKind k) => k != EnvironmentKind.Mountain;
         public static float IntersectionSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 3.2f : k == EnvironmentKind.Edsa ? 1.8f : k == EnvironmentKind.Baguio ? 1.4f : 1f;
         /// <summary>Road texture shake: the mountain road's concrete slabs give small jolts (mud patches do the rest). 0 = smooth.</summary>
         public static float Roughness(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 0.3f : 0f;

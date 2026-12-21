@@ -12,7 +12,8 @@ namespace JeepneyRush
     /// A recording wins: a seamless loop of a real jeepney at Resources/Audio/jeepney_engine
     /// (heard as recorded when driving fast, see SoundBank.RecordedEnginePitch) follows the rpm instead of the
     /// synthesiser. Resources/Audio/jeepney_rev (optional) is played when GAS is pressed.
-    /// The current clips come from a field recording (scripts/sfx/jeepney_recording.py).
+    /// The loop comes from the owner's drive recording (scripts/sfx/jeepney_engine_v2.py), the other clips
+    /// from scripts/sfx/jeepney_recording.py; see docs/MUSIC_LICENSES.md.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class EngineAudio : MonoBehaviour

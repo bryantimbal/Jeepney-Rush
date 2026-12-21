@@ -221,6 +221,7 @@ namespace JeepneyRush.Logic
         /// <summary>Signalised intersections: every lane is kept clear from the approach to the far side.</summary>
         private void PlanCrossings(float distance)
         {
+            if (!Environments.Intersections(_env)) return;
             while (_nextCrossingAt < distance + _cfg.spawnAhead + 600f)
             {
                 float at = _nextCrossingAt;
