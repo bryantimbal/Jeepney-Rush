@@ -81,5 +81,13 @@ namespace JeepneyRush.Tests
             for (int i = 0; i < 200; i++) d.Tick(0.02f, 0, false, false, false);
             Assert.AreEqual(JeepneyDrivetrain.IdleRpm, d.Rpm, 40f);
         }
+    
+        [Test]
+        public void BrakeSquealUsesTheRecordedWhistle()
+        {
+            Assert.AreEqual("Audio/jeepney_brake", SoundBank.RecordingFor(Sfx.BrakeSqueal));
+            Assert.IsNull(SoundBank.RecordingFor(Sfx.Coin), "everything else stays synthesised");
+            Assert.IsNull(SoundBank.RecordingFor(Sfx.AirBrake));
+        }
     }
 }

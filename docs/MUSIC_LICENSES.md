@@ -44,3 +44,20 @@ Not allowed:
 `PlayerSettings.muteOtherAudioSources` must stay **off**, so Spotify or YouTube Music keeps playing while the game runs.
 
 `Jeepney Rush ▸ Setup ▸ Player Settings` and `Release ▸ Apply Release Player Settings` both set it off.
+
+# Recorded sound effects
+
+| File | What | Source |
+|---|---|---|
+| `Resources/Audio/jeepney_engine.wav` | Engine / exhaust loop (pitched with the rpm in game) | Cut from "250802_084244_ph_jeepney_sounds" by **kevp888**, Freesound sound 832290 (freesound.org/people/kevp888/sounds/832290/) |
+| `Resources/Audio/jeepney_rev.wav` | Rev when GAS is pressed | Same recording |
+| `Resources/Audio/jeepney_brake.wav` | Brake whistle when stopping | Same recording |
+
+**Licence: CHECK BEFORE RELEASE.** It must be CC0 or CC BY (Attribution). With CC BY, the credit line
+"Jeepney sounds: kevp888 (freesound.org)" must be shown in the game (e.g. Settings ▸ credits) and on the
+store listing or website. A NonCommercial (NC) licence can't be used (the game earns from ads); then
+delete the three files and the game goes back to its synthesised engine and brake.
+
+The clips are rebuilt with `python3 scripts/sfx/jeepney_recording.py <recording.mp3> <out_dir>`:
+the engine loop is time-warped to one steady pitch (~50.5 Hz firing ≈ 1515 rpm, `EngineAudio.RecordedRpm`)
+and crossfaded into a seamless loop; the brake whistle (~2.6 kHz) is separated from the engine noise.

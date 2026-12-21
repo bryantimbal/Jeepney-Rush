@@ -147,7 +147,9 @@ namespace JeepneyRush
             int total = all.Count + 9, done = 0;
             foreach (var s in all)
             {
-                _clips[s] = Clip(s.ToString(), SoundBank.Make(s));
+                string rec = SoundBank.RecordingFor(s);
+                var recorded = rec != null ? Resources.Load<AudioClip>(rec) : null;
+                _clips[s] = recorded != null ? recorded : Clip(s.ToString(), SoundBank.Make(s));
                 progress?.Invoke(++done / (float)total);
                 yield return null;
             }
@@ -322,7 +324,7 @@ namespace JeepneyRush
                 var v = _voices[_nextVoice];
                 _nextVoice = (_nextVoice + 1) % _voices.Count;
                 v.pitch = 1f;
-                v.PlayOneShot(_engineAudio.RecordedRev, 0.9f);
+                v.PlayOneShot(_engineAudio.RecordedRev, 0.6f * Mathf.Clamp01(_engineAudio.Volume / 0.9f)); // modern / electric jeeps are quieter
             }
         }
 

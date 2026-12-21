@@ -10,6 +10,12 @@ namespace JeepneyRush.Logic.Audio
     /// <summary>Recipes for every sound effect plus the looping diesel engine.</summary>
     public static class SoundBank
     {
+        /// <summary>
+        /// Resources/Audio clip (a real recording) that replaces the synthesised sound, or null.
+        /// The brake squeal is the "wheet" of a real jeepney's brakes (docs/MUSIC_LICENSES.md).
+        /// </summary>
+        public static string RecordingFor(Sfx s) => s == Sfx.BrakeSqueal ? "Audio/jeepney_brake" : null;
+
         public static IEnumerable<Sfx> AllSfx => (Sfx[])Enum.GetValues(typeof(Sfx));
 
         public static float[] Make(Sfx s)

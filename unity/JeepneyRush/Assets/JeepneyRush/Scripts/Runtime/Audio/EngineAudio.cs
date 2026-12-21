@@ -8,15 +8,19 @@ namespace JeepneyRush
     /// <see cref="DieselEngineSynth"/> and driven by a 5-speed <see cref="JeepneyDrivetrain"/>
     /// (revs climb, drop at each gear change, roar on GAS, idle when stopped).
     ///
-    /// Your own recording wins: put a seamless idle loop of a real jeepney at
-    /// Resources/Audio/jeepney_engine (wav/ogg; recorded at ~<see cref="RecordedIdleRpm"/> rpm) and
-    /// it is pitched with the rpm instead of the synthesiser. Resources/Audio/jeepney_rev
-    /// (optional) is played when GAS is pressed.
+    /// A recording wins: a seamless loop of a real jeepney at Resources/Audio/jeepney_engine
+    /// (recorded at ~<see cref="RecordedRpm"/> rpm) is pitched with the rpm instead of the
+    /// synthesiser. Resources/Audio/jeepney_rev (optional) is played when GAS is pressed.
+    /// The current clips come from a field recording (scripts/sfx/jeepney_recording.py).
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class EngineAudio : MonoBehaviour
     {
-        public const float RecordedIdleRpm = 800f;
+        /// <summary>
+        /// Engine speed of the recorded loop: ~50.5 Hz firing on a 4-cylinder diesel = ~1515 rpm,
+        /// so idle (750) plays it at half speed and the red line (3100) at about double.
+        /// </summary>
+        public const float RecordedRpm = 1515f;
         private AudioSource _src;
         private DieselEngineSynth _synth;
         private readonly JeepneyDrivetrain _drive = new JeepneyDrivetrain();
@@ -84,7 +88,7 @@ namespace JeepneyRush
             _volume = Volume * (0.7f + 0.3f * _drive.Throttle);
             if (_recorded != null)
             {
-                _src.pitch = Mathf.Clamp(_drive.Rpm / RecordedIdleRpm, 0.5f, 3f);
+                _src.pitch = Mathf.Clamp(_drive.Rpm / RecordedRpm, 0.45f, 2.5f);
                 _src.volume = _running ? _volume : 0f;
             }
         }
