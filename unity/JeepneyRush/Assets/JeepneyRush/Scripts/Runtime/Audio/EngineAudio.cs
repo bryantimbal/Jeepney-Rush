@@ -9,17 +9,14 @@ namespace JeepneyRush
     /// (revs climb, drop at each gear change, roar on GAS, idle when stopped).
     ///
     /// A recording wins: a seamless loop of a real jeepney at Resources/Audio/jeepney_engine
-    /// (recorded at ~<see cref="RecordedRpm"/> rpm) is pitched with the rpm instead of the
+    /// (heard as recorded when driving fast, see SoundBank.RecordedEnginePitch) follows the rpm instead of the
     /// synthesiser. Resources/Audio/jeepney_rev (optional) is played when GAS is pressed.
     /// The current clips come from a field recording (scripts/sfx/jeepney_recording.py).
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class EngineAudio : MonoBehaviour
     {
-        /// <summary>
-        /// Engine speed of the recorded loop: ~50.5 Hz firing on a 4-cylinder diesel = ~1515 rpm,
-        /// so idle (750) plays it at half speed and the red line (3100) at about double.
-        /// </summary>
+        /// <summary>Engine speed the loop was recorded at (~50.5 Hz firing, 4-cylinder diesel).</summary>
         public const float RecordedRpm = 1515f;
         private AudioSource _src;
         private DieselEngineSynth _synth;
@@ -27,6 +24,9 @@ namespace JeepneyRush
         private float[] _mono = new float[16384];
         private AudioClip _recorded;
         public AudioClip RecordedRev { get; private set; }
+        /// <summary>Pulling away from a stop (Resources/Audio/jeepney_start), optional.</summary>
+        public AudioClip RecordedStart { get; private set; }
+        private float _duckT, _duck = 1f;
 
         // written by the main thread, read by the audio thread
         private volatile float _rpm = JeepneyDrivetrain.IdleRpm, _throttle, _volume;
@@ -46,6 +46,7 @@ namespace JeepneyRush
             _src.spatialBlend = 0f;
             _recorded = Resources.Load<AudioClip>("Audio/jeepney_engine");
             RecordedRev = Resources.Load<AudioClip>("Audio/jeepney_rev");
+            RecordedStart = Resources.Load<AudioClip>("Audio/jeepney_start");
             if (_recorded != null)
             {
                 _src.clip = _recorded;
@@ -74,6 +75,9 @@ namespace JeepneyRush
             else if (_recorded != null) _src.Stop();
         }
 
+        /// <summary>The loop gets quiet for a while (the pull-away recording is playing over it).</summary>
+        public void Duck(float seconds) { _duckT = seconds; }
+
         public void Pause(bool paused) { if (paused) _src.Pause(); else _src.UnPause(); }
         public void Mute(bool mute) => _src.mute = mute;
 
@@ -88,8 +92,11 @@ namespace JeepneyRush
             _volume = Volume * (0.7f + 0.3f * _drive.Throttle);
             if (_recorded != null)
             {
-                _src.pitch = Mathf.Clamp(_drive.Rpm / RecordedRpm, 0.45f, 2.5f);
-                _src.volume = _running ? _volume : 0f;
+                _src.pitch = SoundBank.RecordedEnginePitch(_drive.Rpm);
+                // while the pull-away recording plays, the loop steps back so the engine isn't doubled
+                _duckT -= dt;
+                _duck = Mathf.MoveTowards(_duck, _duckT > 0.3f ? 0.15f : 1f, dt * (_duckT > 0.3f ? 8f : 2.5f));
+                _src.volume = _running ? _volume * _duck : 0f;
             }
         }
 

@@ -89,5 +89,14 @@ namespace JeepneyRush.Tests
             Assert.IsNull(SoundBank.RecordingFor(Sfx.Coin), "everything else stays synthesised");
             Assert.IsNull(SoundBank.RecordingFor(Sfx.AirBrake));
         }
+    
+        [Test]
+        public void RecordedEngineSoundsNaturalWhenFast()
+        {
+            Assert.AreEqual(1f, SoundBank.RecordedEnginePitch(SoundBank.RecordedNaturalRpm), 1e-3f, "fast: the loop as recorded");
+            Assert.Less(SoundBank.RecordedEnginePitch(JeepneyDrivetrain.IdleRpm), 0.7f, "idle is lower");
+            Assert.LessOrEqual(SoundBank.RecordedEnginePitch(JeepneyDrivetrain.RedLine), 1.3f, "never a chipmunk");
+            Assert.Less(SoundBank.RecordedEnginePitch(1200), SoundBank.RecordedEnginePitch(2400), "revs still rise");
+        }
     }
 }

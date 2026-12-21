@@ -316,6 +316,18 @@ namespace JeepneyRush
             _engineAudio.Drive(Time.deltaTime, speed, gas, braking);
         }
 
+        /// <summary>GAS from a standstill: the recorded pull-away (falls back to the rev).</summary>
+        public void PullAway()
+        {
+            var clip = _engineAudio != null ? _engineAudio.RecordedStart : null;
+            if (clip == null || !_sfxOn) { Rev(); return; }
+            var v = _voices[_nextVoice];
+            _nextVoice = (_nextVoice + 1) % _voices.Count;
+            v.pitch = 1f;
+            v.PlayOneShot(clip, 0.85f * Mathf.Clamp01(_engineAudio.Volume / 0.9f));
+            _engineAudio.Duck(clip.length);
+        }
+
         /// <summary>Stepping on the accelerator: the engine itself revs; a recorded rev is layered on top if provided.</summary>
         public void Rev()
         {

@@ -16,6 +16,20 @@ namespace JeepneyRush.Logic.Audio
         /// </summary>
         public static string RecordingFor(Sfx s) => s == Sfx.BrakeSqueal ? "Audio/jeepney_brake" : null;
 
+        /// <summary>
+        /// Playback speed of the recorded engine loop for an engine speed. The loop is heard at its
+        /// natural sound when driving fast (~<see cref="RecordedNaturalRpm"/>) and is bent gently
+        /// either side of it, so it never turns into a chipmunk or a growl.
+        /// </summary>
+        public static float RecordedEnginePitch(float rpm) =>
+            Math.Min(1.3f, Math.Max(0.6f, (float)Math.Pow(Math.Max(1f, rpm) / RecordedNaturalRpm, 0.6)));
+
+        /// <summary>Engine speed at which the recorded loop plays unchanged (a jeepney cruising fast).</summary>
+        public const float RecordedNaturalRpm = 1900f;
+
+        /// <summary>Below this speed (m/s) pressing GAS is pulling away: the start-up recording plays.</summary>
+        public const float PullAwaySpeed = 1f;
+
         public static IEnumerable<Sfx> AllSfx => (Sfx[])Enum.GetValues(typeof(Sfx));
 
         public static float[] Make(Sfx s)
