@@ -23,6 +23,8 @@ namespace JeepneyRush
         private float _bumpY, _bumpV, _floodSlowT, _slip;
         // turn signals: [0,1] = left front/rear, [2,3] = right front/rear
         private readonly GameObject[] _blinkers = new GameObject[4];
+        private readonly GameObject[] _brakeLights = new GameObject[2];
+        private bool _brakeLit;
         private int _signalDir;
         private float _signalT, _signalHold;
         private bool _signalOn;
@@ -113,6 +115,7 @@ namespace JeepneyRush
             foreach (var w in _wheels) if (w != null) Destroy(w.gameObject);
             _bodyModel = ModelLibrary.Instantiate(ModelLibrary.Jeepney(liveryId, look), "Jeepney_" + liveryId, Body);
             BuildBlinkers();
+            BuildBrakeLights();
             BuildDisco();
             BuildHeadlights();
             BuildCockpit();
@@ -377,6 +380,35 @@ namespace JeepneyRush
             }
         }
 
+        /// <summary>Bright red brake lamps (with a soft glow) over the tail lights, lit while braking.</summary>
+        private void BuildBrakeLights()
+        {
+            foreach (var bl in _brakeLights) if (bl != null) Destroy(bl);
+            var model = ModelLibrary.Get("brakelight", () =>
+            {
+                var b = new MeshBuilder();
+                b.Box("glow", "#FF1A1A", 0.15f, 0.5f, 0.04f, 0, 0, 0);
+                b.Sphere("bubble", "#FF3030", 0.3f, 0, 0, -0.05f, 8); // glow halo
+                return b.Data;
+            });
+            for (int i = 0; i < 2; i++)
+            {
+                float sx = i == 0 ? -1f : 1f;
+                _brakeLights[i] = ModelLibrary.Instantiate(model, "BrakeLight" + i, Body, castShadows: false);
+                _brakeLights[i].transform.localPosition = new Vector3(sx * 0.92f, 1.2f, JeepneyBuilder.BodyRearZ - 0.06f);
+                _brakeLights[i].SetActive(false);
+            }
+            _brakeLit = false;
+        }
+
+        private void UpdateBrakeLights()
+        {
+            bool on = Braking;
+            if (on == _brakeLit) return;
+            _brakeLit = on;
+            foreach (var bl in _brakeLights) if (bl != null) bl.SetActive(on);
+        }
+
         /// <summary>Left/right turn signal while changing lanes (and briefly after), ~2.5 blinks per second.</summary>
         private void UpdateSignals(float dt)
         {
@@ -496,6 +528,7 @@ namespace JeepneyRush
             float bodyY = shake + bass + Mathf.Max(-0.05f, _bumpY);
             UpdateDisco();
             UpdateHeadlights();
+            UpdateBrakeLights();
             UpdateCockpit(dt);
             // the nose points into the turn (steering), the body leans gently outward
             // heading = the real direction of travel (sideways speed vs forward speed), smoothed
