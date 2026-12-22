@@ -442,6 +442,7 @@ namespace JeepneyRush
 
         public void ResetRun()
         {
+            SetBlinkHidden(false); // a run that ended mid-blink starts fully visible
             _signalDir = 0; _signalHold = 0;
             Lanes.Reset();
             _bumpY = _bumpV = _floodSlowT = _slip = SlopePitch = 0;
@@ -557,11 +558,38 @@ namespace JeepneyRush
                 bool front = wp[i].Z > 0f;
                 w.localRotation = turn * Quaternion.Euler(0, front ? steerDeg : 0f, 0) * Quaternion.Euler(_wheelSpin, 0, 0);
             }
-            // invulnerability blink
-            // gentle blink: mostly visible, short off-beats at 5 Hz (avoids a strobe/flicker look)
-            bool visible = !Collisions.Invulnerable || (Collisions.InvulnerableTime * 5f) % 1f > 0.3f;
-            visible &= !DriverView; // in the driver's seat the body is replaced by the cab shell
+            bool visible = !DriverView; // in the driver's seat the body is replaced by the cab shell
             if (_bodyModel.activeSelf != visible) _bodyModel.SetActive(visible);
+            // invulnerability blink: mostly visible, short off-beats at 5 Hz (no strobe look). The WHOLE
+            // jeepney blinks (body, wheels, driver, riders, lamps); hiding only the body left the
+            // wheels and the driver floating on the road during each off-beat.
+            bool off = Collisions.Invulnerable && !DriverView && (Collisions.InvulnerableTime * 5f) % 1f <= 0.3f;
+            SetBlinkHidden(off);
         }
-    }
+    
+        private readonly System.Collections.Generic.List<Renderer> _blinkOff = new System.Collections.Generic.List<Renderer>();
+
+        /// <summary>
+        /// Hides / shows every renderer on the jeepney for the hit blink. Uses forceRenderingOff, a
+        /// flag nothing else touches, so riders and lamps that other code switches on or off
+        /// (Renderer.enabled / SetActive) keep exactly the state that code gave them.
+        /// </summary>
+        private void SetBlinkHidden(bool hide)
+        {
+            if (hide == _blinkHidden) return;
+            _blinkHidden = hide;
+            if (hide)
+            {
+                _blinkOff.Clear();
+                GetComponentsInChildren(true, _blinkOff);
+                foreach (var r in _blinkOff) r.forceRenderingOff = true;
+            }
+            else
+            {
+                foreach (var r in _blinkOff) if (r != null) r.forceRenderingOff = false;
+                _blinkOff.Clear();
+            }
+        }
+        private bool _blinkHidden;
+}
 }

@@ -223,7 +223,7 @@ namespace JeepneyRush
             if (c.Shape == CalloutShape.Shatter) { BuildShatter(el, c, ts); }
             else
             {
-                VisualElement back = c.Shape == CalloutShape.Hit ? PowBurst(ray) : Shockwave(c.Tier);
+                VisualElement back = c.Shape == CalloutShape.Hit ? PowBurst(ray, _hypeArea.resolvedStyle.width, _hypeArea.resolvedStyle.height) : Shockwave(c.Tier);
                 el.Add(back);
                 var body = UiKit.Box();
                 body.style.alignItems = Align.Center;
@@ -546,23 +546,92 @@ namespace JeepneyRush
             return wrap;
         }
 
-        private static VisualElement PowBurst(Color red)
+        /// <summary>
+        /// BANGGA! / LAGPAS! comic impact: an ink-outlined red and yellow starburst sized to the
+        /// callout area it is given (it used to be a fixed 400×176 and lost its top and bottom spikes
+        /// whenever the area was short, e.g. under a checkpoint banner), with a white impact flash,
+        /// sparks flying out and a short throb. Everything stays inside the area.
+        /// </summary>
+        private static VisualElement PowBurst(Color red, float areaW, float areaH)
         {
+            if (float.IsNaN(areaH) || areaH < 40f) areaH = HypeDesign;
+            if (float.IsNaN(areaW) || areaW < 200f) areaW = 1000f;
+            float h = areaH / 1.1f;                               // room for the 1.08× slam overshoot and the throb
+            float w = Mathf.Min(areaW * 0.92f, h * 3.1f);         // wide enough for the words
             var wrap = UiKit.Box();
+            wrap.pickingMode = PickingMode.Ignore;
             wrap.style.position = Position.Absolute;
             wrap.style.left = wrap.style.right = wrap.style.top = wrap.style.bottom = 0;
             wrap.style.alignItems = Align.Center;
             wrap.style.justifyContent = Justify.Center;
-            foreach (var (col, w, h) in new[] { (red, 400f, 176f), (UiKit.Hex("#FFE14D"), 350f, 150f) })
+
+            var burst = UiKit.Box();
+            burst.pickingMode = PickingMode.Ignore;
+            burst.style.width = w; burst.style.height = h;
+            burst.style.alignItems = Align.Center;
+            burst.style.justifyContent = Justify.Center;
+            wrap.Add(burst);
+            // ink outline, red, yellow core, and a soft white highlight in the middle
+            foreach (var (col, k) in new[] { (UiKit.Hex("#3A0603"), 1f), (red, 0.9f), (UiKit.Hex("#FFE14D"), 0.74f), (new Color(1f, 1f, 0.86f, 0.75f), 0.42f) })
             {
                 var img = new Image { image = PowTex, scaleMode = ScaleMode.StretchToFill, pickingMode = PickingMode.Ignore };
                 img.tintColor = col;
                 img.style.position = Position.Absolute;
-                img.style.width = w; img.style.height = h;
-                img.style.rotate = new Rotate(-4);
-                wrap.Add(img);
+                img.style.width = w * k; img.style.height = h * k;
+                burst.Add(img);
             }
-            UiKit.PopIn(wrap, 220);
+            burst.style.rotate = new Rotate(-4);
+
+            if (ReduceMotion) { UiKit.PopIn(wrap, 160); return wrap; }
+
+            // impact: a white flash pops out of the centre and fades
+            var flash = new Image { image = PowTex, scaleMode = ScaleMode.StretchToFill, pickingMode = PickingMode.Ignore, tintColor = Color.white };
+            flash.style.position = Position.Absolute;
+            flash.style.width = w * 0.6f; flash.style.height = h * 0.6f;
+            wrap.Add(flash);
+            Animate(flash, 0.28f, k =>
+            {
+                float s = Mathf.Lerp(0.3f, 1.35f, k);
+                flash.style.scale = new Scale(new Vector3(s, s, 1));
+                flash.style.opacity = 1f - k;
+            }, () => flash.RemoveFromHierarchy());
+
+            // the burst slams in (overshoot), then throbs and wobbles a little while it holds
+            Animate(burst, 0.26f, k =>
+            {
+                float s = k < 0.65f ? Mathf.Lerp(0.25f, 1.08f, k / 0.65f) : Mathf.Lerp(1.08f, 1f, (k - 0.65f) / 0.35f);
+                burst.style.scale = new Scale(new Vector3(s, s, 1));
+            }, () => burst.schedule.Execute(t =>
+            {
+                float ph = t.now * 0.011f;
+                float s = 1f + 0.035f * Mathf.Sin(ph);
+                burst.style.scale = new Scale(new Vector3(s, s, 1));
+                burst.style.rotate = new Rotate(-4f + 1.5f * Mathf.Sin(ph * 0.7f));
+            }).Every(33));
+
+            // sparks: short streaks shooting out along the burst's oval, never past the area edge
+            for (int i = 0; i < 10; i++)
+            {
+                float ang = (i / 10f) * Mathf.PI * 2f + Random.Range(-0.15f, 0.15f);
+                float dx = Mathf.Cos(ang), dy = Mathf.Sin(ang);
+                var sp = UiKit.Box();
+                sp.pickingMode = PickingMode.Ignore;
+                sp.style.position = Position.Absolute;
+                sp.style.width = Random.Range(18f, 30f);
+                sp.style.height = 6f;
+                sp.style.backgroundColor = i % 2 == 0 ? Color.white : UiKit.Hex("#FFE14D");
+                UiKit.Border(sp.style, 0, Color.clear, 3);
+                sp.style.rotate = new Rotate(ang * Mathf.Rad2Deg);
+                sp.style.opacity = 0;
+                wrap.Add(sp);
+                float rx0 = w * 0.3f, ry0 = h * 0.28f, rx1 = w * 0.5f, ry1 = h * 0.46f;
+                Animate(sp, 0.42f, k =>
+                {
+                    float e = 1 - (1 - k) * (1 - k);
+                    sp.style.translate = new Translate(dx * Mathf.Lerp(rx0, rx1, e), dy * Mathf.Lerp(ry0, ry1, e), 0);
+                    sp.style.opacity = k < 0.15f ? k / 0.15f : 1f - (k - 0.15f) / 0.85f;
+                }, () => sp.RemoveFromHierarchy());
+            }
             return wrap;
         }
 
@@ -697,11 +766,14 @@ namespace JeepneyRush
             return new Color(1, 1, 1, Mathf.Clamp01(1f - Mathf.Abs(r - 0.86f) / 0.08f)); // thin bright ring
         }));
 
-        private static Texture2D PowTex => _pow != null ? _pow : (_pow = MakeTex(128, (x, y) =>
+        // 12 uneven comic spikes whose tips all stay inside the texture (radius ≤ 0.97), so no
+        // spike is ever sliced flat at the image edge
+        private static Texture2D PowTex => _pow != null ? _pow : (_pow = MakeTex(256, (x, y) =>
         {
             float a = Mathf.Atan2(y, x), r = Mathf.Sqrt(x * x + y * y);
-            float spikes = 0.68f + 0.3f * Mathf.Pow(Mathf.Abs(Mathf.Sin(a * 6f)), 3f) + 0.05f * Mathf.Sin(a * 17f);
-            return new Color(1, 1, 1, Mathf.Clamp01((spikes - r) * 40f));
+            float uneven = 0.8f + 0.2f * Mathf.Sin(a * 6f + 1.3f) * Mathf.Cos(a * 3f);
+            float spikes = 0.6f + 0.34f * uneven * Mathf.Pow(Mathf.Abs(Mathf.Sin(a * 6f)), 2.4f);
+            return new Color(1, 1, 1, Mathf.Clamp01((spikes - r) * 90f));
         }));
 
         private static Texture2D FlameTex => _flame != null ? _flame : (_flame = MakeTex(64, (x, y) =>

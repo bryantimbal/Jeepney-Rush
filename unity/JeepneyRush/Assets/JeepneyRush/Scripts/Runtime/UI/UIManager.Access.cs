@@ -107,9 +107,15 @@ namespace JeepneyRush
             Walk(screen, Accessibility.TextScale(d.largeText), Accessibility.ButtonScale(d.bigButtons), DarkTheme && screen != _hud && screen != _menu, false);
         }
 
+        private readonly HashSet<VisualElement> _themeKeep = new HashSet<VisualElement>();
+
         private void Walk(VisualElement e, float text, float button, bool dark, bool onDark)
         {
             if (e == _hud) return; // the driving HUD (steering!) is never changed
+            // paper receipt and the bright loot tiles keep their own colours in the dark theme: their
+            // lines are filled in after the screen is themed, so darkening only the paper behind
+            // them left dark text on a dark receipt
+            if (dark && _themeKeep.Contains(e)) dark = false;
             bool known = _orig.TryGetValue(e, out var o);
             if (!known)
             {

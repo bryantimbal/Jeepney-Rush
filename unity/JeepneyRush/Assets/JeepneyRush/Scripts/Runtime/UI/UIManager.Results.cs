@@ -94,6 +94,7 @@ namespace JeepneyRush
 
             // ---- reward tiles
             _goLoot = UiKit.Box("loot");
+            _themeKeep.Add(_goLoot); // bright reward tiles keep their own colours in every theme
             _goLoot.style.flexDirection = FlexDirection.Row;
             _goLoot.style.alignSelf = Align.Stretch;
             _goLoot.style.marginTop = 16;
@@ -104,6 +105,7 @@ namespace JeepneyRush
             _goResibo.style.width = Length.Percent(78);
             _goResibo.style.marginTop = 22;
             _goResibo.style.backgroundColor = UiKit.Hex("#FFFDF4");
+            _themeKeep.Add(_goResibo); // stays a cream paper receipt with dark ink in every theme
             UiKit.Pad(_goResibo.style, 18, 30);
             UiKit.Border(_goResibo.style, 0, Color.clear, 6);
             _goResibo.style.borderBottomWidth = 8;

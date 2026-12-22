@@ -23,6 +23,7 @@ namespace JeepneyRush
             if (_bend.parent == null) _hud.Add(_bend);
             bool fresh = _bend.style.display == DisplayStyle.None;
             _bend.style.display = DisplayStyle.Flex;
+            PlaceBendSign();
             if (fresh || dir != _bendDir)
             {
                 _bendDir = dir;
@@ -34,6 +35,25 @@ namespace JeepneyRush
             _bendPlate.style.color = tooFast ? Color.white : SignInk;
             _bendCaption.text = tooFast ? "BAGAL! MATALIM NA LIKO" : "MATALIM NA LIKO";
             _bendCaption.style.color = tooFast ? UiKit.Hex("#FF8A80") : Color.white;
+        }
+
+        /// <summary>
+        /// Keeps the sign under everything in the left HUD column (score, rating, next-stop card,
+        /// PAMASAHE · KITA, rider type, jam line) and under the active power-up icons, so it never
+        /// covers any of them however tall the column is right now.
+        /// </summary>
+        private void PlaceBendSign()
+        {
+            if (_bend == null || _hudTopBox == null) return;
+            var hud = _hud.worldBound;
+            float bottom = _hudTopBox.worldBound.yMax;
+            if (float.IsNaN(bottom) || float.IsNaN(hud.yMin) || hud.height <= 0) return; // not laid out yet: keep the default
+            if (_powerRow != null && _powerRow.resolvedStyle.display == DisplayStyle.Flex)
+                foreach (var c in _powerRow.Children())
+                    if (c.resolvedStyle.display == DisplayStyle.Flex) { bottom = Mathf.Max(bottom, _powerRow.worldBound.yMax); break; }
+            float top = bottom - hud.yMin + 14f;
+            top = Mathf.Min(top, hud.height * 0.5f); // never down onto the steering wheel
+            if (Mathf.Abs(_bend.resolvedStyle.top - top) > 1f) _bend.style.top = top;
         }
 
         public void HideBendSign()
