@@ -487,6 +487,7 @@ namespace JeepneyRush
         public void ShowMainMenu()
         {
             HideAll();
+            ClearJuice(); // speech bubbles / pop-ups from a run quit mid-way never follow onto the home screen
             Services.Save.RefreshMissions();
             RefreshMenuTop();
             Show(_menu, true);
@@ -678,6 +679,13 @@ namespace JeepneyRush
             card.Add(Toggle("Screenshot button", () => d().screenshotButton, v => { d().screenshotButton = v; RefreshScreenshotUi(); }));
             card.Add(Toggle("Store frame 9:16", () => d().storeFrame, v => { d().storeFrame = v; RefreshScreenshotUi(); }));
             card.Add(Toggle("Show FPS", () => _showDebug, v => { _showDebug = v; if (_debug != null) Show(_debug, v); }));
+            // diagnostics: copies the recorded errors (with file and line) so they can be sent to the developer
+            card.Add(UiKit.Button("COPY ERROR REPORT", () =>
+            {
+                int n = ErrorLog.Count;
+                GUIUtility.systemCopyBuffer = ErrorLog.Report();
+                Toast(n == 0 ? "Walang error · report copied" : $"{n} error{(n == 1 ? "" : "s")} copied · i-paste kay developer");
+            }, Color.white, UiKit.Ink, 32, 90));
             card.Add(UiKit.Button("RESET PROGRESS", () => Confirm("Reset progress?", "Erases coins, best scores and stats on this device.", () =>
             {
                 Services.Save.ResetProgress();

@@ -80,16 +80,31 @@ namespace JeepneyRush
             return RuntimePanelUtils.CameraTransformWorldToPanel(panel, world, cam);
         }
 
+        /// <summary>A speech bubble's target no longer exists: the bubble just ends (not an error).</summary>
+        private sealed class BubbleGone : Exception { }
+
         private static void Animate(VisualElement e, float seconds, Action<float> step, Action done = null)
         {
             long start = 0;
             bool finished = false;
             e.schedule.Execute(t =>
             {
-                if (start == 0) start = t.now;
-                float k = Mathf.Clamp01((t.now - start) / (seconds * 1000f));
-                step(k);
-                if (k >= 1f && !finished) { finished = true; done?.Invoke(); }
+                if (finished) return;
+                try
+                {
+                    if (start == 0) start = t.now;
+                    float k = Mathf.Clamp01((t.now - start) / (seconds * 1000f));
+                    step(k);
+                    if (k >= 1f) { finished = true; done?.Invoke(); }
+                }
+                catch (Exception ex)
+                {
+                    // one failing frame must not repeat every 16 ms forever (it used to: the error
+                    // filled the console and the element never went away). Log it once, clean up, stop.
+                    finished = true;
+                    if (!(ex is BubbleGone)) Debug.LogException(ex);
+                    try { done?.Invoke(); } catch (Exception ex2) { Debug.LogException(ex2); }
+                }
             }).Every(16).Until(() => finished);
         }
 
@@ -265,7 +280,10 @@ namespace JeepneyRush
             float jitter = UnityEngine.Random.Range(-60f, 60f);
             Animate(b, seconds, k =>
             {
-                var p = WorldToPanel(anchor());
+                Vector3 at;
+                try { at = anchor(); }
+                catch (Exception) { b.style.display = DisplayStyle.None; throw new BubbleGone(); } // target removed (run ended, rider gone)
+                var p = WorldToPanel(at);
                 if (p == null) { b.style.display = DisplayStyle.None; return; }
                 b.style.display = DisplayStyle.Flex;
                 float w = b.resolvedStyle.width, h = b.resolvedStyle.height;
