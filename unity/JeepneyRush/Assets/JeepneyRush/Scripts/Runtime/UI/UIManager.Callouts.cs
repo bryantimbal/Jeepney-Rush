@@ -10,7 +10,9 @@ namespace JeepneyRush
     /// one lane that starts under the HUD and stops at the horizon, so neither the HUD nor the
     /// road ahead is covered:
     ///   chain chip → info pill → one big callout (slam-in, sunburst, confetti).
-    /// The lane goes see-through when something is close ahead (Callouts.DangerAhead).
+    /// Only the big callout fades (to half) when something is close ahead (Callouts.DangerAhead);
+    /// the chain chip and info pills stay solid so they are always readable. The lane is shown
+    /// only with the driving HUD (never on the home screen or other menus).
     /// Passenger / driver speech bubbles are separate (Say / DriverSay).
     /// </summary>
     public sealed partial class UIManager
@@ -95,6 +97,8 @@ namespace JeepneyRush
             _laneDim = false;
             _laneAlpha = 1f;
             _lane.style.opacity = 1f;
+            _hypeArea.style.opacity = 1f;
+            SetArcade(0, 0, 0f); // the chain chip never outlives the run
         }
 
         /// <summary>Called from UpdateHud: keeps the lane under the HUD and above the horizon.</summary>
@@ -102,8 +106,8 @@ namespace JeepneyRush
         {
             if (_lane == null) return;
             PlaceLane();
-            _laneAlpha = Mathf.MoveTowards(_laneAlpha, _laneDim ? 0.18f : 1f, Time.unscaledDeltaTime * 8f);
-            _lane.style.opacity = _laneAlpha;
+            _laneAlpha = Mathf.MoveTowards(_laneAlpha, _laneDim ? 0.5f : 1f, Time.unscaledDeltaTime * 4f);
+            _hypeArea.style.opacity = _laneAlpha;
             long now = NowMs;
             if (_pillQueue.Count > 0 && (_pillEl == null || now - _pillSince >= PillMinMs)) ShowPill(_pillQueue.Dequeue());
             if (_hypeEl != null && _hypeUntil > 0 && now >= _hypeUntil) DismissHype();

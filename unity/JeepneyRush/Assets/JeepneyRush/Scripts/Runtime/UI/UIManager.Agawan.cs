@@ -87,7 +87,7 @@ namespace JeepneyRush
         public void SetRace(string rival, string stop, int waiting, float metresLeft, float me, float them, bool ahead, Func<Vector3> rivalHead)
         {
             if (_race == null || _hud == null) return;
-            if (_racePlate.parent == null) _hud.Add(_racePlate);
+            if (_racePlate.parent == null) _fxLayer.Add(_racePlate);
             if (_race.style.display == DisplayStyle.None) { _race.style.display = DisplayStyle.Flex; UiKit.PopIn(_race, 200); }
             _raceMe.style.left = Length.Percent(Mathf.Clamp01(me) * 100f);
             _raceRival.style.left = Length.Percent(Mathf.Clamp01(them) * 100f);

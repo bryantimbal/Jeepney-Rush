@@ -387,8 +387,8 @@ namespace JeepneyRush
             var model = ModelLibrary.Get("brakelight", () =>
             {
                 var b = new MeshBuilder();
-                b.Box("glow", "#FF1A1A", 0.15f, 0.5f, 0.04f, 0, 0, 0);
-                b.Sphere("bubble", "#FF3030", 0.3f, 0, 0, -0.05f, 8); // glow halo
+                b.Box("glow", "#FF1A1A", 0.14f, 0.48f, 0.04f, 0, 0, 0); // the lit lamp
+                b.Box("glow", "#FF6A5A", 0.06f, 0.36f, 0.045f, 0, 0, -0.003f); // hot centre
                 return b.Data;
             });
             for (int i = 0; i < 2; i++)

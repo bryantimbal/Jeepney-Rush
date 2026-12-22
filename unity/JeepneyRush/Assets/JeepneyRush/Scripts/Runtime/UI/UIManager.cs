@@ -98,7 +98,25 @@ namespace JeepneyRush
             ApplySafeArea();
         }
 
-        private void LateUpdate() => UpdatePanelScale();
+        private void LateUpdate()
+        {
+            UpdatePanelScale();
+            SyncRunLayers();
+        }
+
+        /// <summary>Pop-up lane, fever glow and rival tag only exist while the driving HUD is on screen.</summary>
+        private void SyncRunLayers()
+        {
+            bool hud = _hud != null && _hud.style.display != DisplayStyle.None;
+            var want = hud ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_lane != null && _lane.style.display != want) _lane.style.display = want;
+            if (!hud)
+            {
+                if (_feverGlow != null && _feverGlow.style.display != DisplayStyle.None) _feverGlow.style.display = DisplayStyle.None;
+                if (_racePlate != null && _racePlate.style.display != DisplayStyle.None) _racePlate.style.display = DisplayStyle.None;
+            }
+            else if (_feverOn && _feverGlow != null && _feverGlow.style.display == DisplayStyle.None) _feverGlow.style.display = DisplayStyle.Flex;
+        }
 
         private void ApplySafeArea()
         {

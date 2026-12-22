@@ -144,14 +144,14 @@ namespace JeepneyRush.Logic
         public static bool DangerAhead(IReadOnlyList<PassCandidate> items, float halfWidth, float speed)
         {
             if (items == null) return false;
-            float reach = Math.Max(20f, speed * 3f); // the pop-ups cover the far road: look 3 s ahead
+            float reach = Math.Max(16f, speed * 2.2f);
             for (int i = 0; i < items.Count; i++)
             {
                 var p = items[i];
                 if (!p.Eligible) continue;
                 float front = p.Z - p.HalfLength;
                 if (front <= 0f || front > reach) continue;
-                if (Math.Abs(p.X) < halfWidth + p.HalfWidth + 1.2f) return true; // also cars half in your lane
+                if (Math.Abs(p.X) < halfWidth + p.HalfWidth + 0.8f) return true;
             }
             return false;
         }
