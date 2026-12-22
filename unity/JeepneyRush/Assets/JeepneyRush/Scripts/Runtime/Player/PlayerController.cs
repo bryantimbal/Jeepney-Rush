@@ -413,6 +413,7 @@ namespace JeepneyRush
             _signalDir = 0; _signalHold = 0;
             Lanes.Reset();
             _bumpY = _bumpV = _floodSlowT = _slip = SlopePitch = 0;
+            _slide = _slideV = 0;
             Collisions.ResetRun();
             _brakeT = _brakeCooldown = 0;
             _crashSlow = 1f;
@@ -428,6 +429,13 @@ namespace JeepneyRush
             _bumpV = Mathf.Max(_bumpV, strength * 9f);
             _pitch -= strength * 10f;
         }
+
+        private float _slide, _slideV;
+        /// <summary>
+        /// Took a hairpin too fast: the body swings wide toward the outside of the bend (+1 = to the
+        /// right) and settles back. Visual only: lanes, steering and collisions are untouched.
+        /// </summary>
+        public void Slide(int dir) { _slideV = dir * 5.5f; }
 
         /// <summary>Driving into flood water: drag slows the jeepney down for a moment.</summary>
         public void Flooded() => _floodSlowT = _cfg.floodSlowTime;
@@ -495,11 +503,14 @@ namespace JeepneyRush
             _yaw = Mathf.Lerp(_yaw, targetYaw, 1f - Mathf.Exp(-dt * 10f));
             // like a real car the jeepney turns about its REAR axle: the rear wheels follow, the nose
             // swings into the turn and the FRONT wheels steer (by the real steering input)
-            float yaw = _yaw + fishtail;
+            // hairpin slide: a spring that throws the body out and brings it back
+            _slideV += (-_slide * 38f - _slideV * 7f) * dt;
+            _slide += _slideV * dt;
+            float yaw = _yaw + fishtail - _slide * 9f;
             var turn = Quaternion.Euler(0, yaw, 0);
             var pivot = new Vector3(0, 0, JeepneyBuilder.RearAxleZ);
             Body.localRotation = turn * Quaternion.Euler(_pitch, 0, _lean);
-            Body.localPosition = pivot - turn * pivot + new Vector3(0, bodyY, 0);
+            Body.localPosition = pivot - turn * pivot + new Vector3(_slide * 0.45f, bodyY, 0);
             UpdateSignals(dt);
             _wheelSpin += speed * dt / JeepneyBuilder.WheelRadius * Mathf.Rad2Deg;
             float steerDeg = Mathf.Clamp(Lanes.Wheel * MaxFrontWheelAngle, -MaxFrontWheelAngle, MaxFrontWheelAngle);

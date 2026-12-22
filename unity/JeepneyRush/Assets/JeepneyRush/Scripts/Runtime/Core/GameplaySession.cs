@@ -9,7 +9,7 @@ namespace JeepneyRush
     /// input – speed – player – spawning – world – power-ups – camera/audio – HUD.
     /// Physics triggers (CollisionHandler) report hits, coins, power-ups and PARA zones here.
     /// </summary>
-    public sealed class GameplaySession : MonoBehaviour
+    public sealed partial class GameplaySession : MonoBehaviour
     {
         [Tooltip("Fixed seed for reproducible runs (0 = random each run).")]
         public int debugSeed;
@@ -421,6 +421,7 @@ namespace JeepneyRush
             _runPostcard = -1;
             _director.PostcardBudget = new GameRandom(_seed ^ 0x5C0A2D).Next() < Album.Chance ? 1 : 0;
             if (_director.PostcardBudget > 0 && Services.Online != null && Services.Online.SignedIn) AlbumProgress.Status((_, __) => { }); // know which cards are missing
+            SetupBaguio();
             _contract.Reset(); _stopsServed = 0; _contractHudT = 0; _contractFailShown = false;
             Services.Audio.SetRadio(Services.Save.Data.radioStation, false); // the station plays when the run starts
             _radioT = 6f;
@@ -812,7 +813,8 @@ namespace JeepneyRush
             _player.SlopePitch = RoadCurve.PlayerPitch;
             // steep climbs slow the jeepney (Mountain Province)
             float grade = RoadCurve.PlayerGrade, drag = Environments.UphillDrag(_env);
-            _hill = Mathf.MoveTowards(_hill, HillRules.SpeedFactor(grade, drag), dt * 0.25f);
+            _hill = Mathf.MoveTowards(_hill, HillTarget(grade, drag), dt * 0.25f);
+            TickBaguio(dt, grade); // Baguio: hairpins, downhill push, engine strain, regen
             if (drag > 0 && !_dying)
             {
                 if (grade > HillRules.WarnGrade && !_climbWarned) { _climbWarned = true; Services.UI.Float("PAAKYAT! MABIGAT ANG ARANGKADA", UIManager.FloatKind.Info); }
@@ -1510,6 +1512,7 @@ namespace JeepneyRush
             if (_dying || !_coins.Collect(g)) return;
             if (g.IsPostcard)
             {
+                if (_runPostcard >= 0) return; // already found one this run (MINES VIEW)
                 _runPostcard = Album.Pick(_env, AlbumProgress.Owns, _rng);
                 _fx.Confetti(g.transform.position + Vector3.up * 0.5f, 30);
                 Services.Audio.Play(Logic.Audio.Sfx.CoinRush, 0.9f, 1.1f);
@@ -1634,6 +1637,7 @@ namespace JeepneyRush
         {
             bool wasEmpty = _fuel.Empty;
             _fuel.Burn(dz, _player.GasHeld, dt);
+            BurnHill(dz); // climbs use more
             if (_fuel.Low && !_lowWarned)
             {
                 _lowWarned = true;
@@ -1791,6 +1795,7 @@ namespace JeepneyRush
                 Services.UI.Float($"-{n} PASAHERO · TUMALON!", UIManager.FloatKind.Bad);
             }
             var r = _passengers.Serve(stop);
+            if (stop.Stop.Viewpoint) ViewpointServed(stop, r);
             if (r.Alighted > 0 || r.Boarded > 0)
             {
                 bool calmed = _rating.Panicking;

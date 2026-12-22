@@ -376,6 +376,28 @@ namespace JeepneyRush.Tests
             Assert.Greater(oncoming, 3, "oncoming traffic to overtake around");
         }
 
+        [TestCase(1)] [TestCase(2)] [TestCase(3)]
+        public void BaguioCrossingsAndHumpsStayInTown(int seed)
+        {
+            var (hits, _, _, _, _, _, w) = Simulate(seed, 4000, EnvironmentKind.Baguio);
+            Assert.LessOrEqual(w.MaxLane, 1);
+            Assert.AreEqual(0, w.SameWayInLeftLane);
+            foreach (var (x, _) in w.Crossings) Assert.IsTrue(MountainCity.IsTown(EnvironmentKind.Baguio, x.At), $"crossroads at {x.At:0} out on the highway");
+            foreach (var o in w.Objs) if (o.Kind == HazardKind.SpeedHump) Assert.IsTrue(MountainCity.IsTown(EnvironmentKind.Baguio, o.W), $"hump at {o.W:0} on the highway");
+            int viewpoints = 0;
+            foreach (var (stop, _) in w.Stops)
+            {
+                Assert.AreEqual(1, stop.Lane, "stops are on the right");
+                if (!stop.Viewpoint) continue;
+                viewpoints++;
+                Assert.IsTrue(MountainCity.IsHighway(EnvironmentKind.Baguio, stop.At));
+                Assert.AreEqual(1, MountainCity.DropSide(stop.At), "the view is over the drop on the right");
+                Assert.AreEqual(PassengerRoute.ViewpointName, stop.Name);
+            }
+            Assert.That(viewpoints, Is.InRange(1, 2), "a MINES VIEW lay-by on the right-drop highway");
+            Assert.IsEmpty(hits, "a careful driver gets through Baguio");
+        }
+
         [Test]
         public void MountainHasMuchLessTraffic()
         {

@@ -253,6 +253,37 @@ const textures = await page.evaluate(() => {
     save('road_twoway', c2);
   }
 
+  // -------------------------------------------------- Baguio: asphalt, a two-lane mountain city road (one lane each way,
+  // 3.6 m lanes at x = -1.8 / +1.8): solid double yellow centre line (passing zones break the right-hand line with
+  // patches of the same asphalt colour, #45474D, so the band around the centre is kept plain), white edge lines at
+  // +-3.7 m, concrete gutters along the kerbs; 12 m per tile
+  {
+    const W = 512, H = 512, roadW = 11.2;
+    const [c, x] = cv(W, H);
+    const px = (m) => W / 2 + (m / roadW) * W;
+    x.fillStyle = '#45474d'; x.fillRect(0, 0, W, H);
+    noise(x, W, H, 5200, 0.14); noise(x, W, H, 1600, 0.08, true);
+    for (let i = 0; i < 5; i++) { x.fillStyle = `rgba(20,20,24,${0.08 + Math.random() * 0.08})`; x.beginPath(); x.ellipse(px(Math.random() > 0.5 ? 1.8 : -1.8) + (Math.random() - 0.5) * 60, Math.random() * H, 14 + Math.random() * 26, 26 + Math.random() * 50, Math.random(), 0, Math.PI * 2); x.fill(); }
+    for (const lx of [-1.8, 1.8]) for (const off of [-0.8, 0.8]) { x.fillStyle = 'rgba(25,25,30,0.18)'; x.fillRect(px(lx + off) - 10, 0, 20, H); }
+    // a patched crack or two
+    for (let i = 0; i < 3; i++) { let cx = px((Math.random() - 0.5) * 6), cy = Math.random() * H; x.beginPath(); x.moveTo(cx, cy); for (let k = 0; k < 6; k++) { cx += (Math.random() - 0.5) * 26; cy += Math.random() * 16; x.lineTo(cx, cy); } x.strokeStyle = 'rgba(22,22,26,0.55)'; x.lineWidth = 2; x.stroke(); }
+    // plain band around the centre line (passing-zone patches must match it)
+    x.fillStyle = '#45474d'; x.fillRect(px(-0.6), 0, px(0.6) - px(-0.6), H);
+    // concrete gutters
+    x.fillStyle = '#9d9a92'; x.fillRect(0, 0, px(-5.0), H); x.fillRect(px(5.0), 0, W - px(5.0), H);
+    x.fillStyle = 'rgba(60,58,54,0.5)'; for (let r = 0; r < 6; r++) { x.fillRect(0, r * H / 6, px(-5.0), 2); x.fillRect(px(5.0), r * H / 6, W - px(5.0), 2); }
+    noise(x, px(-5.0), H, 300, 0.15);
+    // paint
+    x.fillStyle = '#f5c518'; x.fillRect(px(-0.16) - 4, 0, 8, H); x.fillRect(px(0.16) - 4, 0, 8, H);
+    x.fillStyle = '#f2f2ee'; x.fillRect(px(-3.7) - 5, 0, 10, H); x.fillRect(px(3.7) - 5, 0, 10, H);
+    save('road_baguio', c);
+    // plain concrete kerb (Baguio)
+    const [k, kx] = cv(256, 32);
+    kx.fillStyle = '#b4b0a6'; kx.fillRect(0, 0, 256, 32); noise(kx, 256, 32, 400, 0.22);
+    kx.fillStyle = 'rgba(70,66,60,0.6)'; for (let i = 0; i < 4; i++) kx.fillRect(i * 64, 0, 2, 32);
+    save('curb_concrete', k);
+  }
+
   // -------------------------------------------------- mountain highway: concrete slabs (Halsema style), a true two-lane road
   // (one lane each way, 3.6 m lanes at x = -1.8 / +1.8), double yellow centre line, white edge lines
   // at +-3.7 m and wide paved shoulders out to the tile edge; 12 m per tile
@@ -864,6 +895,14 @@ const textures = await page.evaluate(() => {
     fit(x, 'EV CHARGING', 0, 0, 380, 64, (z) => `${z}px ${D}`); x.fillText('EV CHARGING', 300, 54);
     x.fillStyle = '#0B3D22'; fit(x, 'PARA SA E-JEEPNEY · 24 ORAS', 0, 0, 380, 28, (z) => `900 ${z}px ${B}`); x.fillText('PARA SA E-JEEPNEY · 24 ORAS', 300, 106);
     save('ev_sign', c);
+    // Baguio viewpoint lay-by board (brown park-style sign facing the road)
+    [c, x] = cv(512, 192);
+    x.fillStyle = '#6B4226'; x.fillRect(0, 0, 512, 192); x.strokeStyle = '#F2E2C4'; x.lineWidth = 8; x.strokeRect(10, 10, 492, 172);
+    x.fillStyle = 'rgba(0,0,0,0.12)'; for (let yy = 22; yy < 180; yy += 22) x.fillRect(14, yy, 484, 3);
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#FCEBC8';
+    fit(x, 'MINES VIEW', 0, 0, 440, 84, (z) => `${z}px ${D}`); x.fillText('MINES VIEW', 256, 78);
+    fit(x, 'VIEWPOINT · TANAWAN', 0, 0, 420, 34, (z) => `900 ${z}px ${B}`); x.fillText('VIEWPOINT · TANAWAN', 256, 146);
+    save('viewpoint_sign', c);
     // colour-blind stop markers: SAKAY = orange square, BABA = blue diamond (shape + word, not only colour)
     [c, x] = cv(256, 128);
     x.fillStyle = '#FF9F1C'; x.beginPath(); x.roundRect(4, 4, 248, 120, 10); x.fill(); x.strokeStyle = '#1b1033'; x.lineWidth = 8; x.stroke();

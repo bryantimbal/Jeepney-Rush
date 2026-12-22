@@ -314,6 +314,9 @@ namespace JeepneyRush
         /// Feeds the engine: road speed (m/s) and pedals. Revs follow a 5-speed manual
         /// gearbox, so pulling away gives the rising "rrRRAA" with a drop at every gear change.
         /// </summary>
+        /// <summary>0..1: the engine labours up a steep climb (lower revs, heavier throttle).</summary>
+        public void SetEngineLoad(float load) { if (_engineAudio != null) _engineAudio.Load = Mathf.Clamp01(load); }
+
         public void UpdateEngine(float speed, bool gas, bool braking)
         {
             _speed = speed;

@@ -20,7 +20,7 @@ namespace JeepneyRush.Tests
                 {
                     Assert.IsFalse(Environments.CliffRoad(env), env.ToString());
                     Assert.IsTrue(Environments.Humps(env), env.ToString());
-                    Assert.AreEqual(0f, Environments.UphillDrag(env), env.ToString());
+                    if (env != EnvironmentKind.Baguio) Assert.AreEqual(0f, Environments.UphillDrag(env), env.ToString()); // Baguio climbs too
                     Assert.IsTrue(Environments.Intersections(env), env.ToString());
                 }
         }
@@ -30,7 +30,9 @@ namespace JeepneyRush.Tests
         {
             float Bend(EnvironmentKind env) { var r = new RoadShape(3, env); float m = 0; for (float d = 400; d < 3000; d += 10) m = Math.Max(m, Math.Abs(r.RelLateral(d, 60))); return m; }
             float Climb(EnvironmentKind env) { var r = new RoadShape(3, env); float m = 0; for (float d = 400; d < 3000; d += 5) m = Math.Max(m, Math.Abs(r.Slope(d))); return m; }
-            Assert.Greater(Bend(EnvironmentKind.Mountain), Bend(EnvironmentKind.Baguio));
+            // Baguio's town stretches are straight, but its highway hairpins are as tight as the cliff road's
+            foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
+                if (env != EnvironmentKind.Mountain && env != EnvironmentKind.Baguio) Assert.Greater(Bend(EnvironmentKind.Mountain), Bend(env), env.ToString());
             Assert.Greater(Climb(EnvironmentKind.Mountain), 0.1f, "proper switchback climbs");
             Assert.Less(Climb(EnvironmentKind.Mountain), RoadShape.MaxGrade(EnvironmentKind.Mountain));
         }

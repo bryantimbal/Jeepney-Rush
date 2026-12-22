@@ -130,6 +130,21 @@ namespace JeepneyRush
             Burst(_diesel, playerPos + Pipe, 14, new Vector3(0.6f, 1.4f, -worldSpeed * 0.35f - 3f), 1.4f);
         }
 
+        /// <summary>Swung wide on a hairpin: sparks off the side that scraped (+1 = right).</summary>
+        public void Scrape(Vector3 playerPos, int side)
+        {
+            Burst(_sparks, playerPos + new Vector3(side * 1.1f, 0.5f, -1f), 22, new Vector3(side * 2f, 2.5f, -8f), 3f, new Color(1f, 0.65f, 0.15f));
+        }
+
+        /// <summary>Climbing a steep hill: puffs from the tail pipe (diesel black, modern light grey, electric none).</summary>
+        public void ClimbPuff(Vector3 playerPos, float worldSpeed, float strain)
+        {
+            if (SmokeFactor <= 0f) return;
+            var ps = SmokeFactor < 1f ? _exhaust : _diesel;
+            int n = Mathf.Max(1, Mathf.RoundToInt((2f + 5f * strain) * Mathf.Min(1f, SmokeFactor * 1.5f)));
+            Burst(ps, playerPos + Pipe, n, new Vector3(0.4f, 1.1f, -worldSpeed * 0.35f - 2.5f), 0.9f);
+        }
+
         /// <summary>Water thrown up by the wheels when driving through a flood.</summary>
         public void Splash(Vector3 pos, float worldSpeed, bool big)
         {

@@ -102,6 +102,9 @@ namespace JeepneyRush
         public void Mute(bool mute) => _src.mute = mute;
 
         /// <summary>Called every frame with the jeepney's state.</summary>
+        /// <summary>0..1: how hard the engine is working up a hill (Baguio climbs).</summary>
+        public float Load;
+
         public void Drive(float dt, float speed, bool gas, bool brake)
         {
             bool accelerating = Mathf.Abs(speed) > Mathf.Abs(_lastSpeed) + 0.02f;
@@ -109,6 +112,12 @@ namespace JeepneyRush
             _drive.Tick(dt, speed, gas, brake, accelerating);
             _rpm = _drive.Rpm;
             _throttle = _drive.Throttle;
+            if (Load > 0f && Mathf.Abs(speed) > 1f)
+            {
+                // labouring up a steep hill: heavy throttle, the revs sag
+                _throttle = Mathf.Max(_throttle, 0.55f + 0.45f * Load);
+                _rpm *= 1f - 0.14f * Load;
+            }
             _volume = Mode == EngineSound.Silent ? 0f : Volume * (0.7f + 0.3f * _drive.Throttle);
             if (Mode == EngineSound.Recorded)
             {

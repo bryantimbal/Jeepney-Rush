@@ -257,6 +257,21 @@ namespace JeepneyRush
             v.Sign = ModelLibrary.Instantiate(ModelLibrary.StopSign(Mathf.Max(0, stop.NameIndex)), "Sign", v.transform);
             v.Sign.transform.localPosition = new Vector3(stop.Side * (SceneryBuilder.RoadHalfWidth + 0.5f), SceneryBuilder.SidewalkHeight, -3f);
             v.Sign.transform.localRotation = Quaternion.Euler(0, 180, 0); // face the oncoming jeepney (-Z)
+            // Baguio viewpoint (MINES VIEW): a deck out over the drop with tourists taking in the view
+            var oldDeck = v.transform.Find("Viewpoint");
+            if (oldDeck != null) { oldDeck.gameObject.SetActive(false); Destroy(oldDeck.gameObject); }
+            if (stop.Viewpoint)
+            {
+                var deck = ModelLibrary.Instantiate(ModelLibrary.Get("viewpoint_deck" + stop.Side, () => PropBuilder.ViewpointDeck(stop.Side)), "Viewpoint", v.transform);
+                deck.transform.localPosition = Vector3.zero;
+                float x0 = SceneryBuilder.SidewalkOuter + 1.2f;
+                for (int i = 0; i < 5; i++)
+                {
+                    var t = ModelLibrary.Instantiate(ModelLibrary.Person((i * 3 + stop.Id) % PropBuilder.PersonVariants), "Tourist", deck.transform);
+                    t.transform.localPosition = new Vector3(stop.Side * (x0 + 0.8f + (i % 2) * 1.6f + (i == 4 ? 2.6f : 0f)), SceneryBuilder.SidewalkHeight + 0.05f, -8f + i * 3.1f);
+                    t.transform.localRotation = Quaternion.Euler(0, stop.Side > 0 ? 90f : -90f, 0); // looking out at the view
+                }
+            }
             v.Arrow.gameObject.SetActive(true);
             v.DropArrow.gameObject.SetActive(false);
             // a barker at the curb before the stop, turned toward the oncoming jeepney
@@ -322,7 +337,7 @@ namespace JeepneyRush
                     s.Arrow.gameObject.SetActive(false);
                     s.DropArrow.gameObject.SetActive(false);
                     // someone was waiting (and there was room) or wanted to get off here: a skipped stop
-                    bool business = (s.Stop.Waiting > 0 && _route.Count < _route.Capacity) || _route.AlightingAt(s.Stop.Id) > 0;
+                    bool business = !s.Stop.Viewpoint && ((s.Stop.Waiting > 0 && _route.Count < _route.Capacity) || _route.AlightingAt(s.Stop.Id) > 0); // the viewpoint is optional
                     int lost = _route.Miss(s.Stop);
                     if (lost > 0) { Missed?.Invoke(lost, s.Stop); UpdateSeats(); }
                     if (business) Skipped?.Invoke(s.Stop);

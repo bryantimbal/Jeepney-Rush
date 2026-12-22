@@ -16,6 +16,8 @@ namespace JeepneyRush.Logic
         public float At;
         public int Waiting;
         public bool Resolved;
+        /// <summary>Baguio viewpoint lay-by: tourists wait here, skipping it costs nothing.</summary>
+        public bool Viewpoint;
     }
 
     public struct PickupResult
@@ -125,6 +127,16 @@ namespace JeepneyRush.Logic
             return stop;
         }
 
+        /// <summary>Turns a planned stop into the MINES VIEW viewpoint (tourists waiting, optional).</summary>
+        public void MakeViewpoint(PassengerStop stop)
+        {
+            int idx = Array.IndexOf(StopNames.All, ViewpointName);
+            stop.Viewpoint = true;
+            if (idx >= 0) { stop.NameIndex = idx; stop.Name = StopNames.All[idx]; }
+            stop.Waiting = Math.Max(stop.Waiting, 3);
+        }
+        public const string ViewpointName = "MINES VIEW";
+
         public int UpcomingCount()
         {
             int n = 0;
@@ -186,7 +198,8 @@ namespace JeepneyRush.Logic
                 Delivered += r.Alighted;
             }
             // destinations: one of the next few planned stops (nearer stops more likely)
-            var futures = Stops.FindAll(s => !s.Resolved && s.At > stop.At);
+            // (never the MINES VIEW lay-by: it is optional, so nobody rides there and skipping it costs nothing)
+            var futures = Stops.FindAll(s => !s.Resolved && s.At > stop.At && !s.Viewpoint);
             futures.Sort((a, b) => a.At.CompareTo(b.At));
             int maxAhead = Math.Min(futures.Count, Math.Max(1, _cfg.maxRideStops));
             int space = Room;

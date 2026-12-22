@@ -9,6 +9,20 @@ namespace JeepneyRush.Logic.Geometry
         private const float R = SceneryBuilder.RoadHalfWidth;
         private const float SY = SceneryBuilder.SidewalkHeight;
 
+        /// <summary>The scenery for variant <paramref name="i"/> of a route (see ModelLibrary.ChunkVariants / MountainCity.Variants).</summary>
+        public static MeshData ChunkVariant(EnvironmentKind env, int i)
+        {
+            int seed = (int)env * 100000 + 1000 + i * 7919;
+            if (MountainCity.Has(env))
+            {
+                int kind = MountainCity.VariantKind(i);
+                if (kind == 0) return SceneryCities.BaguioTown(seed, i == 2 || i == 6);
+                int j = (i - MountainCity.TownVariants) % MountainCity.HighwayVariants;
+                return SceneryCities.BaguioHighway(seed, kind, j == 1 || j == 3);
+            }
+            return Chunk(env, seed, i == 2 || i == 6, i == 4);
+        }
+
         /// <param name="feature">the route's landmark slice: EDSA flyover, coastal bridge</param>
         public static MeshData Chunk(EnvironmentKind env, int seed, bool special, bool feature = false)
         {

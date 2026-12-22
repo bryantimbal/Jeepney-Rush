@@ -87,7 +87,7 @@ namespace JeepneyRush
         public static Model Zone(float w, float l) => Get($"zone{w}x{l}", () => PropBuilder.ParaZone(w, l));
         public static Model Chunk(int i) => Chunk(EnvironmentKind.Manila, i);
         public static Model Chunk(EnvironmentKind env, int i) =>
-            Get($"chunk_{env}_{i}", () => SceneryProvinces.Chunk(env, (int)env * 100000 + 1000 + i * 7919, i == 2 || i == 6, i == FeatureChunk));
+            Get($"chunk_{env}_{i}", () => SceneryProvinces.ChunkVariant(env, i));
         /// <summary>
         /// A chunk cut into <paramref name="count"/> pieces along Z (for roads with tight
         /// bends, see <see cref="SlicedSegment"/>). Each piece is centred on its own middle.
@@ -96,7 +96,7 @@ namespace JeepneyRush
         {
             string key = $"chunk_{env}_{i}_s{count}";
             if (Slices.TryGetValue(key, out var cached) && cached.Count > 0 && cached[0].Model.Mesh != null) return cached;
-            var whole = SceneryProvinces.Chunk(env, (int)env * 100000 + 1000 + i * 7919, i == 2 || i == 6, i == FeatureChunk);
+            var whole = SceneryProvinces.ChunkVariant(env, i);
             var list = new List<(Model, float)>();
             int k = 0;
             foreach (var sl in MeshSlicer.SliceZ(whole, SceneryBuilder.ChunkLength, count))
@@ -119,6 +119,30 @@ namespace JeepneyRush
             return Get("wheel_" + chrome, () => JeepneyBuilder.BuildWheel(null, chrome));
         }
         public const int ChunkVariants = 8;
+        /// <summary>Scenery variants a route builds (Baguio: town slices plus highway slices, see MountainCity).</summary>
+        public static int VariantsFor(EnvironmentKind env) => MountainCity.Has(env) ? MountainCity.Variants : ChunkVariants;
+        /// <summary>
+        /// Baguio passing zone: asphalt-coloured patches over the right-hand yellow line every 6 m,
+        /// so the solid double yellow reads as "broken on your side" (sliced like the scenery).
+        /// </summary>
+        public static List<(Model Model, float Z)> PassGapSlices(int count)
+        {
+            string key = "passgaps_s" + count;
+            if (Slices.TryGetValue(key, out var cached) && cached.Count > 0 && cached[0].Model.Mesh != null) return cached;
+            var b = new MeshBuilder();
+            for (float z = -SceneryBuilder.ChunkLength / 2 + 1.5f; z < SceneryBuilder.ChunkLength / 2; z += 6f)
+                b.Box("paint", PropBuilder.AsphaltBaguio, 0.2f, 0.006f, 3f, 0.16f, 0.004f, z + 1.5f);
+            var list = new List<(Model, float)>();
+            int k = 0;
+            foreach (var sl in MeshSlicer.SliceZ(b.Data, SceneryBuilder.ChunkLength, count))
+            {
+                if (sl.Mesh.SubmeshKeys.Count == 0) { k++; continue; }
+                var data = sl.Mesh;
+                list.Add((Get(key + "_" + k++, () => data), sl.CentreZ));
+            }
+            Slices[key] = list;
+            return list;
+        }
 
         public static int VariantCount(HazardKind k)
         {
@@ -208,7 +232,7 @@ namespace JeepneyRush
 
         public static void WarmUpScenery(EnvironmentKind env = EnvironmentKind.Manila)
         {
-            for (int i = 0; i < ChunkVariants; i++) Chunk(env, i);
+            if (!Environments.SlicedScenery(env)) for (int i = 0; i < ChunkVariants; i++) Chunk(env, i);
             foreach (PowerUpKind k in System.Enum.GetValues(typeof(PowerUpKind))) PowerUp(k);
             Shed();
             StopArrow(true);

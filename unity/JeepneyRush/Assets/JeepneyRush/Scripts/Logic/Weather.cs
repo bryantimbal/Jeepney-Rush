@@ -130,6 +130,24 @@ namespace JeepneyRush.Logic
         /// <summary>Top-speed factor on a grade (rise / run; positive = uphill).</summary>
         public static float SpeedFactor(float grade, float drag) =>
             grade <= 0f || drag <= 0f ? 1f : Math.Max(MinFactor, 1f - drag * grade);
+
+        /// <summary>Steepest descent that still lets the jeepney roll faster on its own.</summary>
+        public const float MaxDownhillBoost = 0.2f;
+        /// <summary>A descent steeper than this shows the PABABA warning.</summary>
+        public const float DownWarnGrade = -0.07f;
+
+        /// <summary>
+        /// Top-speed factor on a grade with a downhill boost: rolling down a steep hill the jeepney
+        /// picks up speed by itself (up to +20 %) unless you brake. Uphill this is <see cref="SpeedFactor"/>.
+        /// </summary>
+        public static float SpeedFactor(float grade, float drag, float downhill) =>
+            grade >= 0f || downhill <= 0f ? SpeedFactor(grade, drag) : 1f + Math.Min(MaxDownhillBoost, downhill * -grade);
+
+        /// <summary>Climbing burns more diesel / battery (up to +35 % on the steepest grades).</summary>
+        public static float FuelFactor(float grade, float drag) => grade <= 0f || drag <= 0f ? 1f : 1f + Math.Min(0.35f, grade * 3f);
+
+        /// <summary>E-Jeepney: braking downhill gives back this share of a metre's energy (regenerative braking).</summary>
+        public const float RegenShare = 0.6f;
     }
 
     /// <summary>Speed humps and potholes: cross them slowly (hold BRAKE) or jolt your passengers.</summary>
@@ -273,10 +291,11 @@ namespace JeepneyRush.Logic
     {
         private readonly float _hp, _lp;
         private readonly float _h1, _h2, _l1, _l2, _hL1, _hL2, _lL1, _lL2;
+        private readonly bool _city; // Baguio: bends only out on the highway stretches (see MountainCity)
 
         /// <summary>Steepest grade a route may have (Baguio's city streets are famously steep).</summary>
         /// <summary>How far the road 10 m ahead may drift sideways (lanes must stay readable): the zigzag road allows a bit more.</summary>
-        public static float NearDrift(EnvironmentKind env) => env == EnvironmentKind.Mountain ? 1f : 0.3f;
+        public static float NearDrift(EnvironmentKind env) => env == EnvironmentKind.Mountain || env == EnvironmentKind.Baguio ? 1f : 0.3f;
 
         public static float MaxGrade(EnvironmentKind env) => env == EnvironmentKind.Baguio ? 0.18f : env == EnvironmentKind.Mountain ? 0.15f : 0.12f;
 
@@ -309,13 +328,26 @@ namespace JeepneyRush.Logic
                 _h1 = 26f * rng.Range(0.85f, 1f); _hL1 = rng.Range(260, 320);
                 _h2 = 2.4f * rng.Range(0.8f, 1f); _hL2 = rng.Range(55, 65);
             }
+            else if (env == EnvironmentKind.Baguio)
+            {
+                // mountain city: hairpins around the mountain on the highway stretches (faded out on
+                // Session Road), and long steep climbs and descents everywhere (up to ~16% grade)
+                _city = true;
+                _l1 = 25f * rng.Range(0.88f, 1f); _lL1 = rng.Range(46, 52);
+                _l2 = 4f * rng.Range(0.8f, 1f); _lL2 = rng.Range(26, 30);
+                _h1 = 26f * rng.Range(0.88f, 1f); _hL1 = rng.Range(230, 270);
+                _h2 = 2.6f * rng.Range(0.8f, 1f); _hL2 = rng.Range(50, 60);
+            }
         }
 
         /// <summary>Flat at the start so the run begins on a level, straight road.</summary>
         private static float Ramp(float w) { float t = Math.Max(0, Math.Min(1, (w - 120f) / 250f)); return t * t * (3 - 2 * t); }
 
         public float Height(float w) => Ramp(w) * (float)(_h1 * Math.Sin(w / _hL1 + _hp) + _h2 * Math.Sin(w / _hL2 + _hp * 2));
-        public float Lateral(float w) => Ramp(w) * (float)(_l1 * Math.Sin(w / _lL1 + _lp) + _l2 * Math.Sin(w / _lL2 + _lp * 3));
+        public float Lateral(float w) => Ramp(w) * (_city ? 0.12f + 0.88f * MountainCity.HighwayBlend(w) : 1f) * (float)(_l1 * Math.Sin(w / _lL1 + _lp) + _l2 * Math.Sin(w / _lL2 + _lp * 3));
+
+        /// <summary>How sharply the road turns at <paramref name="w"/> (1/m; positive = to the right).</summary>
+        public float Curvature(float w) => (Lateral(w + 2f) - 2f * Lateral(w) + Lateral(w - 2f)) / 4f;
 
         private const float Eps = 0.5f;
         public float Slope(float w) => (Height(w + Eps) - Height(w - Eps)) / (2 * Eps);

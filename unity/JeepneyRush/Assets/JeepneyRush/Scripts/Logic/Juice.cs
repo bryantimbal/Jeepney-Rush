@@ -99,6 +99,13 @@ namespace JeepneyRush.Logic
         public static readonly string[] Leave = { "BABABA NA AKO!", "LALAKAD NA LANG AKO!", "IBANG JEEP NA LANG!", "MAG-GRAB NA LANG AKO!", "MAS MABILIS PA AKONG MAGLAKAD!", "BAHALA KA NA, KUYA!", "MAG-TRICYCLE NA LANG AKO!" };
         public static readonly string[] Landing = { "WHOA!", "SUSMARYOSEP!", "PARANG RIDE!" };
         public static readonly string[] Hump = { "ARAY! ANG HUMP!", "KUYA, MAY HUMP!", "TUMALBOG AKO!", "ANG SAKIT NG PWET KO!", "NASAAN ANG SEATBELT NITO?!", "UMAKYAT ANG SIKMURA KO!", "KUYA, MAY ITLOG AKONG DALA!", "ANG BALAKANG KO, KUYA!", "ROLLER COASTER BA 'TO?!" };
+        // Baguio hairpins and hills
+        public static readonly string[] BendFast = { "DAHAN-DAHAN PO SA LIKO!", "KUYA, BABANGIN MO KAMI!", "NAHILO AKO SA LIKO!", "MUNTIK NA SA BANGIN!", "HINDI 'TO KARERA, KUYA!", "ANG KAPE KO, TUMAPON!" };
+        public static readonly string[] BendSmooth = { "ANG SMOOTH MO, MANONG!", "GALING SA LIKO!", "PRO SA KENNON 'TO!", "SARAP NG BIYAHE!", "HINDI AKO NAHILO, SALAMAT!" };
+        public static readonly string[] LateBrake = { "ARAY KO! BIGLANG PRENO!", "KUYA, ANG PRENO!", "NAUNTOG AKO!", "DAHAN-DAHAN SA PRENO, KUYA!" };
+        public static readonly string[] Climb = { "KAYA PA BA, MANONG?", "SIGE, KAYA 'YAN!", "PAAKYAT NA NAMAN!", "BABA NA BA KAMI PARA GUMAAN?" };
+        public static readonly string[] Downhill = { "ANG BILIS!", "KUYA, PRENO!", "PABABA, INGAT!", "PARANG ROLLER COASTER!" };
+        public static readonly string[] Viewpoint = { "PICTURE MUNA!", "ANG GANDA NG VIEW!", "SELFIE SA MINES VIEW!", "STRAWBERRY TAYO!" };
         public static readonly string[] Smooth = { "AYOS, KUYA!", "SMOOTH!", "GALING MAG-DRIVE!", "PARANG NAKA-AIRCON SA SARAP!", "PANALO KA, KUYA!", "NAKATULOG AKO SA SARAP!", "TSUPER OF THE YEAR!", "ANG SMOOTH, PARANG BAGONG ASPALTO!", "MAY TIP KA SA'KIN, KUYA!" };
         public static readonly string[] Flood = { "BAHA! BAHA!", "BASA PAA KO!", "LUSONG NA, KUYA!", "LUBOG NA TAYO!", "MAY ISDA NA SA KALSADA!", "BANGKA NA ANG KAILANGAN NATIN!", "ANG SAPATOS KO, BAGO PA 'YAN!", "VENICE NG PILIPINAS!", "ITAAS ANG MGA PAA!" };
         public static readonly string[] Board = { "BAYAD PO!", "PAKIABOT PO!", "SAKAY PO!", "BAYAD PO, ISA LANG!", "ISANG ESTUDYANTE PO!", "BAYAD PO, GALING KANTO!", "DALAWA PO, ISANG BUO, ISANG STUDENT!", "PAKIABOT NAMAN PO, SALAMAT!", "KUYA, MAY SUKLI PA AKO HA!", "BARYA LANG PO SA UMAGA!", "ISANDAAN LANG PO, PASENSYA NA!" };

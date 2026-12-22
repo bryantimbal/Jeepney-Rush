@@ -394,6 +394,176 @@ namespace JeepneyRush.Logic.Geometry
             return b.Data;
         }
 
+        /// <summary>Ground on both sides of a Baguio town slice (the route has no shared ground plane: the highway has drops).</summary>
+        private static void TownGround(MeshBuilder b)
+        {
+            foreach (float side in new[] { -1f, 1f })
+                for (float z = -L / 2; z < L / 2; z += 8f)
+                    b.Box("paint", "#476B4D", 140f, 0.1f, 8.8f, side * (BL + 70f), -0.1f, z + 4f);
+        }
+
+        /// <summary>Baguio town slice: Session Road / Burnham Park (see <see cref="Baguio"/>) on its own ground.</summary>
+        public static MeshData BaguioTown(int seed, bool lake)
+        {
+            var town = Baguio(seed, lake);
+            var b = new MeshBuilder();
+            TownGround(b);
+            MeshOps.Append(town, b.Data, new V3(0, 0, 0));
+            return town;
+        }
+
+        // drop profile on the highway (distance from the road centre → height)
+        private const float ShelfX0 = 38f, ShelfX1 = 52f, ShelfY = -26f;
+        /// <summary>Height of the hillside below the road at <paramref name="x"/> metres out (drop side).</summary>
+        public static float HighwayDropY(float x)
+        {
+            x = Math.Abs(x);
+            if (x <= BL) return SY;
+            if (x <= ShelfX0) return SY + (ShelfY - SY) * (x - BL) / (ShelfX0 - BL);
+            if (x <= ShelfX1) return ShelfY;
+            if (x <= 95f) return ShelfY - 20f * (x - ShelfX1) / (95f - ShelfX1);
+            return -46f;
+        }
+        public const float WallHeight = 4.6f;
+        private const float WallFace = R + 1.2f;
+        /// <summary>Height of the hillside above the retaining wall at <paramref name="x"/> metres out.</summary>
+        public static float HighwayHillY(float x)
+        {
+            x = Math.Abs(x);
+            float top = WallHeight + 0.25f;
+            if (x <= WallFace + 0.8f) return top;
+            if (x <= 34f) return top + 18f * (x - WallFace - 0.8f) / (34f - WallFace - 0.8f);
+            return top + 18f + 22f * Math.Min(1f, (x - 34f) / 80f);
+        }
+
+        /// <summary>
+        /// Baguio mountain highway (Kennon / Marcos Highway style), two lanes one each way. On the
+        /// wall side a stone retaining wall with weep holes holds back the pine-covered hill; on
+        /// the drop side a steel guardrail, then the hillside falls away with houses on stilts,
+        /// pines, the next switchback road below and misty ridges far off.
+        /// <paramref name="drop"/> = +1: the drop is on the right (your side), -1: on the left.
+        /// </summary>
+        public static MeshData BaguioHighway(int seed, int drop, bool chevrons)
+        {
+            var rng = new GameRandom(seed);
+            var b = new MeshBuilder();
+            float d = drop >= 0 ? 1f : -1f, w = -d; // drop side, wall side
+            string[] walls = { "#F4A261", "#E9C46A", "#2A9D8F", "#E76F51", "#8ECAE6", "#F1FAEE", "#FFB4A2", "#90BE6D", "#FFFFFF" };
+            string[] roofs = { "#C1121F", "#1D3557", "#3A5A40", "#6C757D", "#2B9348", "#7F5539" };
+
+            // ---------------- drop side: guardrail on the verge
+            float rail = d * (BL - 0.4f);
+            for (float pz = -L / 2 + 1.25f; pz < L / 2; pz += 2.5f)
+            {
+                b.Box("paint", "#F4F4F0", 0.16f, 0.95f, 0.16f, rail, SY + 0.47f, pz);
+                b.Box("paint", "#1E1E1E", 0.17f, 0.16f, 0.17f, rail, SY + 0.6f, pz);
+            }
+            for (float pz = -L / 2; pz < L / 2; pz += 4f)
+            {
+                b.Box("paint", "#C4CACF", 0.08f, 0.32f, 4.02f, rail - d * 0.12f, SY + 0.7f, pz + 2f);
+                b.Box("paint", "#959CA2", 0.1f, 0.06f, 4.02f, rail - d * 0.12f, SY + 0.7f, pz + 2f);
+            }
+            if (chevrons)
+                for (float cz = -L / 2 + 5f; cz < L / 2 - 2f; cz += 9f)
+                {
+                    b.Box("paint", "#2B2B2B", 0.08f, 1.2f, 0.08f, rail, SY + 0.6f, cz);
+                    b.Box("paint", "#FFC400", 0.06f, 0.9f, 0.75f, rail - d * 0.06f, SY + 1.45f, cz, new Rot(0, (float)(Math.PI / 2), 0));
+                    for (int k = -1; k <= 1; k += 2)
+                        b.Box("paint", "#1B1B1B", 0.5f, 0.12f, 0.07f, rail - d * 0.1f, SY + 1.45f + k * 0.14f, cz, new Rot(k * 0.75f * -d, (float)(Math.PI / 2), 0));
+                }
+            // the hillside falling away (4 m strips so the slices can follow the bends)
+            float[] px = { BL, ShelfX0, ShelfX1, 95f, 260f };
+            string[] grass = { "#4E7A44", "#587F4B", "#5D8A4E", "#6E8F5E" };
+            for (float z = -L / 2; z < L / 2; z += 4f)
+                for (int i = 0; i + 1 < px.Length; i++)
+                {
+                    float x0 = px[i], x1 = px[i + 1], y0 = HighwayDropY(x0) - 0.02f, y1 = HighwayDropY(x1) - 0.02f;
+                    if (i == 0) y0 = SY - 0.02f;
+                    // overlap that grows with distance from the road: each slice turns on its own on the
+                    // bends, so far out the strips would open up into seams
+                    float o0 = 0.4f + x0 * 0.07f, o1 = 0.4f + x1 * 0.07f;
+                    var a = new V3(d * x0, y0, z - o0); var c = new V3(d * x1, y1, z - o1); var e = new V3(d * x1, y1, z + 4f + o1); var f = new V3(d * x0, y0, z + 4f + o0);
+                    var n = new V3(-d * (y1 - y0), x1 - x0, 0);
+                    if (d > 0) b.QuadColor("paint", grass[i], a, c, e, f, n); else b.QuadColor("paint", grass[i], c, a, f, e, n);
+                }
+            // the switchback below: a road on the shelf with the odd vehicle climbing it
+            for (float z = -L / 2; z < L / 2; z += 4f)
+            {
+                b.Box("paint", "#55575C", 8.5f, 0.2f, 4.02f, d * 45f, ShelfY + 0.05f, z + 2f);
+                if (((int)(z / 4f) & 1) == 0) b.Box("paint", "#F5C518", 0.14f, 0.04f, 2f, d * 45f, ShelfY + 0.17f, z + 2f);
+            }
+            if (rng.Chance(0.5)) Vehicle(b, rng, d * 43f, ShelfY + 0.15f, rng.Range(-14f, 14f), 1f);
+            if (rng.Chance(0.4)) Vehicle(b, rng, d * 47f, ShelfY + 0.15f, rng.Range(-14f, 14f), -1f);
+            // houses on stilts and pines down the slope
+            for (int i = 0; i < rng.Int(3, 6); i++)
+            {
+                float x = rng.Range(BL + 6f, 92f);
+                if (x > ShelfX0 - 2f && x < ShelfX1 + 2f) continue;
+                float y = HighwayDropY(x), hz = rng.Range(-L / 2 + 4, L / 2 - 4);
+                float hw = rng.Range(4f, 6.5f), hh = rng.Range(3f, 6.5f), hd = rng.Range(4f, 5.5f);
+                float hx = d * x;
+                for (int k = -1; k <= 1; k += 2) b.Box("paint", "#8D8D8D", 0.3f, 4.5f, 0.3f, hx - d * (hw / 2 - 0.4f), y - 1.6f, hz + k * (hd / 2 - 0.4f));
+                b.Box("paint", rng.Pick(walls), hw, hh, hd, hx, y + 0.6f + hh / 2, hz);
+                b.Box("paint", rng.Pick(roofs), hw + 0.6f, 0.25f, hd + 0.6f, hx, y + 0.75f + hh, hz, new Rot(0, 0, d * 0.12f));
+                NightKit.WindowGrid(b, rng, hx - d * hw / 2, d < 0, hz, hd, y + 1.2f, y + 0.4f + hh, 1.4f, 0.6f);
+            }
+            for (int i = 0; i < rng.Int(5, 9); i++)
+            {
+                float x = rng.Range(BL + 2.5f, 90f);
+                if (x > ShelfX0 - 1f && x < ShelfX1 + 1f) continue;
+                SceneryProvinces.PineTree(b, rng, d * x, HighwayDropY(x) - 0.3f, rng.Range(-L / 2, L / 2), rng.Range(9f, 16f));
+            }
+            for (int i = 0; i < 3; i++)
+                SceneryProvinces.Mountain(b, d * rng.Range(170, 280), rng.Range(-L / 2, L / 2), rng.Range(80, 120), rng.Range(50, 75), rng.Pick(new[] { "#5E7F70", "#6C8A7E", "#557466", "#4F6F63" }));
+
+            // ---------------- wall side: stone retaining wall, the hill above it
+            float face = w * WallFace;
+            float wx = face + w * 0.3f;
+            for (float z = -L / 2; z < L / 2; z += 4f)
+            {
+                b.Box("paint", "#77736A", 0.6f, WallHeight, 4.3f, wx, WallHeight / 2, z + 2f);
+                for (float y = 0.55f; y < WallHeight - 0.2f; y += 0.62f) b.Box("paint", "#55524C", 0.04f, 0.07f, 4.02f, face - w * 0.01f, y, z + 2f);
+                b.Box("paint", "#C9C5BB", 0.8f, 0.25f, 4.3f, wx, WallHeight + 0.12f, z + 2f); // cap
+                b.Box("paint", "#2E2C29", 0.05f, 0.16f, 0.16f, face - w * 0.02f, 1.1f, z + 2f);  // weep hole
+                b.Box("paint", "#5F5952", 0.05f, 0.9f, 0.5f, face - w * 0.02f, 0.55f, z + 2f);   // its water stain
+            }
+            for (float z = -L / 2 + 0.65f; z < L / 2; z += 1.3f)
+                for (float y = 0.25f; y < WallHeight - 0.3f; y += 1.24f)
+                    b.Box("paint", "#5E5B55", 0.04f, 0.6f, 0.05f, face - w * 0.01f, y + (((int)((z + L) / 1.3f)) % 2) * 0.31f, z);
+            float[] hx2 = { WallFace + 0.6f, 34f, 114f, 200f };
+            string[] hill = { "#4A7343", "#55804C", "#5B8552" };
+            for (float z = -L / 2; z < L / 2; z += 4f)
+                for (int i = 0; i + 1 < hx2.Length; i++)
+                {
+                    float x0 = hx2[i], x1 = hx2[i + 1], y0 = HighwayHillY(x0), y1 = HighwayHillY(x1);
+                    float o0 = 0.4f + x0 * 0.07f, o1 = 0.4f + x1 * 0.07f;
+                    var a = new V3(w * x0, y0, z - o0); var c = new V3(w * x1, y1, z - o1); var e = new V3(w * x1, y1, z + 4f + o1); var f = new V3(w * x0, y0, z + 4f + o0);
+                    var n = new V3(-w * (y1 - y0), x1 - x0, 0);
+                    if (w > 0) b.QuadColor("paint", hill[i], a, c, e, f, n); else b.QuadColor("paint", hill[i], c, a, f, e, n);
+                }
+            for (int i = 0; i < rng.Int(6, 10); i++)
+            {
+                float x = rng.Range(WallFace + 2f, 60f);
+                SceneryProvinces.PineTree(b, rng, w * x, HighwayHillY(x) - 0.2f, rng.Range(-L / 2, L / 2), rng.Range(10f, 17f));
+            }
+            for (int i = 0; i < rng.Int(0, 3); i++)
+            {
+                float x = rng.Range(12f, 30f);
+                HillHouse(b, rng, w, w * x, HighwayHillY(x) + 0.3f, rng.Range(-L / 2 + 4, L / 2 - 4));
+            }
+            if (rng.Chance(0.5)) NightKit.StreetLamp(b, w, R + 0.6f, rng.Range(-L / 2 + 6, L / 2 - 6), 5.5f, "#2B2D42");
+            return b.Data;
+        }
+
+        /// <summary>A small static vehicle on the switchback road below (jeepney-ish box or car).</summary>
+        private static void Vehicle(MeshBuilder b, GameRandom rng, float x, float y, float z, float dir)
+        {
+            string body = rng.Pick(new[] { "#C0392B", "#2A9D8F", "#F1F1F1", "#264653", "#FFB703" });
+            b.Box("paint", body, 2f, 1.5f, 4.8f, x, y + 1f, z);
+            b.Box("paint", "#2B2D42", 2.02f, 0.55f, 3f, x, y + 1.55f, z - dir * 0.3f);
+            b.Box("paint", "#E8E8E8", 2.05f, 0.12f, 4.6f, x, y + 1.85f, z);
+        }
+
         // ------------------------------------------------------------------ Fiesta Town
         private static readonly string[] Bunting = { "#D62828", "#FCD116", "#0038A8", "#2A9D8F", "#FFFFFF", "#F77F00", "#FF5D8F" };
         /// <summary>Lowest point of the banderitas strung across the street (above every vehicle and the chase camera).</summary>

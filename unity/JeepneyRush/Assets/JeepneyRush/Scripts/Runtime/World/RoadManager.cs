@@ -43,18 +43,19 @@ namespace JeepneyRush
             Build(env);
         }
 
-        public void Build(EnvironmentKind env = EnvironmentKind.Manila, int segmentVariants = ModelLibrary.ChunkVariants)
+        public void Build(EnvironmentKind env = EnvironmentKind.Manila, int segmentVariants = -1)
         {
+            if (segmentVariants < 0) segmentVariants = ModelLibrary.VariantsFor(env);
             Environment = env;
             float centre = RoadLength / 2f - RoadNear; // spans z = -RoadNear .. RoadLength - RoadNear
             float roadW = SceneryBuilder.RoadHalfWidth * 2;
             bool paved = Environments.Paved(env);
-            _road = MaterialLibrary.Surface(!paved ? "road_dirt" : Environments.Concrete(env) ? "road_concrete" : Environments.TwoWay(env) ? "road_twoway" : "road", new Vector2(1, RoadLength / RoadTexMetres));
+            _road = MaterialLibrary.Surface(!paved ? "road_dirt" : Environments.Concrete(env) ? "road_concrete" : MountainCity.Has(env) ? "road_baguio" : Environments.TwoWay(env) ? "road_twoway" : "road", new Vector2(1, RoadLength / RoadTexMetres));
             if (_road.HasProperty("_Smoothness")) _roadDry = _road.GetFloat("_Smoothness");
             float swW = SceneryBuilder.SidewalkOuter - SceneryBuilder.RoadHalfWidth;
             string ground = env == EnvironmentKind.Provincial || env == EnvironmentKind.Baguio ? "grass" : env == EnvironmentKind.Beach ? "sand" : env == EnvironmentKind.Mountain ? "dirt" : "sidewalk";
             _sidewalk = MaterialLibrary.Surface(ground, new Vector2(swW / 2f, RoadLength / 2f));
-            _curb = MaterialLibrary.Surface(paved ? "curb" : "curb_dirt", new Vector2(RoadLength / 4f, 1));
+            _curb = MaterialLibrary.Surface(!paved ? "curb_dirt" : MountainCity.Has(env) ? "curb_concrete" : "curb", new Vector2(RoadLength / 4f, 1));
 
             Plane("Road", _road, new Vector3(0, 0, centre), new Vector2(roadW, RoadLength));
             foreach (float s in new[] { -1f, 1f })
@@ -71,6 +72,7 @@ namespace JeepneyRush
                 : env == EnvironmentKind.Cebu ? new Color(0.45f, 0.44f, 0.42f) : new Color(0.42f, 0.42f, 0.44f);
             var groundMat = MaterialLibrary.Lit(Texture2D.whiteTexture, groundColor, 0, 0.1f);
             if (Environments.CliffRoad(env)) CliffGround(groundMat, centre);
+            else if (MountainCity.Has(env)) { } // Baguio: every slice carries its own ground (the highway drops away)
             else Plane("Ground", groundMat, new Vector3(0, -0.05f, centre), new Vector2(240, RoadLength)).GetComponent<MeshRenderer>().receiveShadows = false;
 
             SegmentRoot = new GameObject("Segments").transform;
@@ -78,7 +80,7 @@ namespace JeepneyRush
             for (int i = 0; i < segmentVariants; i++)
             {
                 GameObject go;
-                if (Environments.CliffRoad(env))
+                if (Environments.SlicedScenery(env))
                 {
                     // tight switchbacks: each 8 m slice follows the bend on its own
                     go = new GameObject("Segment" + i);
@@ -87,6 +89,16 @@ namespace JeepneyRush
                     int k = 0;
                     foreach (var (m, z) in ModelLibrary.ChunkSlices(env, i, CliffSlices))
                         ModelLibrary.Instantiate(m, "Slice" + k++, go.transform, castShadows: false).transform.localPosition = new Vector3(0, 0, z);
+                    if (MountainCity.Has(env) && MountainCity.VariantKind(i) != 0)
+                    {
+                        // passing-zone line breaks, switched on where the road ahead is straight
+                        var gaps = new GameObject("PassGaps");
+                        gaps.transform.SetParent(go.transform, false);
+                        int g = 0;
+                        foreach (var (m, z) in ModelLibrary.PassGapSlices(CliffSlices))
+                            ModelLibrary.Instantiate(m, "Gap" + g++, gaps.transform, castShadows: false).transform.localPosition = new Vector3(0, 0, z);
+                        gaps.SetActive(false);
+                    }
                 }
                 else go = ModelLibrary.Instantiate(ModelLibrary.Chunk(env, i), "Segment" + i, SegmentRoot, castShadows: false);
                 var seg = go.AddComponent<RoadSegment>();
@@ -243,11 +255,34 @@ namespace JeepneyRush
 
         private void Place(float z)
         {
-            var seg = _free[_rng.Next(_free.Count)];
+            var seg = PickFree(z);
             _free.Remove(seg);
             seg.transform.localPosition = new Vector3(0, 0, z);
             seg.gameObject.SetActive(true);
             _active.Add(seg);
+        }
+
+        /// <summary>
+        /// A free segment for the slice centred at z. Baguio: the slice must match the stretch
+        /// (Session Road town or mountain highway, and which side the drop is on); elsewhere any.
+        /// </summary>
+        private RoadSegment PickFree(float z)
+        {
+            if (!MountainCity.Has(Environment)) return _free[_rng.Next(_free.Count)];
+            float w = RoadCurve.Distance + z;
+            int kind = MountainCity.KindAt(w);
+            int n = 0;
+            foreach (var s in _free) if (MountainCity.VariantKind(s.Variant) == kind) n++;
+            RoadSegment pick = null;
+            if (n > 0)
+            {
+                int k = _rng.Next(n);
+                foreach (var s in _free) if (MountainCity.VariantKind(s.Variant) == kind && k-- == 0) { pick = s; break; }
+            }
+            if (pick == null) pick = _free[_rng.Next(_free.Count)];
+            var gaps = pick.transform.Find("PassGaps");
+            if (gaps != null) gaps.gameObject.SetActive(MountainCity.PassingZone(Environment, RoadCurve.Shape, w));
+            return pick;
         }
 
         public void Scroll(float dz)

@@ -163,6 +163,48 @@ namespace JeepneyRush.Logic.Geometry
         public const string EvGreen = "#22D065";
 
         /// <summary>
+        /// Baguio viewpoint lay-by (MINES VIEW), built around a PARA stop on the drop side
+        /// (<paramref name="side"/> = +1: right): a wooden deck on posts out over the slope behind
+        /// the guardrail, a railing, the brown park sign facing the jeepney and a strawberry stall.
+        /// Tourists are added by the stop view.
+        /// </summary>
+        public static MeshData ViewpointDeck(float side)
+        {
+            var b = new MeshBuilder();
+            float s = side >= 0 ? 1f : -1f, sy = SceneryBuilder.SidewalkHeight;
+            float x0 = SceneryBuilder.SidewalkOuter - 0.2f, x1 = x0 + 6.5f, hz = 11f;
+            float cx = s * (x0 + x1) / 2f, w = x1 - x0;
+            b.Box("paint", "#8B5A35", w, 0.2f, hz * 2, cx, sy - 0.05f, 0);                       // deck boards
+            for (float z = -hz + 0.6f; z < hz; z += 1.1f) b.Box("paint", "#7A4E2D", w, 0.02f, 0.06f, cx, sy + 0.06f, z);
+            for (float z = -hz + 1f; z <= hz - 1f; z += 4f)
+                foreach (float x in new[] { x0 + 0.4f, x1 - 0.4f })
+                {
+                    float ground = SceneryCities.HighwayDropY(x), h = sy - ground;
+                    b.Box("paint", "#5C3A21", 0.22f, h, 0.22f, s * x, ground + h / 2f, z);      // posts down the slope
+                }
+            // railing around the outer edge and the ends
+            for (float z = -hz; z <= hz; z += 2f) b.Box("paint", "#5C3A21", 0.12f, 1.05f, 0.12f, s * (x1 - 0.1f), sy + 0.52f, z);
+            b.Box("paint", "#8B5A35", 0.1f, 0.12f, hz * 2, s * (x1 - 0.1f), sy + 1.02f, 0);
+            b.Box("paint", "#8B5A35", 0.1f, 0.1f, hz * 2, s * (x1 - 0.1f), sy + 0.6f, 0);
+            foreach (float z in new[] { -hz, hz }) b.Box("paint", "#8B5A35", w, 0.12f, 0.1f, cx, sy + 1.02f, z);
+            // the park sign at the near end, facing the jeepney (-Z)
+            float bx = s * (x0 + 1.6f), bz = -hz - 0.6f;
+            foreach (float e in new[] { -1.3f, 1.3f }) b.Box("paint", "#5C3A21", 0.16f, 2.8f, 0.16f, bx + e, sy + 1.4f, bz);
+            b.Box("paint", "#6B4226", 3.0f, 1.2f, 0.12f, bx, sy + 2.3f, bz + 0.02f);
+            b.Quad("utex:viewpoint_sign", new V3(bx - 1.4f, sy + 1.77f, bz - 0.06f), new V3(bx + 1.4f, sy + 1.77f, bz - 0.06f), new V3(bx + 1.4f, sy + 2.83f, bz - 0.06f), new V3(bx - 1.4f, sy + 2.83f, bz - 0.06f), new V3(0, 0, -1),
+                new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+            // strawberry and taho stall under a red umbrella
+            float vx = s * (x0 + 4.6f), vz = 6.5f;
+            b.Cylinder("paint", "#5C3A21", 0.05f, 0.05f, 2.4f, 6, vx, sy + 1.2f, vz);
+            b.Cylinder("paint", "#E63946", 0f, 1.5f, 0.5f, 8, vx, sy + 2.55f, vz);
+            b.Box("paint", "#D9A066", 1.6f, 0.85f, 1.0f, vx - s * 0.6f, sy + 0.42f, vz);
+            for (int i = 0; i < 6; i++) b.Sphere("paint", "#D62828", 0.09f, vx - s * (0.2f + (i % 3) * 0.3f), sy + 0.9f, vz - 0.3f + (i / 3) * 0.4f, 5);
+            return b.Data;
+        }
+        /// <summary>Baguio asphalt next to the centre line (matches road_baguio.png): passing-zone line breaks.</summary>
+        public const string AsphaltBaguio = "#45474D";
+
+        /// <summary>
         /// The refuelling pad painted in the lane: dashed white border, translucent orange fill (in
         /// ~1 m rows so it follows hills and bends), glowing chevrons, "GAS" on the road and arrows before it.
         /// </summary>

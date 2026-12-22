@@ -47,14 +47,14 @@ namespace JeepneyRush.Logic
         /// Two-way roads: the left lane (0) carries oncoming traffic (provincial and coastal highways,
         /// and the mountain road, where it is the only other lane).
         /// </summary>
-        public static bool TwoWay(EnvironmentKind k) => k == EnvironmentKind.Provincial || k == EnvironmentKind.Beach || k == EnvironmentKind.Mountain;
+        public static bool TwoWay(EnvironmentKind k) => k == EnvironmentKind.Provincial || k == EnvironmentKind.Beach || k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio;
         /// <summary>
         /// Lanes on the route. The mountain zigzag is a true two-lane road (one lane each way, like the
         /// Halsema): passing a slow truck means pulling into the oncoming lane.
         /// </summary>
-        public static int LaneCount(EnvironmentKind k, int normal = 3) => k == EnvironmentKind.Mountain ? 2 : normal;
+        public static int LaneCount(EnvironmentKind k, int normal = 3) => k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio ? 2 : normal; // Baguio: narrow two-way mountain city road
         /// <summary>Lane width (m): the two mountain lanes are wider, with paved shoulders outside them.</summary>
-        public static float LaneSpacing(EnvironmentKind k, float normal) => k == EnvironmentKind.Mountain ? 3.6f : normal;
+        public static float LaneSpacing(EnvironmentKind k, float normal) => k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio ? 3.6f : normal;
         /// <summary>Applies the route's lane layout to a run's balance (lane count and width).</summary>
         public static BalanceConfig ApplyLanes(BalanceConfig c, EnvironmentKind k)
         {
@@ -71,7 +71,7 @@ namespace JeepneyRush.Logic
         /// <summary>PARA stops are this much farther apart (remote mountain barangays).</summary>
         public static float StopSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.5f : 1f;
         /// <summary>Gas stations farther apart (still within one tank – checked by tests).</summary>
-        public static float StationSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.12f : 1f;
+        public static float StationSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.12f : k == EnvironmentKind.Baguio ? 0.9f : 1f; // Baguio: climbs burn more
         /// <summary>Signalised intersections are rare on mountain roads.</summary>
         /// <summary>Signalised crossroads (none on the mountain cliff road: a wall on one side, a drop on the other).</summary>
         public static bool Intersections(EnvironmentKind k) => k != EnvironmentKind.Mountain;
@@ -89,7 +89,11 @@ namespace JeepneyRush.Logic
         /// </summary>
         public static bool CliffRoad(EnvironmentKind k) => k == EnvironmentKind.Mountain;
         /// <summary>How much an uphill grade slows the jeepney (0 = slopes don't matter).</summary>
-        public static float UphillDrag(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 2.2f : 0f;
+        public static float UphillDrag(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 2.2f : k == EnvironmentKind.Baguio ? 2.6f : 0f;
+        /// <summary>How much a descent speeds the jeepney up by itself (0 = not at all): Baguio's steep hills.</summary>
+        public static float DownhillBoost(EnvironmentKind k) => k == EnvironmentKind.Baguio ? 2.8f : 0f;
+        /// <summary>Scenery cut into short slices so it follows tight bends (mountain zigzag, Baguio hairpins).</summary>
+        public static bool SlicedScenery(EnvironmentKind k) => k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio;
 
         /// <summary>Relative traffic weights (sedan, suv, tricycle, motorcycle, bus, truck) per environment.</summary>
         public static float[] TrafficWeights(EnvironmentKind k)

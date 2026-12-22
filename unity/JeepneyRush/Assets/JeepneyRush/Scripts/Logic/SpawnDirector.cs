@@ -89,6 +89,9 @@ namespace JeepneyRush.Logic
         /// <summary>True if it is (or is about to be) night where events are being placed. Null = daytime.</summary>
         public Func<bool> IsNight;
         public const float OncomingChance = 0.6f;
+        private int _lastViewpointStretch = -1;
+        /// <summary>Is there a blind hairpin around this world distance? No oncoming traffic is added there.</summary>
+        public Func<float, bool> BlindBend;
         private float _nextEventAt;
         private readonly List<RoadEvents.Piece> _pieces = new List<RoadEvents.Piece>();
         public int EventsPlaced { get; private set; }
@@ -227,11 +230,19 @@ namespace JeepneyRush.Logic
                 float at = _nextCrossingAt;
                 int guard = 0;
                 while (OverlapsAny(at - TrafficLightRules.StopLineOffset - 40, at + TrafficLightRules.HalfBox + 15) && guard++ < 20) at += 40f;
+                // Baguio: crossroads only in town (Session Road), never out on the mountain highway
+                if (!MountainCity.TownSpan(_env, at - TrafficLightRules.StopLineOffset - 40, at + TrafficLightRules.HalfBox + 20))
+                {
+                    _nextCrossingAt = MountainCity.NextTownStart(at) + 90f + _rng.Range(0, 120);
+                    continue;
+                }
                 var x = new Intersection { Id = ++_crossingIds, At = at, Phase = _rng.Range(0, 30f) };
                 _pendingCrossings.Add(x);
                 for (int l = 0; l < _cfg.laneCount; l++)
                     _reservations.Add(new Reservation { Lane = l, From = at - TrafficLightRules.StopLineOffset - 22, To = at + TrafficLightRules.HalfBox + 6, Kind = ZoneKind.Crossing });
-                _nextCrossingAt = at + _rng.Range(_cfg.intersectionSpacingMin, _cfg.intersectionSpacingMax) * Environments.IntersectionSpacingScale(_env);
+                _nextCrossingAt = MountainCity.Has(_env)
+                    ? at + _rng.Range(170f, 230f) // Session Road: short city blocks, two crossings per town stretch
+                    : at + _rng.Range(_cfg.intersectionSpacingMin, _cfg.intersectionSpacingMax) * Environments.IntersectionSpacingScale(_env);
             }
         }
 
@@ -259,6 +270,15 @@ namespace JeepneyRush.Logic
                 while ((Overlaps(lane, _nextStopAt - _cfg.stopZoneLength / 2 - 30, _nextStopAt + _cfg.stopZoneLength / 2 + 12)
                         || NearKind(ZoneKind.Station, _nextStopAt - _cfg.stopZoneLength / 2 - StationStopGap, _nextStopAt + _cfg.stopZoneLength / 2 + StationStopGap)) && g++ < 20) _nextStopAt += 40f;
                 var stop = _route.Plan(_nextStopAt, side, lane, Math.Max(1, _rng.Int(1, 4) + ExtraWaiting));
+                // Baguio: the first stop on each highway stretch with the drop on your side is a
+                // viewpoint lay-by (MINES VIEW): tourists wait there, stopping is optional
+                int stretch = (int)Math.Floor(stop.At / MountainCity.Period);
+                if (MountainCity.IsHighway(_env, stop.At) && MountainCity.DropSide(stop.At) > 0 && stretch != _lastViewpointStretch
+                    && MountainCity.IsHighway(_env, stop.At - _cfg.stopZoneLength) && MountainCity.IsHighway(_env, stop.At + _cfg.stopZoneLength))
+                {
+                    _lastViewpointStretch = stretch;
+                    _route.MakeViewpoint(stop);
+                }
                 _pendingStops.Add(stop);
                 _reservations.Add(new Reservation { Lane = lane, From = stop.At - _cfg.stopZoneLength / 2 - 22, To = stop.At + _cfg.stopZoneLength / 2 + 6, Kind = ZoneKind.Stop });
                 _nextStopAt += _rng.Range(_cfg.stopSpacingMin, _cfg.stopSpacingMax) * Environments.StopSpacingScale(_env);
@@ -371,6 +391,13 @@ namespace JeepneyRush.Logic
         {
             if (!_oncomingRng.Chance(OncomingChance)) return;
             var k = OncomingKinds[_oncomingRng.Int(0, OncomingKinds.Length - 1)];
+            if (BlindBend != null)
+            {
+                // never pops out right around a blind hairpin: not placed there, and not meeting the jeepney there
+                float w = distance - z, v = OncomingSpeed(k);
+                float meet = distance + (w - distance) * speed / Math.Max(1f, speed + v);
+                if (BlindBend(w) || BlindBend(meet)) return;
+            }
             _cands.Clear();
             _cands.Add(new Candidate { Kind = k, Lane = Environments.OncomingLane, Speed = -OncomingSpeed(k) });
             if (Validate(z, distance, speed))
@@ -384,7 +411,7 @@ namespace JeepneyRush.Logic
         private Pattern PickPattern(float d, float at)
         {
             bool early = at < 300;
-            bool humps = at >= _cfg.humpMinDistance && Environments.Humps(_env); // no humps on the zigzag mountain road
+            bool humps = at >= _cfg.humpMinDistance && Environments.Humps(_env) && MountainCity.IsTown(_env, at); // no humps on the zigzag mountain road or Baguio's highway
             bool mountain = _env == EnvironmentKind.Mountain;
             float k = _density * DensityScale;
             float wet = _wetness(at);
@@ -557,6 +584,8 @@ namespace JeepneyRush.Logic
             float arriveAt = distance - rowZ;
             float later = Math.Max(speed, _cfg.SpeedAt(arriveAt + _cfg.spawnAhead * 0.5f) * JamRules.SpeedCap(_jam(arriveAt + _cfg.spawnAhead * 0.5f)));
             if (!PassableAt(speed) || (later - speed >= 0.25f && !PassableAt(later))) return false;
+            // steep descents (Baguio): the jeepney may roll up to 20 % faster on its own
+            if (Environments.DownhillBoost(_env) > 0 && !PassableAt(Math.Max(speed, later) * (1f + HillRules.MaxDownhillBoost))) return false;
             // entering or leaving a jam changes the jeepney's speed a lot: the row must also be
             // survivable at the speeds it will have on the way there
             if (_jamAware)
