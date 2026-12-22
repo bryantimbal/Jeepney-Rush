@@ -97,6 +97,14 @@ namespace JeepneyRush.Tests
                 // like the game (GameplaySession → LevelSpawner.SetPlayerLanes): the director plans from the player's real lane(s)
                 world.Lanes = laneT < 1 && from != lane ? new[] { lane, from } : new[] { lane };
                 director.Update(distance, speed);
+                // like the game (GameplaySession.Agawan): a rival that wins its stop while still ahead floors it and leaves
+                foreach (var o in world.Objs)
+                {
+                    if (o.Kind != HazardKind.RivalJeepney || o.Speed >= RivalRules.LeaveSpeed || o.Z >= 0) continue;
+                    float front = distance - o.Z + HazardCatalog.Get(o.Kind).HalfLength;
+                    foreach (var rs in route.Stops)
+                        if (rs.Rival >= 0 && front >= rs.At - cfg.stopZoneLength / 2f + 1f && front < rs.At + cfg.stopZoneLength) o.Speed = RivalRules.LeaveSpeed;
+                }
                 // like the game (FollowRules): only traffic directly behind the jeepney waits, other lanes drive on
                 foreach (var o in world.Objs) o.Z += (speed - (o.Z > 0 && o.Speed > 0 && FollowRules.BlockedBehind(cfg.LaneX(o.Lane), HazardCatalog.Get(o.Kind).HalfWidth, x, cfg.playerHalfWidth) ? Math.Min(o.Speed, speed) : o.Speed)) * dt;
                 world.Objs.RemoveAll(o => o.Z > cfg.despawnBehind + 6);
@@ -110,6 +118,7 @@ namespace JeepneyRush.Tests
                     if (s.Resolved || z < -110 || z > cfg.stopZoneLength / 2) continue;
                     foreach (var o in world.Objs)
                     {
+                        if (o.Kind == HazardKind.RivalJeepney && (s.Rival >= 0 || o.Speed >= RivalRules.LeaveSpeed)) continue; // agawan: racing you to this stop is its whole point
                         var d = HazardCatalog.Get(o.Kind);
                         bool fullWidth = d.HalfWidth >= HazardCatalog.FullRoadHalfWidth - 0.01f;
                         if ((o.Lane == s.Lane || fullWidth) && Math.Abs(o.Z - z) < cfg.stopZoneLength / 2 + d.HalfLength)
@@ -127,6 +136,7 @@ namespace JeepneyRush.Tests
                     if (z < -110 || z > cfg.stationZoneLength / 2) continue;
                     foreach (var o in world.Objs)
                     {
+                        if (o.Kind == HazardKind.RivalJeepney && o.Speed >= RivalRules.LeaveSpeed) continue; // gone at 38 m/s, away from you
                         var d = HazardCatalog.Get(o.Kind);
                         bool fullWidth = d.HalfWidth >= HazardCatalog.FullRoadHalfWidth - 0.01f;
                         if ((o.Lane == st.Lane || fullWidth) && Math.Abs(o.Z - z) < cfg.stationZoneLength / 2 + d.HalfLength)
@@ -144,7 +154,7 @@ namespace JeepneyRush.Tests
                     if (z < -110 || z > TrafficLightRules.HalfBox + 2) continue;
                     // nothing may stand or drive inside the intersection or on its approach while the jeepney comes
                     foreach (var o in world.Objs)
-                        if (o.Z > z - TrafficLightRules.HalfBox - HazardCatalog.Get(o.Kind).HalfLength && o.Z < z + TrafficLightRules.StopLineOffset + HazardCatalog.Get(o.Kind).HalfLength)
+                        if (!(o.Kind == HazardKind.RivalJeepney && o.Speed >= RivalRules.LeaveSpeed) && o.Z > z - TrafficLightRules.HalfBox - HazardCatalog.Get(o.Kind).HalfLength && o.Z < z + TrafficLightRules.StopLineOffset + HazardCatalog.Get(o.Kind).HalfLength)
                         {
                             string tag = $"{o.Kind}@crossing{xs.Id}";
                             if (!intrusions.Contains(tag)) intrusions.Add(tag);
@@ -396,6 +406,31 @@ namespace JeepneyRush.Tests
             }
             Assert.That(viewpoints, Is.InRange(1, 2), "a MINES VIEW lay-by on the right-drop highway");
             Assert.IsEmpty(hits, "a careful driver gets through Baguio");
+        }
+
+        [Test]
+        public void RivalJeepneysOnlyRaceOnCityRoads()
+        {
+            int Rivals(EnvironmentKind env, out List<string> hits)
+            {
+                int n = 0;
+                hits = new List<string>();
+                for (int seed = 1; seed <= 3; seed++)
+                {
+                    var (h, _, _, _, _, _, w) = Simulate(seed, 5000, env);
+                    hits.AddRange(h);
+                    if (w.Spawned.TryGetValue(HazardKind.RivalJeepney, out var c)) n += c;
+                    foreach (var o in w.Objs) if (o.Kind == HazardKind.RivalJeepney) Assert.Greater(o.Speed, 0f, "a rival drives your way");
+                }
+                return n;
+            }
+            foreach (var env in new[] { EnvironmentKind.Manila, EnvironmentKind.Edsa })
+            {
+                Assert.Greater(Rivals(env, out var hits), 0, $"{env}: agawan races happen");
+                Assert.IsEmpty(hits, $"{env}: a careful driver still gets through");
+            }
+            foreach (var env in new[] { EnvironmentKind.Provincial, EnvironmentKind.Mountain, EnvironmentKind.Baguio, EnvironmentKind.Beach })
+                Assert.AreEqual(0, Rivals(env, out _), $"{env}: no races on two-lane roads");
         }
 
         [Test]

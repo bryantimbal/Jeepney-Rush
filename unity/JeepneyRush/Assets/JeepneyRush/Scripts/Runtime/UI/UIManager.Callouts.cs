@@ -120,6 +120,7 @@ namespace JeepneyRush
             if (_powerRow != null && _powerRow.resolvedStyle.display == DisplayStyle.Flex)
                 foreach (var c in _powerRow.Children())
                     if (c.resolvedStyle.display == DisplayStyle.Flex) { hudBottom = Mathf.Max(hudBottom, _powerRow.worldBound.yMax - ChipRowHeight * 0.5f); break; }
+            if (RaceBottom > 0f) hudBottom = Mathf.Max(hudBottom, RaceBottom); // agawan race card
             float target = hudBottom + LaneGap - pb.yMin;
             _laneY = _laneY < 0 ? target : Mathf.Lerp(_laneY, target, Mathf.Clamp01(Time.unscaledDeltaTime * 8f));
             _lane.style.top = _laneY;

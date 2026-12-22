@@ -75,6 +75,16 @@ namespace JeepneyRush
             look == null || look.IsStockModel ? Jeepney(liveryId)
             : Get("jeepney_" + liveryId + "#" + look.ModelKey, () => JeepneyBuilder.Build(Customization.Apply(JeepneyCatalog.Get(liveryId), look)));
         public static Model Wheel() => Get("wheel", () => JeepneyBuilder.BuildWheel());
+        /// <summary>Agawan rivals: loud patok jeepneys (body + its four wheels in one mesh).</summary>
+        public static readonly string[] RivalLiveries = { "cogeo", "antipolo", "sanjuan" };
+        private static MeshData RivalJeepney(string id)
+        {
+            var l = JeepneyCatalog.Get(id);
+            var full = JeepneyBuilder.Build(l);
+            var wheel = JeepneyBuilder.BuildWheel(null, l.Chrome);
+            foreach (var wp in JeepneyBuilder.WheelPositions) MeshOps.Append(full, wheel, wp);
+            return full;
+        }
         public static Model Coin() => Get("coin", PropBuilder.Coin);
         public static Model Person(int i) => Get("person" + i, () => PropBuilder.Person(i));
         public static Model SeatedPerson(int i) => Get("seated" + i, () => PropBuilder.Person(i, true));
@@ -167,6 +177,7 @@ namespace JeepneyRush
                 case HazardKind.Carabao: return 2;
                 case HazardKind.StalledJeepney: return 3;
                 case HazardKind.StrayDog: return 4;
+                case HazardKind.RivalJeepney: return RivalLiveries.Length;
                 default: return 1;
             }
         }
@@ -196,6 +207,7 @@ namespace JeepneyRush
                 case HazardKind.Tricycle: return Get("trike" + v, () => VehicleBuilder.Tricycle(TrikeColors[v], shirts[(v + 2) % shirts.Length], "#FFD166"));
                 case HazardKind.Bus: return Get("bus" + v, () => VehicleBuilder.Bus(BusColors[v][0], BusColors[v][1]));
                 case HazardKind.Truck: return Get("truck" + v, () => VehicleBuilder.Truck(TruckColors[v]));
+                case HazardKind.RivalJeepney: return Get("rival_" + RivalLiveries[v], () => RivalJeepney(RivalLiveries[v]));
                 case HazardKind.ParkedJeepney: return Get("pjeep" + v, () => VehicleBuilder.SimpleJeepney(JeepColors[v][0], JeepColors[v][1], JeepColors[v][2]));
                 case HazardKind.Cone: return Get("cone", VehicleBuilder.Cone);
                 case HazardKind.Barrier: return Get("barrier", VehicleBuilder.Barrier);

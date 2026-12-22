@@ -197,6 +197,15 @@ namespace JeepneyRush
             }
         }
 
+        /// <summary>Pasada Fever: a steady rush of speed lines down both sides of the road.</summary>
+        public void FeverLines(Vector3 playerPos, float worldSpeed, float dt)
+        {
+            if (Random.value > dt * 24f) return;
+            float side = Random.value < 0.5f ? -1 : 1;
+            var pos = new Vector3(side * Random.Range(2.8f, 6.5f), Random.Range(0.4f, 4.5f), Random.Range(12f, 30f));
+            Burst(_speedLines, pos, 1, new Vector3(0, 0, -worldSpeed * 2.5f - 10f), 0f);
+        }
+
         public void Clear()
         {
             foreach (var ps in new[] { _sparks, _smoke, _sparkle, _confetti, _dust, _exhaust, _diesel, _speedLines, _splash })

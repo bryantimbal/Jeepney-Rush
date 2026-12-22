@@ -218,6 +218,8 @@ namespace JeepneyRush
             _stops.Clear();
             foreach (var f in _flying) Services.Pools.Release(f.t.gameObject);
             _flying.Clear();
+            foreach (var f in _stolen) Services.Pools.Release(f.t.gameObject);
+            _stolen.Clear();
             foreach (var f in _fares) if (f.T != null) Services.Pools.Release(f.T.gameObject);
             _fares.Clear();
         }
@@ -349,6 +351,7 @@ namespace JeepneyRush
                     _stops.RemoveAt(i);
                 }
             }
+            TickStolen(dt);
             for (int i = _flying.Count - 1; i >= 0; i--)
             {
                 var f = _flying[i];
@@ -377,6 +380,55 @@ namespace JeepneyRush
                     f.t.localScale = Vector3.one;
                     Services.Pools.Release(f.t.gameObject);
                     _flying.RemoveAt(i);
+                }
+            }
+        }
+
+        // ---- agawan: riders hopping into the rival jeepney
+        private readonly List<(Transform t, Transform target, Vector3 from, float time)> _stolen = new List<(Transform, Transform, Vector3, float)>();
+
+        /// <summary>The rival rolled through the stop first: the waiting riders hop into it. Returns how many.</summary>
+        public int StealRiders(PassengerStopView s, Transform rival)
+        {
+            int n = s.Stop.Waiting;
+            s.Stop.Waiting = 0;
+            s.Arrow.gameObject.SetActive(false);
+            foreach (var t in s.Waiting)
+            {
+                var w = t.position;
+                t.SetParent(transform, true);
+                _stolen.Add((t, rival, w, 0f));
+            }
+            s.Waiting.Clear();
+            s.WaitingVariants.Clear();
+            return n;
+        }
+
+        /// <summary>The stop's barker says something (agawan).</summary>
+        public void ShoutAt(PassengerStopView s, string text, bool angry = false) { if (s != null && s.HasBarker) Shout(s, text, angry); }
+
+        private void TickStolen(float dt)
+        {
+            for (int i = _stolen.Count - 1; i >= 0; i--)
+            {
+                var f = _stolen[i];
+                f.time += dt;
+                float k = Mathf.Clamp01(f.time / 0.6f);
+                bool gone = f.target == null || !f.target.gameObject.activeInHierarchy;
+                if (!gone)
+                {
+                    var target = f.target.position + new Vector3(0, 0.6f, -3.1f);
+                    var pos = Vector3.Lerp(f.from, target, k);
+                    pos.y += Mathf.Sin(k * Mathf.PI) * 1.8f;
+                    f.t.position = pos;
+                    f.t.localScale = Vector3.one * (1f - k * 0.5f);
+                }
+                _stolen[i] = f;
+                if (gone || k >= 1f)
+                {
+                    f.t.localScale = Vector3.one;
+                    Services.Pools.Release(f.t.gameObject);
+                    _stolen.RemoveAt(i);
                 }
             }
         }

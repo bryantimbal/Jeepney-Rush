@@ -105,7 +105,7 @@ namespace JeepneyRush
             Hazard best = null;
             foreach (var h in Items)
             {
-                if (h.Hit || h.Speed <= 0 || h.TargetLane >= 0) continue;
+                if (h.Hit || h.Speed <= 0 || h.TargetLane >= 0 || h.Kind == HazardKind.RivalJeepney) continue; // the rival doesn't make way
                 float z = h.transform.localPosition.z;
                 if (z < 3f || z > 55f || Mathf.Abs(h.transform.localPosition.x - playerX) > Cfg.laneSpacing * 0.6f) continue;
                 if (best == null || z < best.transform.localPosition.z) best = h;

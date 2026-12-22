@@ -45,7 +45,7 @@ namespace JeepneyRush.Logic
             public bool Solid;
         }
 
-        private enum ZoneKind { Crossing, Stop, Station }
+        private enum ZoneKind { Crossing, Stop, Station, Race }
         private struct Reservation { public int Lane; public float From, To; public ZoneKind Kind; }
         /// <summary>A gas station never stands in front of (or right after) a PARA stop on either side of the road.</summary>
         public const float StationStopGap = 60f;
@@ -152,9 +152,71 @@ namespace JeepneyRush.Logic
             _nextPowerUpAt = 200f + _rng.Range(0, 150);
             NextStationAt = cfg.firstStationAt + _rng.Range(0, 150);
             _nextCrossingAt = cfg.firstIntersectionAt + _rng.Range(0, 120);
+            _rivalRng = rng.Fork(0x4A6A3B17u); // own stream: rivals never change the normal layout
+            _rivalsOn = RivalRules.Allowed(environment, cfg.laneCount);
             PlanStops();
             PlanStation(NextStationAt);
             PlanCrossings(0);
+        }
+
+        // ---- agawan ng pasahero
+        private readonly GameRandom _rivalRng;
+        private bool _rivalsOn;
+        private float _lastRivalAt = -1e6f;
+        public int RivalsPlaced { get; private set; }
+        /// <summary>Off for the walkthrough (and on two-lane roads, where it is never on).</summary>
+        public bool RivalsEnabled { get => _rivalsOn; set => _rivalsOn = value && RivalRules.Allowed(_env, _cfg.laneCount); }
+
+        private void MarkRival(PassengerStop stop)
+        {
+            if (!_rivalsOn || stop.Viewpoint || stop.At < RivalRules.FirstAt || stop.At - _lastRivalAt < RivalRules.MinGap || stop.Waiting < RivalRules.MinWaiting) return;
+            if (!_rivalRng.Chance(RivalRules.Chance)) return;
+            // the rival's road: from where it appears to the stop, in the stop's lane
+            float from = stop.At - RivalRules.LaneAhead, to = stop.At + _cfg.stopZoneLength / 2 + 6;
+            foreach (var r in _reservations) if (r.Lane == stop.Lane && r.To > from && r.From < to) return; // a crossroads / gas station on the way
+            stop.Rival = _rivalRng.Int(0, RivalRules.Names.Length - 1);
+            _lastRivalAt = stop.At;
+            // keep that lane free of new traffic and obstacles, so the race can start
+            _reservations.Add(new Reservation { Lane = stop.Lane, From = from, To = to, Kind = ZoneKind.Race });
+        }
+
+        /// <summary>
+        /// Sends the rival out once its stop is <see cref="RivalRules.StopAhead"/> m ahead: in the stop's
+        /// curb lane, <see cref="RivalRules.SpawnAhead"/> m ahead of the jeepney, at a steady speed. Only
+        /// when that lane is clear all the way to the stop and the road stays passable (at cruise and on
+        /// GAS); otherwise it tries again next frame, and gives up when the window has passed.
+        /// </summary>
+        private void TryRival(float distance, float speed)
+        {
+            if (!_rivalsOn) return;
+            foreach (var s in _route.Stops)
+            {
+                if (s.Rival < 0 || s.RivalDone || s.Resolved) continue;
+                float ahead = s.At - distance;
+                if (ahead > RivalRules.StopAhead + RivalRules.Window) continue;
+                if (ahead < RivalRules.StopAhead - RivalRules.Window || s.Waiting < RivalRules.MinWaiting) { s.RivalDone = true; s.Rival = -1; continue; }
+                var def = HazardCatalog.Get(HazardKind.RivalJeepney);
+                float w = distance + RivalRules.SpawnFront(ahead, _cfg.stopZoneLength, _cfg.playerHalfLength) - def.HalfLength, v = speed * RivalRules.SpeedFactor;
+                // it never drives through a crossroads, a gas station or another stop on the way
+                foreach (var r in _reservations)
+                    if (r.Lane == s.Lane && r.To > w - def.HalfLength && r.From < s.At && !((r.Kind == ZoneKind.Stop || r.Kind == ZoneKind.Race) && r.From <= s.At && r.To >= s.At)) return;
+                _blockers.Clear();
+                _sink.CollectBlockers(_blockers);
+                foreach (var b in _blockers)
+                {
+                    if (b.Soft || (b.Lane != s.Lane && b.Lane2 != s.Lane)) continue;
+                    float bw = distance - b.Z;
+                    if (bw > w - def.HalfLength - b.HalfLength - 12f && bw < s.At + _cfg.stopZoneLength) return; // something in the race lane
+                }
+                _blockers.Add(new PredictBlocker(s.Lane, distance - w, def.HalfLength, v, false));
+                if (!PassableAt(speed) || !PassableAt(speed * _cfg.gasMultiplier)) return;
+                _sink.SpawnHazard(HazardKind.RivalJeepney, s.Lane, distance - w, v, true);
+                s.RivalDone = true;
+                RivalsPlaced++;
+                // keep the race lane free of new traffic and obstacles until the stop
+                _reservations.Add(new Reservation { Lane = s.Lane, From = w - def.HalfLength - 6f, To = s.At + _cfg.stopZoneLength / 2 + 6, Kind = ZoneKind.Race });
+                return;
+            }
         }
 
         public void Update(float distance, float speed)
@@ -181,6 +243,7 @@ namespace JeepneyRush.Logic
                     StationsPlaced++;
                 }
             }
+            TryRival(distance, speed);
             PlanCrossings(distance);
             for (int i = _pendingCrossings.Count - 1; i >= 0; i--)
             {
@@ -205,7 +268,8 @@ namespace JeepneyRush.Logic
 
         private bool Overlaps(int lane, float from, float to)
         {
-            foreach (var r in _reservations) if (r.Lane == lane && from < r.To && to > r.From) return true;
+            // a race lane doesn't push stops, stations or crossroads around: the race is skipped instead
+            foreach (var r in _reservations) if (r.Lane == lane && r.Kind != ZoneKind.Race && from < r.To && to > r.From) return true;
             return false;
         }
 
@@ -279,6 +343,7 @@ namespace JeepneyRush.Logic
                     _lastViewpointStretch = stretch;
                     _route.MakeViewpoint(stop);
                 }
+                MarkRival(stop);
                 _pendingStops.Add(stop);
                 _reservations.Add(new Reservation { Lane = lane, From = stop.At - _cfg.stopZoneLength / 2 - 22, To = stop.At + _cfg.stopZoneLength / 2 + 6, Kind = ZoneKind.Stop });
                 _nextStopAt += _rng.Range(_cfg.stopSpacingMin, _cfg.stopSpacingMax) * Environments.StopSpacingScale(_env);

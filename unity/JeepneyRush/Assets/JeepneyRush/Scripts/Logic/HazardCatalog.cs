@@ -15,6 +15,7 @@ namespace JeepneyRush.Logic
         Carabao, Flagman, StalledJeepney,         // solid, stationary
         StrayDog, Basketball,                     // soft: drive over = a scare, not a crash
         BalutVendor,                              // night vendor (honk: steps aside)
+        RivalJeepney,                             // agawan ng pasahero: races you to a PARA stop
     }
 
     public readonly struct HazardDef
@@ -81,6 +82,7 @@ namespace JeepneyRush.Logic
                 case HazardKind.StalledJeepney: return new HazardDef(1.0f, 2.9f, 2.5f, false);
                 case HazardKind.StrayDog: return new HazardDef(0.45f, 0.6f, 0.6f, true);
                 case HazardKind.Basketball: return new HazardDef(0.25f, 0.25f, 0.5f, true);
+                case HazardKind.RivalJeepney: return new HazardDef(1.05f, 3.1f, 2.7f, false, 6f, 14f);
                 default: return new HazardDef(1, 1, 1, false);
             }
         }

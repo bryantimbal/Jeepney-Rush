@@ -758,6 +758,7 @@ namespace JeepneyRush
             _distance = UiKit.Text("0 m", 40, UiKit.Yellow, true, 2f);
             _distance.style.unityTextAlign = TextAnchor.MiddleLeft;
             scoreCol.Add(_distance);
+            scoreCol.Add(BuildFeverMeter()); // Pasada Fever
             _weather = UiKit.Text("", 30, Color.white, true, 2f);
             _weather.style.unityTextAlign = TextAnchor.MiddleLeft;
             _weather.style.marginTop = 4;

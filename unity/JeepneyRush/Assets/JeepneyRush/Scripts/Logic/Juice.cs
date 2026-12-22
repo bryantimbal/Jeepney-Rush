@@ -106,6 +106,7 @@ namespace JeepneyRush.Logic
         public static readonly string[] Climb = { "KAYA PA BA, MANONG?", "SIGE, KAYA 'YAN!", "PAAKYAT NA NAMAN!", "BABA NA BA KAMI PARA GUMAAN?" };
         public static readonly string[] Downhill = { "ANG BILIS!", "KUYA, PRENO!", "PABABA, INGAT!", "PARANG ROLLER COASTER!" };
         public static readonly string[] Viewpoint = { "PICTURE MUNA!", "ANG GANDA NG VIEW!", "SELFIE SA MINES VIEW!", "STRAWBERRY TAYO!" };
+        public static readonly string[] Fever = { "WOOO! FEVER NA!", "LAKASAN MO ANG SOUNDS!", "PASADA PA MORE!", "ANG SAYA NITO, KUYA!" };
         public static readonly string[] Smooth = { "AYOS, KUYA!", "SMOOTH!", "GALING MAG-DRIVE!", "PARANG NAKA-AIRCON SA SARAP!", "PANALO KA, KUYA!", "NAKATULOG AKO SA SARAP!", "TSUPER OF THE YEAR!", "ANG SMOOTH, PARANG BAGONG ASPALTO!", "MAY TIP KA SA'KIN, KUYA!" };
         public static readonly string[] Flood = { "BAHA! BAHA!", "BASA PAA KO!", "LUSONG NA, KUYA!", "LUBOG NA TAYO!", "MAY ISDA NA SA KALSADA!", "BANGKA NA ANG KAILANGAN NATIN!", "ANG SAPATOS KO, BAGO PA 'YAN!", "VENICE NG PILIPINAS!", "ITAAS ANG MGA PAA!" };
         public static readonly string[] Board = { "BAYAD PO!", "PAKIABOT PO!", "SAKAY PO!", "BAYAD PO, ISA LANG!", "ISANG ESTUDYANTE PO!", "BAYAD PO, GALING KANTO!", "DALAWA PO, ISANG BUO, ISANG STUDENT!", "PAKIABOT NAMAN PO, SALAMAT!", "KUYA, MAY SUKLI PA AKO HA!", "BARYA LANG PO SA UMAGA!", "ISANDAAN LANG PO, PASENSYA NA!" };

@@ -422,6 +422,8 @@ namespace JeepneyRush
             _director.PostcardBudget = new GameRandom(_seed ^ 0x5C0A2D).Next() < Album.Chance ? 1 : 0;
             if (_director.PostcardBudget > 0 && Services.Online != null && Services.Online.SignedIn) AlbumProgress.Status((_, __) => { }); // know which cards are missing
             SetupBaguio();
+            SetupFever();
+            SetupAgawan();
             _contract.Reset(); _stopsServed = 0; _contractHudT = 0; _contractFailShown = false;
             Services.Audio.SetRadio(Services.Save.Data.radioStation, false); // the station plays when the run starts
             _radioT = 6f;
@@ -653,6 +655,7 @@ namespace JeepneyRush
                 int before = _arcade.Multiplier;
                 int pts = _arcade.Add(e.Kind, turbo);
                 _score.AddScore(pts);
+                Fever(e.Kind == PassKind.NearMiss ? FeverSource.NearMiss : FeverSource.Overtake);
                 if (e.Kind == PassKind.NearMiss)
                 {
                     Services.UI.Float($"MUNTIK NA! +{pts}", UIManager.FloatKind.Big);
@@ -831,6 +834,7 @@ namespace JeepneyRush
             _player.Tick(dt, _speed);
             _combo.Tick(dt);
             Services.UI.SetCombo(_combo.Count);
+            if (!_dying && state == GameState.Playing) { TickFever(dt); TickAgawan(dt); }
             if (!_dying && state == GameState.Playing) { UpdateArcade(dt); UpdateRoadEvents(); UpdateDriverTalk(); UpdateWalkthrough(dt, gasHeld, brakeHeld, turn); }
 
             // ---- distance, score (gas = bonus score), spawning
@@ -861,7 +865,8 @@ namespace JeepneyRush
             // ---- world + power-up effects
             _passengers.Route.FareMultiplier = pu.FareMultiplier * _rating.FareMultiplier * GameModes.FareFactor(Mode) // good drivers get better tips; night fares pay more
                 * JeepneyPerks.FareFactor(JeepneyCatalog.Get(RunJeepney), _passengers.Route.Night) // Night Owl: +10 % after dark
-                * (DriverStyle.HasKonduktor(Services.Save.Data) ? 1f + DriverStyle.KonduktorFare : 1f); // the konduktor collects every fare
+                * (DriverStyle.HasKonduktor(Services.Save.Data) ? 1f + DriverStyle.KonduktorFare : 1f) // the konduktor collects every fare
+                * _fever.Multiplier; // Pasada Fever: x2 fares
             if (!_dying) UpdateRiders(dt);
             if (!_dying) UpdateContract(dt);
             UpdateRadio(dt);
@@ -1281,8 +1286,9 @@ namespace JeepneyRush
         private void OnCoinTouched(Coin coin)
         {
             if (_dying) return;
-            int v = _coins.Collect(coin) * _powerUps.State.CoinMultiplier;
+            int v = _coins.Collect(coin) * _powerUps.State.CoinMultiplier * _fever.Multiplier; // Pasada Fever: x2
             if (v <= 0) return;
+            Fever(FeverSource.Coin);
             _score.AddCoins(v);
             var pos = coin.transform.position;
             _fx.CoinSparkle(pos);
@@ -1538,6 +1544,7 @@ namespace JeepneyRush
         {
             if (_dying || !_powerUps.Collect(p)) return;
             _fx.Confetti(p.transform.position + Vector3.up * 1.3f, 16);
+            Fever(FeverSource.PowerUp);
             if (p.Kind == PowerUpKind.Turbo)
             {
                 if (Boosts.Add()) Services.UI.Float(Boosts.Count == 1 ? "+1 TURBO · TAP TURBO TO USE" : $"+1 TURBO (x{Boosts.Count})", UIManager.FloatKind.Info);
@@ -1803,6 +1810,8 @@ namespace JeepneyRush
                 if (calmed) Services.UI.Float("KUMALMA NA ANG MGA PASAHERO", UIManager.FloatKind.Good);
             }
             _score.AddPickup(r);
+            if (_fever.Active && r.Alighted > 0) Services.UI.Float("FEVER x2 PAMASAHE!", UIManager.FloatKind.Info);
+            RaceServed(stop, r);
             ServeContract(r);
             if (_walkOn)
             {
@@ -1979,6 +1988,9 @@ namespace JeepneyRush
                 if (route.Jolt(e == RatingEvent.Crash) > 0)
                     Services.UI.Say(lola ? (_rng.Chance(0.5) ? "ARAY KO, ANG BALAKANG KO!" : "IHO, DAHAN-DAHAN NAMAN!") : "GRABE NAMAN, KUYA!", _passengers.RiderHead(), true, 2.2f);
             }
+            if (e == RatingEvent.Smooth) Fever(FeverSource.Smooth);
+            else if (e == RatingEvent.Served) Fever(FeverSource.Served);
+            else if (e == RatingEvent.Crash) Fever(FeverSource.Crash);
             float d = _rating.Apply(e);
             Services.UI.SetRating(_rating.Display, _rating.Value, _rating.Panicking);
             if (d <= -0.25f) Services.UI.Float($"RATING {d:0.0}", UIManager.FloatKind.Bad);
@@ -2212,6 +2224,8 @@ namespace JeepneyRush
 
         private void FinishRun()
         {
+            EndFever();
+            EndRace();
             _dying = false;
             Time.timeScale = 1f;
             var route = _passengers.Route;

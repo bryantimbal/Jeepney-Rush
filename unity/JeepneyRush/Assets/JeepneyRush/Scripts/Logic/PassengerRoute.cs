@@ -18,6 +18,10 @@ namespace JeepneyRush.Logic
         public bool Resolved;
         /// <summary>Baguio viewpoint lay-by: tourists wait here, skipping it costs nothing.</summary>
         public bool Viewpoint;
+        /// <summary>Agawan: a rival jeepney is sent to race you here (index into <see cref="RivalRules.Names"/>, -1 = none).</summary>
+        public int Rival = -1;
+        /// <summary>The rival is on the road (or its window passed).</summary>
+        public bool RivalDone;
     }
 
     public struct PickupResult
