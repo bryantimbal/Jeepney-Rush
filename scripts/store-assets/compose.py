@@ -29,6 +29,24 @@ CAPTIONS = [  # (headline line 1, line 2 highlighted, sub-line)
     ('07_night', 'NIGHT RIDES', 'IN THE RAIN', 'Day turns to night, typhoons roll in'),
     ('08_garage', 'COLLECT', '20 JEEPNEYS', 'Patok, Modern, E-Jeepney and more'),
 ]
+# Custom store listings (Play Console ▸ Store presence ▸ Custom store listings): own order + captions.
+#   python3 compose.py --listing simulator   →  store/play/custom/jeepney-simulator/
+LISTINGS = {
+    'simulator': {
+        'dir': os.path.join('custom', 'jeepney-simulator'),
+        'tagline': 'Jeepney Driving Simulator PH',
+        'captions': [
+            ('06_driver', "REAL DRIVER'S", 'SEAT VIEW', 'Steering wheel, speedometer and mirror'),
+            ('01_stop', 'PICK UP AND', 'COLLECT FARES', '"Bayad po!"  Stop at the right sakayan'),
+            ('03_edsa', 'DRIVE REAL', 'PH ROUTES', 'Manila, EDSA, Cebu, Baguio and more'),
+            ('02_baguio', 'BRAKE FOR', 'HAIRPIN BENDS', 'Baguio mountain roads, uphill and down'),
+            ('07_night', 'DAY, NIGHT', 'AND TYPHOONS', 'Wipers and headlights on, keep driving'),
+            ('05_ev', 'REFUEL OR', 'CHARGE UP', 'Diesel pump or E-Jeepney charger'),
+            ('04_mountain', 'OVERTAKE ON', 'TWO-LANE ROADS', 'Watch out for oncoming trucks'),
+            ('08_garage', 'COLLECT', '20 JEEPNEYS', 'From student permit to pro driver'),
+        ],
+    },
+}
 DEVICES = {'phone': (1080, 1920), 'tablet-7in': (1152, 2048), 'tablet-10in': (1440, 2560)}
 RAWNAME = {'phone': 'phone', 'tablet-7in': 'tablet7', 'tablet-10in': 'tablet10'}
 
@@ -66,7 +84,7 @@ def outlined(draw, xy, text, f, fill, stroke, width, anchor='mm'):
     draw.text(xy, text, font=f, fill=fill, stroke_width=width, stroke_fill=stroke, anchor=anchor)
 
 
-def screenshot(dev, key, l1, l2, sub):
+def screenshot(dev, key, l1, l2, sub, out_root=None, name=None):
     W, H = DEVICES[dev]
     k = W / 1080
     canvas = gradient(W, H, (64, 30, 140), (24, 12, 60)).convert('RGBA')
@@ -95,9 +113,9 @@ def screenshot(dev, key, l1, l2, sub):
     d = ImageDraw.Draw(canvas)
     d.rounded_rectangle((x0 - border, y0 - border, x0 + iw + border, y0 + ih + border), r + border, fill=WHITE)
     canvas.paste(shot, (x0, y0), mask)
-    out = os.path.join(OUT, dev)
+    out = os.path.join(out_root or OUT, dev)
     os.makedirs(out, exist_ok=True)
-    canvas.convert('RGB').save(os.path.join(out, f'{key}.png'), optimize=True)
+    canvas.convert('RGB').save(os.path.join(out, f'{name or key}.png'), optimize=True)
 
 
 def icon():
@@ -112,7 +130,7 @@ def icon():
         shutil.copy(os.path.join(tmp, f), os.path.join(unity, f))
 
 
-def feature():
+def feature(text='Pasada na!  Drive the Philippines', out_root=None):
     hero = Image.open(os.path.join(RAW, 'feature.png')).convert('RGB').resize((1024, 500), Image.LANCZOS).convert('RGBA')
     # darken the right side so the logo pops
     shade = Image.new('RGBA', hero.size, (0, 0, 0, 0))
@@ -128,17 +146,26 @@ def feature():
     hero.alpha_composite(logo, (1024 - logo.width - 36, 70))
     d = ImageDraw.Draw(hero)
     f = font(BODY, 30)
-    text = 'Pasada na!  Drive the Philippines'
     tw = d.textlength(text, font=f)
     cx = 1024 - 36 - logo.width / 2
     d.rounded_rectangle((cx - tw / 2 - 26, 372, cx + tw / 2 + 26, 428), 28, fill=YELLOW, outline=INK, width=5)
     d.text((cx, 400), text, font=f, fill=INK, anchor='mm')
-    hero.convert('RGB').save(os.path.join(OUT, 'feature-graphic-1024x500.png'), optimize=True)
+    hero.convert('RGB').save(os.path.join(out_root or OUT, 'feature-graphic-1024x500.png'), optimize=True)
 
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     import sys
+    if '--listing' in sys.argv:
+        spec = LISTINGS[sys.argv[sys.argv.index('--listing') + 1]]
+        root = os.path.join(OUT, spec['dir'])
+        os.makedirs(root, exist_ok=True)
+        feature(spec['tagline'], root)
+        for dev in DEVICES:
+            for i, (key, l1, l2, sub) in enumerate(spec['captions']):
+                screenshot(dev, key, l1, l2, sub, root, f'{i + 1:02d}_{key[3:]}')
+        print('wrote', root)
+        sys.exit(0)
     if '--all' in sys.argv:  # also rebuild the icon and the feature graphic
         icon()
         feature()
