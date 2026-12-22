@@ -501,7 +501,10 @@ namespace JeepneyRush
 
         // ================================================================== Barangay vs Barangay
         public void BarangayMine(Action<BarangayMine, string> done) => StartCoroutine(Get("jr_barangay_mine", "{}", done));
-        public void BarangayBoard(Action<BarangayBoard, string> done) => StartCoroutine(Get("jr_barangay_board", "{\"p_limit\":50}", done));
+        /// <summary>Rows shown on every ranking board (the server allows at most 100).</summary>
+        public const int BoardRows = 100;
+
+        public void BarangayBoard(Action<BarangayBoard, string> done) => StartCoroutine(Get("jr_barangay_board", "{\"p_limit\":" + BoardRows + "}", done));
         public void BarangayCreate(string name, string city, Action<BarangayOp, string> done) =>
             StartCoroutine(Get("jr_barangay_create", "{\"p_name\":" + Json.Str(name) + ",\"p_city\":" + Json.Str(city) + "}", done));
         public void BarangayJoin(string code, Action<BarangayOp, string> done) => StartCoroutine(Get("jr_barangay_join", "{\"p_code\":" + Json.Str(code) + "}", done));
@@ -564,7 +567,7 @@ namespace JeepneyRush
         /// <summary>One leaderboard page. statClass 0..2 = only that jeepney stat class, -1 = everyone.</summary>
         public void Leaderboard(string board, string scope, int statClass, Action<LeaderboardPage, string> done)
         {
-            string args = "{\"p_board\":" + Json.Str(board) + ",\"p_scope\":" + Json.Str(scope) + ",\"p_limit\":50";
+            string args = "{\"p_board\":" + Json.Str(board) + ",\"p_scope\":" + Json.Str(scope) + ",\"p_limit\":" + BoardRows;
             if (statClass < 0) { StartCoroutine(Get("jr_leaderboard", args + "}", done)); return; }
             // a backend without the stat-class migration doesn't know p_class: fall back to everyone
             StartCoroutine(Get<LeaderboardPage>("jr_leaderboard", args + ",\"p_class\":" + statClass + "}", (page, err) =>
