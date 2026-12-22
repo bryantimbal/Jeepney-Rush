@@ -28,11 +28,13 @@ const base = `http://127.0.0.1:${server.address().port}/scripts/store-assets/sce
 // screenshot scenes (rendered at the inset size of each device class; all insets are 2:3)
 export const shots = [
   ['01_stop', 'mode=stop&cam=1.4,7,12.5,3.2,1.2,-16,55'],
-  ['02_edsa', 'mode=edsa&cam=1.4,8,13,1.0,1.2,-16,55'],
-  ['03_driver', 'mode=driver'],
-  ['04_night', 'mode=night&night=1&rain=1'],
-  ['05_street', 'mode=corner'],
-  ['06_garage', 'mode=garage&cam=0,5.6,12.5,0,1.3,-2,52'],
+  ['02_baguio', 'mode=baguio'],
+  ['03_edsa', 'mode=edsa&cam=1.4,8,13,1.0,1.2,-16,55'],
+  ['04_mountain', 'mode=mountain'],
+  ['05_ev', 'mode=ev'],
+  ['06_driver', 'mode=driver'],
+  ['07_night', 'mode=night&night=1&rain=1'],
+  ['08_garage', 'mode=garage&cam=0,5.6,12.5,0,1.3,-2,52'],
 ];
 const insets = { phone: [960, 1440], tablet7: [1024, 1536], tablet10: [1280, 1920] };
 const jobs = [

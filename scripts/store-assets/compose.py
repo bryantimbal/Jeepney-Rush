@@ -21,11 +21,13 @@ YELLOW, RED, BLUE, WHITE = (252, 209, 22), (200, 16, 46), (31, 63, 191), (255, 2
 
 CAPTIONS = [  # (headline line 1, line 2 highlighted, sub-line)
     ('01_stop', 'PICK UP', 'PASSENGERS', '"Bayad po!"  Stop at the right sakayan'),
-    ('02_edsa', 'BEAT THE', 'EDSA TRAFFIC', 'Buses, jams and rush hour'),
-    ('03_driver', "DRIVER'S SEAT", 'VIEW', 'Old-style speedometer and mirror'),
-    ('04_night', 'NIGHT RIDES', 'IN THE RAIN', 'Day turns to night, typhoons roll in'),
-    ('05_street', 'A LIVING', 'PINOY STREET', 'Barkers, vendors and tricycles'),
-    ('06_garage', 'COLLECT', '13 JEEPNEYS', 'Patok, Modern, Fiesta and more'),
+    ('02_baguio', 'TAKE THE', 'BAGUIO HAIRPINS', 'Brake before the bend, keep riders happy'),
+    ('03_edsa', 'BEAT THE', 'EDSA TRAFFIC', 'Buses, jams and rush hour'),
+    ('04_mountain', 'CLIMB THE', 'MOUNTAIN ROAD', 'Two-lane zigzag with oncoming trucks'),
+    ('05_ev', 'CHARGE YOUR', 'E-JEEPNEY', 'Silent, smoke-free and battery powered'),
+    ('06_driver', "DRIVER'S SEAT", 'VIEW', 'Old-style speedometer and mirror'),
+    ('07_night', 'NIGHT RIDES', 'IN THE RAIN', 'Day turns to night, typhoons roll in'),
+    ('08_garage', 'COLLECT', '20 JEEPNEYS', 'Patok, Modern, E-Jeepney and more'),
 ]
 DEVICES = {'phone': (1080, 1920), 'tablet-7in': (1152, 2048), 'tablet-10in': (1440, 2560)}
 RAWNAME = {'phone': 'phone', 'tablet-7in': 'tablet7', 'tablet-10in': 'tablet10'}
@@ -136,8 +138,10 @@ def feature():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    icon()
-    feature()
+    import sys
+    if '--all' in sys.argv:  # also rebuild the icon and the feature graphic
+        icon()
+        feature()
     for dev in DEVICES:
         for key, l1, l2, sub in CAPTIONS:
             screenshot(dev, key, l1, l2, sub)

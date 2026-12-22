@@ -106,6 +106,16 @@ namespace JeepneyRush.Logic.Geometry
             yield return ("garage", GarageBuilder.Build());
             yield return ("chunk_fiesta_church", SceneryCities.Fiesta(8001, true, false));
             yield return ("chunk_fiesta_perya", SceneryCities.Fiesta(8002, false, true));
+            // Baguio two-lane mountain city (store screenshots)
+            yield return ("chunk_baguio_town", SceneryCities.BaguioTown(7100, false));
+            yield return ("chunk_baguio_hwy", SceneryCities.BaguioHighway(7200, 1, false));
+            yield return ("chunk_baguio_hwy_chev", SceneryCities.BaguioHighway(7201, 1, true));
+            yield return ("chunk_baguio_hwy_l", SceneryCities.BaguioHighway(7202, -1, false));
+            yield return ("viewpoint_deck", PropBuilder.ViewpointDeck(1));
+            // two-lane gas station with the EV charger, and the E-Jeepney's charging pad
+            yield return ("gas_station_2lane", PropBuilder.GasStation(1.8f, 3.6f, 14f));
+            yield return ("ev_pad_2lane", PropBuilder.GasPad(1.8f, 3.6f, 14f, true));
+            yield return ("ev_marker", PropBuilder.GasMarker(true));
             yield return ("mud_patch", VehicleBuilder.MudPatch(1));
             yield return ("rocks", VehicleBuilder.Rocks(2));
             foreach (PowerUpKind k in System.Enum.GetValues(typeof(PowerUpKind))) yield return ("pu_" + k, PropBuilder.PowerUp(k));
