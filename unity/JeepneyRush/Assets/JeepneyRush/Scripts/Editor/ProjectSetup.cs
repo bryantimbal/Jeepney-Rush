@@ -97,9 +97,21 @@ namespace JeepneyRush.EditorTools
             PlayerSettings.runInBackground = false;
             // "Sariling tugtog": the player's own music app keeps playing while the game runs
             PlayerSettings.muteOtherAudioSources = false;
-            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+            ApplyGraphicsApis();
             if (PlayerSettings.Android.bundleVersionCode < 1) PlayerSettings.Android.bundleVersionCode = 1;
             AppIcons.Apply(); // default + Android adaptive/round/legacy icons
+        }
+
+        /// <summary>
+        /// OpenGL ES 3 first, Vulkan only as the fallback. Play Console showed native crashes
+        /// (SIGSEGV) inside the phone's own Vulkan driver (vendor/lib/hw/vulkan.mt6765.so, MediaTek
+        /// Helio G35/G36-class chips, e.g. Redmi A3) on 1.4.1; the GLES 3 drivers on these budget
+        /// phones are mature, and this low-poly game gains nothing it needs from Vulkan.
+        /// </summary>
+        public static void ApplyGraphicsApis()
+        {
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3, GraphicsDeviceType.Vulkan });
         }
 
         // ------------------------------------------------------------------ URP

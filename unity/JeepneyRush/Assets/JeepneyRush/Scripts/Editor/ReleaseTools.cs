@@ -97,6 +97,7 @@ namespace JeepneyRush.EditorTools
             EditorUserBuildSettings.development = false;
             // "Sariling tugtog": the player's own music app keeps playing while the game runs
             PlayerSettings.muteOtherAudioSources = false;
+            ProjectSetup.ApplyGraphicsApis();
             EnableSymbols();
             string iconProblem = AppIcons.Apply();
             if (iconProblem != null) Debug.LogWarning("[Jeepney Rush] " + iconProblem);

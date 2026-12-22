@@ -73,7 +73,7 @@ namespace JeepneyRush
         {
             var sb = new StringBuilder();
             sb.AppendLine($"JEEPNEY RUSH error report · v{Application.version} · {(Debug.isDebugBuild ? "development" : "release")} build");
-            sb.AppendLine($"{SystemInfo.deviceModel} · {SystemInfo.operatingSystem} · {SystemInfo.systemMemorySize} MB RAM · {SystemInfo.graphicsDeviceName}");
+            sb.AppendLine($"{SystemInfo.deviceModel} · {SystemInfo.operatingSystem} · {SystemInfo.systemMemorySize} MB RAM · {SystemInfo.graphicsDeviceName} · {SystemInfo.graphicsDeviceType}");
             lock (Gate)
             {
                 if (Entries.Count == 0) sb.AppendLine("No errors recorded.");
