@@ -64,7 +64,20 @@ namespace JeepneyRush
         /// <summary>Call after EnvironmentSetup.Apply so the dry look is captured as the base.</summary>
         public void ResetRun(int seed, EnvironmentKind env)
         {
-            if (_schedule != null) Apply(0, 0); // back to the dry look before capturing it
+            // Back to the plain daytime look BEFORE capturing it as this run's base. Everything the
+            // last run left behind must be neutral first: night, golden hour, low sun, mist and a
+            // lightning flash. (Retrying after a run that ended at night used to bake the night
+            // lighting into the new "daytime" base, and every retry made noon darker.)
+            _night = _dusk = 0; _sunHeight = 1f;
+            FogDensity = 0; _inFogBank = false;
+            _flashT = 0;
+            if (_schedule != null)
+            {
+                Apply(0, 0);
+                if (_sun != null) { _sun.color = _baseSunColor; _sun.transform.rotation = _baseSunRot; }
+                MaterialLibrary.SetNight(0);
+                MaterialLibrary.SetHaze(0);
+            }
             _schedule = new WeatherSchedule(seed, env);
             _fogBanks = new FogBanks(seed, env);
             FogDensity = 0; _inFogBank = false;
