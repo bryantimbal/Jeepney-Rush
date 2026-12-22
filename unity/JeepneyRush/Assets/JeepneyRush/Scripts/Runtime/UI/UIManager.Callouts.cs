@@ -102,7 +102,7 @@ namespace JeepneyRush
         {
             if (_lane == null) return;
             PlaceLane();
-            _laneAlpha = Mathf.MoveTowards(_laneAlpha, _laneDim ? 0.3f : 1f, Time.unscaledDeltaTime * 5f);
+            _laneAlpha = Mathf.MoveTowards(_laneAlpha, _laneDim ? 0.18f : 1f, Time.unscaledDeltaTime * 8f);
             _lane.style.opacity = _laneAlpha;
             long now = NowMs;
             if (_pillQueue.Count > 0 && (_pillEl == null || now - _pillSince >= PillMinMs)) ShowPill(_pillQueue.Dequeue());
@@ -120,7 +120,6 @@ namespace JeepneyRush
             if (_powerRow != null && _powerRow.resolvedStyle.display == DisplayStyle.Flex)
                 foreach (var c in _powerRow.Children())
                     if (c.resolvedStyle.display == DisplayStyle.Flex) { hudBottom = Mathf.Max(hudBottom, _powerRow.worldBound.yMax - ChipRowHeight * 0.5f); break; }
-            if (RaceBottom > 0f) hudBottom = Mathf.Max(hudBottom, RaceBottom); // agawan race card
             float target = hudBottom + LaneGap - pb.yMin;
             _laneY = _laneY < 0 ? target : Mathf.Lerp(_laneY, target, Mathf.Clamp01(Time.unscaledDeltaTime * 8f));
             _lane.style.top = _laneY;

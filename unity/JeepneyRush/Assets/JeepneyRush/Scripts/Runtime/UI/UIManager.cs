@@ -836,6 +836,7 @@ namespace JeepneyRush
             _viewBtn.style.marginTop = 10;
             _viewBtn.style.borderBottomWidth = 7;
             right.Add(_viewBtn);
+            right.Add(BuildRace()); // agawan race strip (hidden until a race)
             top.Add(right);
             _hud.Add(top);
 

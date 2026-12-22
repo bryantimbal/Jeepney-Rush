@@ -48,8 +48,10 @@ namespace JeepneyRush
                 {
                     _feverFxT = 0.45f;
                     var p = _player.transform.position;
-                    _fx.Confetti(p + new Vector3(Random.Range(-3f, 3f), 3.5f, Random.Range(4f, 12f)), 14);
-                    if (_rng.Chance(0.4)) _fx.CoinRush(p + new Vector3(Random.Range(-1.5f, 1.5f), 2.5f, 3f));
+                    // along the road edges and over the jeepney, never in the road ahead
+                    float side = _rng.Chance(0.5) ? -1f : 1f;
+                    _fx.Confetti(p + new Vector3(side * Random.Range(4.5f, 6.5f), 3.5f, Random.Range(2f, 10f)), 14);
+                    if (_rng.Chance(0.4)) _fx.CoinRush(p + new Vector3(0f, 3.2f, -1.5f));
                 }
                 _fx.FeverLines(_player.transform.position, Mathf.Max(6f, _speed), dt);
             }

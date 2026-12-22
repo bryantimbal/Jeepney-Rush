@@ -5,141 +5,113 @@ using UnityEngine.UIElements;
 namespace JeepneyRush
 {
     /// <summary>
-    /// Agawan ng pasahero on the HUD: a race card under the HUD (right side, clear of the power-up
-    /// icons): banner, a track with you and the rival heading for the PARA, how many are waiting,
-    /// metres left and who's ahead; plus the rival's nameplate floating over its jeepney.
+    /// Agawan ng pasahero on the HUD: a slim race strip in the right HUD column (under VIEW), so
+    /// it never covers the road or pushes the pop-ups down: "AGAWAN · RIVAL", a mini track with you
+    /// and the rival, metres to the PARA and who's ahead. Plus a small see-through tag over the rival.
     /// </summary>
     public sealed partial class UIManager
     {
-        private VisualElement _race, _raceTrack, _raceMe, _raceRival, _racePlate;
-        private Label _raceStop, _raceLeft, _raceLead, _raceRivalTag, _racePlateText, _raceCount;
-        private Func<Vector3> _racePlateAnchor;
-        private static readonly Color RaceBlue = UiKit.Hex("#1F63E6"), RaceRed = UiKit.Hex("#E2231A"), RaceGreen = UiKit.Hex("#22D065");
+        private VisualElement _race, _raceMe, _raceRival, _racePlate;
+        private Label _raceTitle, _raceLeft, _raceLead, _racePlateText;
+        private static readonly Color RaceBlue = UiKit.Hex("#3D7BFF"), RaceRed = UiKit.Hex("#FF3B30"), RaceGreen = UiKit.Hex("#22D065");
 
-        private VisualElement RaceJeep(Color c)
+        private VisualElement RaceDot(Color c)
         {
             var j = UiKit.Box();
             j.pickingMode = PickingMode.Ignore;
             j.style.position = Position.Absolute;
-            j.style.width = 50; j.style.height = 30; j.style.top = -9; j.style.marginLeft = -25;
+            j.style.width = 30; j.style.height = 18; j.style.top = -6; j.style.marginLeft = -15;
             j.style.backgroundColor = c;
-            UiKit.Border(j.style, 4, UiKit.Ink, 9);
+            UiKit.Border(j.style, 3, Color.white, 6);
             return j;
         }
 
-        private void BuildRace()
+        /// <summary>Built into the right HUD column (BuildHud), hidden until a race starts.</summary>
+        private VisualElement BuildRace()
         {
             _race = UiKit.Box("agawan");
             _race.pickingMode = PickingMode.Ignore;
-            _race.style.position = Position.Absolute;
-            _race.style.right = 24;
-            _race.style.width = Length.Percent(64);
-            var banner = UiKit.Text("AGAWAN NG PASAHERO!", 30, Color.white, true, 3f);
-            banner.style.backgroundColor = RaceRed;
-            UiKit.Border(banner.style, 4, UiKit.Ink, 22);
-            UiKit.Pad(banner.style, 4, 16);
-            banner.style.unityTextAlign = TextAnchor.MiddleCenter;
-            _race.Add(banner);
-            var card = UiKit.Box();
-            card.style.marginTop = 6;
-            card.style.backgroundColor = new Color(1f, 0.97f, 0.9f, 0.96f);
-            UiKit.Border(card.style, 4, UiKit.Ink, 22);
-            UiKit.Pad(card.style, 10, 14);
+            _race.style.width = 400;
+            _race.style.marginTop = 10;
+            _race.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.82f);
+            UiKit.Border(_race.style, 4, RaceRed, 18);
+            UiKit.Pad(_race.style, 6, 14);
+            var top = UiKit.Box();
+            top.style.flexDirection = FlexDirection.Row;
+            top.style.justifyContent = Justify.SpaceBetween;
+            _raceTitle = UiKit.Text("AGAWAN · RIVAL", 22, RaceRed, true, 0f);
+            _raceLead = UiKit.Text("", 22, Color.white, true, 0f);
+            top.Add(_raceTitle);
+            top.Add(_raceLead);
+            _race.Add(top);
             var row = UiKit.Box();
             row.style.flexDirection = FlexDirection.Row;
             row.style.alignItems = Align.Center;
-            var trackWrap = UiKit.Box();
-            trackWrap.style.flexGrow = 1;
-            trackWrap.style.height = 64;
-            trackWrap.style.justifyContent = Justify.FlexEnd;
-            _raceRivalTag = UiKit.Text("RIVAL", 20, RaceRed, true, 0f);
-            _raceRivalTag.style.position = Position.Absolute;
-            _raceRivalTag.style.top = 0;
-            trackWrap.Add(_raceRivalTag);
-            _raceTrack = UiKit.Box();
-            _raceTrack.style.height = 14;
-            _raceTrack.style.marginBottom = 12;
-            _raceTrack.style.backgroundColor = UiKit.Hex("#D6CEBE");
-            UiKit.Border(_raceTrack.style, 3, UiKit.Ink, 7);
-            _raceMe = RaceJeep(RaceBlue);
-            _raceRival = RaceJeep(RaceRed);
-            _raceTrack.Add(_raceRival);
-            _raceTrack.Add(_raceMe);
-            trackWrap.Add(_raceTrack);
-            row.Add(trackWrap);
-            var para = UiKit.Box();
-            para.style.width = 84; para.style.height = 72; para.style.marginLeft = 14;
-            para.style.backgroundColor = RaceGreen;
-            UiKit.Border(para.style, 4, UiKit.Ink, 16);
-            para.style.alignItems = Align.Center; para.style.justifyContent = Justify.Center;
-            para.Add(UiKit.Text("PARA", 22, Color.white, true, 2f));
-            _raceCount = UiKit.Text("x4", 30, UiKit.Yellow, true, 2.5f);
-            para.Add(_raceCount);
-            row.Add(para);
-            card.Add(row);
-            var bottom = UiKit.Box();
-            bottom.style.flexDirection = FlexDirection.Row;
-            bottom.style.justifyContent = Justify.SpaceBetween;
-            _raceStop = UiKit.Text("QUIAPO", 22, UiKit.Ink, false);
-            _raceLeft = UiKit.Text("", 22, UiKit.Ink, false);
-            _raceLead = UiKit.Text("", 22, RaceRed, true, 0f);
-            bottom.Add(_raceStop);
-            bottom.Add(_raceLead);
-            card.Add(bottom);
-            _race.Add(card);
+            row.style.marginTop = 6;
+            var track = UiKit.Box();
+            track.style.flexGrow = 1;
+            track.style.height = 8;
+            track.style.backgroundColor = new Color(1, 1, 1, 0.3f);
+            UiKit.Border(track.style, 0, Color.clear, 4);
+            var flag = UiKit.Box(); // the PARA at the end of the track
+            flag.style.position = Position.Absolute;
+            flag.style.right = -4; flag.style.top = -8; flag.style.width = 8; flag.style.height = 24;
+            flag.style.backgroundColor = RaceGreen;
+            track.Add(flag);
+            _raceRival = RaceDot(RaceRed);
+            _raceMe = RaceDot(RaceBlue);
+            track.Add(_raceRival);
+            track.Add(_raceMe);
+            row.Add(track);
+            _raceLeft = UiKit.Text("", 22, Color.white, false);
+            _raceLeft.style.marginLeft = 14;
+            _raceLeft.style.minWidth = 118;
+            _raceLeft.style.unityTextAlign = TextAnchor.MiddleRight;
+            row.Add(_raceLeft);
+            _race.Add(row);
             _race.style.display = DisplayStyle.None;
 
             _racePlate = UiKit.Box("rival-plate");
             _racePlate.pickingMode = PickingMode.Ignore;
             _racePlate.style.position = Position.Absolute;
-            _racePlate.style.backgroundColor = RaceRed;
-            UiKit.Border(_racePlate.style, 4, UiKit.Ink, 18);
-            UiKit.Pad(_racePlate.style, 2, 14);
-            _racePlateText = UiKit.Text("RIVAL", 24, Color.white, false);
+            _racePlate.style.backgroundColor = new Color(RaceRed.r, RaceRed.g, RaceRed.b, 0.7f);
+            UiKit.Border(_racePlate.style, 0, Color.clear, 10);
+            UiKit.Pad(_racePlate.style, 1, 8);
+            _racePlateText = UiKit.Text("RIVAL", 18, Color.white, false);
             _racePlate.Add(_racePlateText);
             _racePlate.style.display = DisplayStyle.None;
+            return _race;
         }
 
-        /// <summary>Shows the race card (call every frame while racing). Fractions are 0 = race start, 1 = the stop.</summary>
+        /// <summary>Updates the race strip (call every frame while racing). Fractions: 0 = race start, 1 = the stop.</summary>
         public void SetRace(string rival, string stop, int waiting, float metresLeft, float me, float them, bool ahead, Func<Vector3> rivalHead)
         {
-            if (_hud == null) return;
-            if (_race == null) BuildRace();
-            if (_race.parent == null) _hud.Add(_race);
+            if (_race == null || _hud == null) return;
             if (_racePlate.parent == null) _hud.Add(_racePlate);
-            if (_race.style.display == DisplayStyle.None) { _race.style.display = DisplayStyle.Flex; UiKit.PopIn(_race, 240); }
-            float top = _hudTopBox != null && _hudTopBox.worldBound.yMax > 0 && _hud.worldBound.height > 0 ? _hudTopBox.worldBound.yMax - _hud.worldBound.yMin + 6 : 260;
-            _race.style.top = top;
+            if (_race.style.display == DisplayStyle.None) { _race.style.display = DisplayStyle.Flex; UiKit.PopIn(_race, 200); }
             _raceMe.style.left = Length.Percent(Mathf.Clamp01(me) * 100f);
             _raceRival.style.left = Length.Percent(Mathf.Clamp01(them) * 100f);
-            _raceRivalTag.text = rival;
-            _raceRivalTag.style.left = Length.Percent(Mathf.Clamp(them * 100f - 12f, 0f, 70f));
-            _raceCount.text = "x" + waiting;
-            _raceStop.text = $"{stop} · {Mathf.Max(0, Mathf.RoundToInt(metresLeft))} m";
-            _raceLead.text = ahead ? "NAUUNA KA!" : "NAUUNA SIYA!";
-            _raceLead.style.color = ahead ? RaceBlue : RaceRed;
-            // nameplate over the rival jeepney
-            _racePlateAnchor = rivalHead;
-            _racePlateText.text = "RIVAL · " + rival;
+            _raceTitle.text = $"AGAWAN · {rival}";
+            _raceLead.text = ahead ? "NAUUNA KA!" : "HABOL!";
+            _raceLead.style.color = ahead ? RaceGreen : UiKit.Yellow;
+            _raceLeft.text = $"PARA x{waiting} · {Mathf.Max(0, Mathf.RoundToInt(metresLeft))}m";
+            // small see-through tag just above the rival's roof
             var p = rivalHead != null ? WorldToPanel(rivalHead()) : null;
             if (p.HasValue && !float.IsNaN(p.Value.x))
             {
+                _racePlateText.text = rival;
                 _racePlate.style.display = DisplayStyle.Flex;
                 float w = _racePlate.resolvedStyle.width;
-                _racePlate.style.left = p.Value.x - (float.IsNaN(w) ? 120f : w / 2f);
-                _racePlate.style.top = p.Value.y - 54f;
+                _racePlate.style.left = p.Value.x - (float.IsNaN(w) ? 60f : w / 2f);
+                _racePlate.style.top = p.Value.y - 30f;
             }
             else _racePlate.style.display = DisplayStyle.None;
         }
-
-        /// <summary>Bottom of the race card in panel space (the pop-up lane stays under it), or 0.</summary>
-        private float RaceBottom => _race != null && _race.resolvedStyle.display == DisplayStyle.Flex ? _race.worldBound.yMax : 0f;
 
         public void HideRace()
         {
             if (_race != null) _race.style.display = DisplayStyle.None;
             if (_racePlate != null) _racePlate.style.display = DisplayStyle.None;
-            _racePlateAnchor = null;
         }
     }
 }
