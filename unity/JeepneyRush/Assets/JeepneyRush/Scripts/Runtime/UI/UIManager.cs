@@ -15,7 +15,7 @@ namespace JeepneyRush
         public enum FloatKind { Good, Bad, Info, Big }
 
         private UIDocument _doc;
-        private VisualElement _root, _safe;
+        private VisualElement _root, _safe, _hudRight;
         private VisualElement _splash, _menu, _hud, _pause, _gameOver, _settings, _garage, _confirm, _loading, _tutorial, _floats, _flash, _missions, _routes;
         private VisualElement _splashBar, _loadingBar, _splashJeep;
         private Label _splashText, _menuCoins, _menuBest;
@@ -855,6 +855,7 @@ namespace JeepneyRush
             _viewBtn.style.borderBottomWidth = 7;
             right.Add(_viewBtn);
             right.Add(BuildRace()); // agawan race strip (hidden until a race)
+            _hudRight = right;      // the coin-combo pill joins this column (BuildJuice)
             top.Add(right);
             _hud.Add(top);
 

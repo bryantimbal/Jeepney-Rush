@@ -76,6 +76,7 @@ namespace JeepneyRush
         public void Float(string text, FloatKind kind)
         {
             if (_lane == null || string.IsNullOrEmpty(text)) return;
+            if (PopupFilter.Muted(text)) return; // small play-by-play the HUD / sounds / scene already show
             var c = Callouts.For(text, (PopKind)(int)kind);
             if (c.Shape == CalloutShape.Pill) { QueuePill(c); return; }
             ShowHype(c);

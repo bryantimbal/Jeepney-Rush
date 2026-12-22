@@ -24,16 +24,18 @@ namespace JeepneyRush
             _fxLayer.style.left = _fxLayer.style.right = _fxLayer.style.top = _fxLayer.style.bottom = 0;
             _root.Add(_fxLayer);
 
-            // combo meter under the coin counter
+            // coin combo: a small pill at the bottom of the right HUD column (under VIEW / the race
+            // strip), in the column's own flow so it can never sit on the GAS gauge or the speed
             _comboBox = UiKit.Box("combo");
-            _comboBox.style.position = Position.Absolute;
-            _comboBox.style.right = 40;
-            _comboBox.style.top = 230;
-            _comboBox.style.alignItems = Align.FlexEnd;
-            _comboLabel = UiKit.Text("", 58, UiKit.Yellow, true, 3f);
+            _comboBox.style.marginTop = 10;
+            _comboBox.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.8f);
+            UiKit.Border(_comboBox.style, 3, new Color(1, 1, 1, 0.25f), 24);
+            UiKit.Pad(_comboBox.style, 2, 16);
+            _comboBox.pickingMode = PickingMode.Ignore;
+            _comboLabel = UiKit.Text("", 34, UiKit.Yellow, true, 2f);
             _comboBox.Add(_comboLabel);
             Show(_comboBox, false);
-            _hud.Add(_comboBox);
+            if (_hudRight != null) _hudRight.Add(_comboBox); else _hud.Add(_comboBox);
 
             // MMDA checkpoint warning
             _banner = UiKit.Box("mmdaBanner");
@@ -180,8 +182,10 @@ namespace JeepneyRush
             {
                 bool up = multiplier > _arcadeMult && _arcadeMult > 0;
                 _arcadeChain = chain; _arcadeMult = multiplier;
-                _arcadeBox.style.visibility = chain > 0 ? Visibility.Visible : Visibility.Hidden;
-                if (chain > 0)
+                // only once the chain pays (x2 and up): a lone "x1 · 2 CHAIN" chip was just clutter
+                bool shown = chain > 0 && multiplier >= 2;
+                _arcadeBox.style.visibility = shown ? Visibility.Visible : Visibility.Hidden;
+                if (shown)
                 {
                     _arcadeLabel.text = $"x{multiplier}  ·  {chain} CHAIN";
                     var chip = _arcadeBox.Q("chip");
@@ -192,7 +196,7 @@ namespace JeepneyRush
                     if (up) UiKit.PopIn(_arcadeBox, 260);
                 }
             }
-            if (chain > 0) _arcadeFill.style.width = Length.Percent(remaining01 * 100f);
+            if (chain > 0 && multiplier >= 2) _arcadeFill.style.width = Length.Percent(remaining01 * 100f);
         }
 
         public void SetCombo(int combo)
