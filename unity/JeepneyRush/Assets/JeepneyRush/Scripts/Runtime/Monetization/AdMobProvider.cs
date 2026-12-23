@@ -17,7 +17,8 @@ namespace JeepneyRush
         private BannerView _banner;
         private InterstitialAd _inter;
         private RewardedAd _rewarded;
-        private bool _bannerVisible;
+        private bool _bannerVisible, _bannerLoaded;
+        public bool BannerShowing => _bannerVisible && _bannerLoaded && _banner != null;
         // after a failed load (no fill, no network) try again later instead of never: 30 s, 60 s … max 5 min
         private int _interFails, _rewardedFails, _bannerFails;
 
@@ -53,12 +54,13 @@ namespace JeepneyRush
                 if (_banner == null)
                 {
                     _banner = new BannerView(_cfg.Banner, AdSize.Banner, AdPosition.Bottom);
-                    _banner.OnBannerAdLoaded += () => _bannerFails = 0;
+                    _banner.OnBannerAdLoaded += () => { _bannerFails = 0; _bannerLoaded = true; };
                     _banner.OnBannerAdLoadFailed += error =>
                     {
                         Debug.LogWarning("[Ads] banner failed to load: " + error);
                         var failed = _banner;
                         _banner = null;
+                        _bannerLoaded = false;
                         failed?.Destroy();
                         Later(RetrySeconds(++_bannerFails), () => { if (_banner == null) SetBanner(_bannerVisible); });
                     };

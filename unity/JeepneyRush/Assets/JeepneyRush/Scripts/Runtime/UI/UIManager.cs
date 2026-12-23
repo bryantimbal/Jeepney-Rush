@@ -102,6 +102,17 @@ namespace JeepneyRush
         {
             UpdatePanelScale();
             SyncRunLayers();
+            bool banner = Services.Ads != null && Services.Ads.BannerShowing;
+            if (banner != _bannerInset && _safe != null) ApplySafeArea();
+        }
+
+        private bool _bannerInset;
+
+        /// <summary>Screen pixels a standard 320×50 dp banner takes, plus a small gap.</summary>
+        private static float BannerPixels()
+        {
+            float dpi = Screen.dpi > 0 ? Screen.dpi : 420f; // unknown: a typical phone
+            return (50f + 6f) * dpi / 160f;
         }
 
         /// <summary>Pop-up lane, fever glow and rival tag only exist while the driving HUD is on screen.</summary>
@@ -131,7 +142,10 @@ namespace JeepneyRush
             _safe.style.left = xMin * k;
             _safe.style.right = (Screen.width - xMax) * k;
             _safe.style.top = (Screen.height - yMax) * k;
-            _safe.style.bottom = yMin * k;
+            // a real banner ad sits on top of the game at the bottom: keep every screen's buttons
+            // (home dock, news ticker, Game Over buttons) above it
+            _bannerInset = Services.Ads != null && Services.Ads.BannerShowing;
+            _safe.style.bottom = yMin * k + (_bannerInset ? BannerPixels() * k : 0f);
             LayoutFrameBars(k);
         }
 

@@ -10,6 +10,8 @@ namespace JeepneyRush
         string Name { get; }
         void Init(MonetizationConfig cfg, Action ready);
         void SetBanner(bool visible);
+        /// <summary>A real banner is on screen right now (loaded and shown): the UI keeps its buttons above it.</summary>
+        bool BannerShowing { get; }
         bool InterstitialReady { get; }
         void ShowInterstitial(Action closed);
         bool RewardedReady { get; }
@@ -31,6 +33,8 @@ namespace JeepneyRush
         public bool Available => _p != null;
         public bool Simulated { get; private set; }
         public string ProviderName => _p?.Name ?? "none";
+        /// <summary>A real banner ad is on screen (the UI lifts its layout above it).</summary>
+        public bool BannerShowing => _p != null && _p.BannerShowing;
 
         public void Init()
         {
@@ -113,6 +117,7 @@ namespace JeepneyRush
         public string Name => "simulated test ads";
         public void Init(MonetizationConfig cfg, Action ready) => ready?.Invoke();
         public void SetBanner(bool visible) => Services.UI?.SetTestBanner(visible);
+        public bool BannerShowing => false; // the test banner makes its own room
         public bool InterstitialReady => true;
         public void ShowInterstitial(Action closed) => Services.UI.ShowTestAd(false, ok => closed?.Invoke());
         public bool RewardedReady => true;

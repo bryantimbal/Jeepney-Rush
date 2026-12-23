@@ -143,6 +143,8 @@ namespace JeepneyRush
             else if (_banner != null) _banner.HideAd();
         }
 
+        public bool BannerShowing => _ready && _bannerVisible && _bannerLoaded && _banner != null && !_showing;
+
         // ---------------------------------------------------------------- interstitial
         public bool InterstitialReady => _ready && !_showing && _inter != null && _inter.IsAdReady();
 
