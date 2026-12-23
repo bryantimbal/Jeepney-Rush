@@ -1,4 +1,6 @@
 # JEEPNEY RUSH 🚌💨
+
+> **New computer?** Start with [`docs/BUILD_FROM_SOURCE.md`](docs/BUILD_FROM_SOURCE.md).
 **The Ultimate Pinoy Driving Challenge!**
 
 This repository contains two implementations:
