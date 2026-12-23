@@ -38,7 +38,20 @@ namespace JeepneyRush
             Services.Reset();
         }
 
-        public static void RaiseStateChanged(GameState from, GameState to) => StateChanged?.Invoke(from, to);
+        /// <summary>
+        /// Every listener runs, even if an earlier one throws: a single failing listener used to stop
+        /// the rest (e.g. the menu banner and the startup that brings up ads never happened).
+        /// </summary>
+        public static void RaiseStateChanged(GameState from, GameState to)
+        {
+            var list = StateChanged;
+            if (list == null) return;
+            foreach (Action<GameState, GameState> h in list.GetInvocationList())
+            {
+                try { h(from, to); }
+                catch (Exception e) { UnityEngine.Debug.LogException(e); }
+            }
+        }
         public static void RaiseCoin(int value) => CoinCollected?.Invoke(value);
         public static void RaisePassengers(PickupResult r) => PassengersServed?.Invoke(r);
         public static void RaiseHit(int health, HazardKind kind) => Hit?.Invoke(health, kind);

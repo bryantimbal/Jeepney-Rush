@@ -64,6 +64,7 @@ namespace JeepneyRush
             _systems.AddComponent<NotificationService>();
             _systems.AddComponent<Screenshots>();
             _systems.AddComponent<BackButtonListener>();
+            _systems.AddComponent<ServicesWatchdog>();
             GraphicsQuality.Apply(Services.Save.Data.graphicsQuality);
         }
 
@@ -85,6 +86,39 @@ namespace JeepneyRush
         }
 
         private IEnumerator Start()
+        {
+            // try/finally: sign-in, ads and the store start even if a splash step throws (that used to
+            // skip them, and ads then only came up once the Shop was opened)
+            try
+            {
+                yield return Safe(Splash());
+                // whatever happened above, end on the home screen
+                if (Services.Game != null && Services.Game.State != GameState.MainMenu)
+                {
+                    if (SceneManager.GetActiveScene().name == SceneLoader.MainMenuScene) Services.Game.SetState(GameState.MainMenu);
+                    else if (Services.Scenes != null && !Services.Scenes.IsLoading)
+                    {
+                        Services.Scenes.Load(SceneLoader.MainMenuScene, null, () => Services.Game.SetState(GameState.MainMenu));
+                    }
+                }
+            }
+            finally { StartServices(); }
+        }
+
+        /// <summary>Runs a coroutine (and the coroutines it waits on) step by step; an error is logged and ends it, never the caller.</summary>
+        private static IEnumerator Safe(IEnumerator e)
+        {
+            while (true)
+            {
+                object cur;
+                try { if (!e.MoveNext()) yield break; cur = e.Current; }
+                catch (System.Exception ex) { Debug.LogException(ex); yield break; }
+                if (cur is IEnumerator nested) yield return Safe(nested);
+                else yield return cur;
+            }
+        }
+
+        private IEnumerator Splash()
         {
             var ui = Services.UI;
             ui.ShowSplash();
@@ -116,10 +150,19 @@ namespace JeepneyRush
             while ((ui.SplashSeconds < 2.4f || !ui.SplashBarFull) && ui.SplashSeconds < 8f) yield return null;
             yield return ui.FadeOutSplash();
             if (SceneManager.GetActiveScene().name == SceneLoader.MainMenuScene) Services.Game.SetState(GameState.MainMenu);
-            // Phase 3: sign in (guest or saved account) in the background – the game never waits for it
-            // Phase 3/4: sign-in, ads and store start after the splash (never block the menu).
-            // Each one is isolated, so a problem with one never stops the others.
-            StartServices();
+            // Phase 3/4: sign-in, ads and the store start right after (Start's finally): never blocking
+            // the menu and never skipped. Each one is isolated from the others.
+        }
+    }
+
+    /// <summary>Last safety net: if startup never brought up sign-in, ads and the store, start them after 15 s.</summary>
+    public sealed class ServicesWatchdog : MonoBehaviour
+    {
+        private void Update()
+        {
+            if (Time.realtimeSinceStartup < 15f) return;
+            Bootstrap.StartServices(); // does nothing if they already started
+            enabled = false;
         }
     }
 

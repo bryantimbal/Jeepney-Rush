@@ -162,9 +162,14 @@ namespace JeepneyRush
                 if (_pauseEndShift != null) Show(_pauseEndShift, Services.Game.Session != null && Services.Game.Session.Mode == GameMode.NightShift);
                 UiKit.PopIn(_pause.Q("card"));
             }
-            if (to == GameState.MainMenu) ShowMainMenu();
-            // banner ads only on menus / game over, never while driving (AdPolicy)
+            // banner ads only on menus / game over, never while driving (AdPolicy). Decided FIRST, so a
+            // problem while building the home screen can never leave the banner off.
             Services.Ads?.ShowBannerOnMenus(to == GameState.MainMenu || to == GameState.GameOver);
+            if (to == GameState.MainMenu)
+            {
+                try { ShowMainMenu(); }
+                catch (System.Exception e) { Debug.LogException(e); }
+            }
             if (to == GameState.Playing || to == GameState.Starting) Show(_loading, false);
         }
 
