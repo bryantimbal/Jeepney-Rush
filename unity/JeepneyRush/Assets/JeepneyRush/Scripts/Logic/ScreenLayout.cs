@@ -53,6 +53,24 @@ namespace JeepneyRush.Logic
         /// Chase-camera vertical FOV: portrait keeps <paramref name="horizontalFov"/> across (3 lanes
         /// visible on any phone); landscape shows ~80° across at most, never a fish-eye.
         /// </summary>
+        /// <summary>The home-screen jeepney's half length / half width (body + bumper, ornaments, mirrors).</summary>
+        public const float MenuJeepHalfLength = 3.35f, MenuJeepHalfWidth = 1.15f, MenuOrbitMinRadius = 8.6f, MenuOrbitMaxRadius = 17f;
+
+        /// <summary>
+        /// How far the home-screen camera must orbit so the WHOLE jeepney fits across the screen at
+        /// this view angle (angle 0 = looking along the jeepney, π/2 = side view). Portrait phones
+        /// are narrow: at the old fixed 8.6 m the front or back ran off the screen edge in side views.
+        /// </summary>
+        public static float MenuOrbitRadius(float verticalFovDeg, float aspect, float angleRad)
+        {
+            double tanH = Math.Tan(verticalFovDeg * Math.PI / 360.0) * Math.Max(0.1f, aspect); // tan of half the horizontal FOV
+            double s = Math.Abs(Math.Sin(angleRad)), c = Math.Abs(Math.Cos(angleRad));
+            double across = MenuJeepHalfLength * s + MenuJeepHalfWidth * c;   // half the width it covers on screen
+            double toward = MenuJeepHalfLength * c + MenuJeepHalfWidth * s;   // its nearest point is this much closer
+            double r = across * 1.15 / tanH + toward;                         // 15 % margin on each side
+            return (float)Math.Max(MenuOrbitMinRadius, Math.Min(MenuOrbitMaxRadius, r));
+        }
+
         public static float ChaseFov(float horizontalFov, float aspect) =>
             aspect <= 1f ? Clamp(VerticalFov(horizontalFov, aspect), 50f, 78f)
                          : Clamp(VerticalFov(80f, aspect), 34f, 50f);

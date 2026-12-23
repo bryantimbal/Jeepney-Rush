@@ -368,7 +368,7 @@ namespace JeepneyRush
         private Label _menuLevel;
         private VisualElement _menuXpFill, _missionDot;
 
-        private Label _playSub;
+        private Label _playSub, _playBest;
 
         private void BuildMenu()
         {
@@ -448,11 +448,29 @@ namespace JeepneyRush
             var playLabel = play.Q<Label>();
             play.Remove(playLabel);
             playCol.Add(playLabel);
+            // "BEST 22,251 M · ROUTE · Jeepney": BEST comes first and is never cut; a long route or
+            // jeepney name shortens with "…" instead of running past the button's edge
+            playCol.style.flexShrink = 1;
+            playCol.style.minWidth = 0;
+            playCol.style.overflow = Overflow.Hidden;
+            var subRow = UiKit.Box();
+            subRow.style.flexDirection = FlexDirection.Row;
+            subRow.style.alignSelf = Align.Stretch;
+            subRow.style.opacity = 0.8f;
+            _playBest = UiKit.Text("", 26, UiKit.Ink, true);
+            _playBest.style.unityTextAlign = TextAnchor.MiddleLeft;
+            _playBest.style.whiteSpace = WhiteSpace.NoWrap;
+            _playBest.style.flexShrink = 0;
+            subRow.Add(_playBest);
             _playSub = UiKit.Text("", 26, UiKit.Ink, false);
             _playSub.style.unityTextAlign = TextAnchor.MiddleLeft;
             _playSub.style.whiteSpace = WhiteSpace.NoWrap;
-            _playSub.style.opacity = 0.8f;
-            playCol.Add(_playSub);
+            _playSub.style.flexShrink = 1;
+            _playSub.style.minWidth = 0;
+            _playSub.style.overflow = Overflow.Hidden;
+            _playSub.style.textOverflow = TextOverflow.Ellipsis;
+            subRow.Add(_playSub);
+            playCol.Add(subRow);
             play.Add(playCol);
             playWrap.Add(play);
             float t0 = Time.realtimeSinceStartup;
@@ -494,7 +512,8 @@ namespace JeepneyRush
             dock.Add(DockButton("SETTINGS", "ui_m_settings", UiKit.Hex("#5C677D"), () => OpenModal(_settings)));
             buttons.Add(dock);
             _menu.Add(buttons);
-            _menu.Add(NewsTicker());
+            // (the BALITA news ticker was removed: its news is already on the home screen – the
+            // MISSIONS dot, the event card, the route signboard – and it sat right where the banner ad goes)
             var ver = UiKit.Text($"v{Application.version} · Beep beep! Tap the horn on the road.", 22, new Color(1, 1, 1, 0.8f), false);
             ver.style.marginBottom = 10;
             _menu.Add(ver);
@@ -536,7 +555,8 @@ namespace JeepneyRush
             {
                 var env = Logic.Environments.Get((Logic.EnvironmentKind)d.selectedEnvironment);
                 var jeep = JeepneyCatalog.Get(d.selectedJeepney);
-                _playSub.text = $"{env.Name.ToUpperInvariant()} · {jeep.DisplayName}{(jeep.SoundSystem && d.soundTrip ? " · SOUND TRIP" : "")} · BEST {Mathf.FloorToInt(d.bestDistance):N0} M";
+                if (_playBest != null) _playBest.text = $"BEST {Mathf.FloorToInt(d.bestDistance):N0} M · ";
+                _playSub.text = $"{env.Name.ToUpperInvariant()} · {jeep.DisplayName}{(jeep.SoundSystem && d.soundTrip ? " · SOUND TRIP" : "")}";
             }
             RefreshHome();
         }

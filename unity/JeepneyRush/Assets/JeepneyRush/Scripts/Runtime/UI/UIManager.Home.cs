@@ -9,16 +9,13 @@ namespace JeepneyRush
     /// The home screen's lively parts: banderitas over the street, a sunburst behind the logo,
     /// the route signboard (tap to change route), the barker calling riders by Philippine time,
     /// the ◀ ▶ jeepney picker, feature cards (Career / Modes / Garage), the round dock, the
-    /// login-streak chip and the BALITA news ticker. Reduce motion stops every animation.
+    /// login-streak chip. Reduce motion stops every animation.
     /// </summary>
     public sealed partial class UIManager
     {
-        private Label _signboard, _barkerText, _jeepName, _careerSub, _modesSub, _garageSub, _streakText, _ticker;
-        private VisualElement _barker, _sunburst, _modesBadge, _streakChip, _tickerClip;
+        private Label _signboard, _barkerText, _jeepName, _careerSub, _modesSub, _garageSub, _streakText;
+        private VisualElement _barker, _sunburst, _modesBadge, _streakChip;
         private int _barkerIndex;
-        private List<string> _news;
-        private int _newsIndex;
-        private float _tickerX;
 
         // ------------------------------------------------------------------ pieces
         private VisualElement Banderitas()
@@ -205,58 +202,6 @@ namespace JeepneyRush
             return _streakChip;
         }
 
-        /// <summary>BALITA: a scrolling news strip at the bottom (one line at a time with Reduce motion).</summary>
-        private VisualElement NewsTicker()
-        {
-            var bar = UiKit.Box();
-            bar.style.flexDirection = FlexDirection.Row;
-            bar.style.alignItems = Align.Center;
-            bar.style.alignSelf = Align.Stretch;
-            bar.style.height = 58;
-            bar.style.marginBottom = 6;
-            bar.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.85f);
-            var tag = UiKit.Box();
-            tag.style.backgroundColor = UiKit.Red;
-            tag.style.height = Length.Percent(100);
-            tag.style.justifyContent = Justify.Center;
-            UiKit.Pad(tag.style, 0, 18);
-            tag.Add(UiKit.Text("BALITA", 30, Color.white));
-            bar.Add(tag);
-            _tickerClip = UiKit.Box();
-            _tickerClip.style.flexGrow = 1;
-            _tickerClip.style.height = Length.Percent(100);
-            _tickerClip.style.overflow = Overflow.Hidden;
-            _ticker = UiKit.Text("", 28, Color.white, false);
-            _ticker.style.whiteSpace = WhiteSpace.NoWrap;
-            _ticker.style.position = Position.Absolute;
-            _ticker.style.top = 12;
-            _tickerClip.Add(_ticker);
-            bar.Add(_tickerClip);
-            bar.schedule.Execute(TickNews).Every(33);
-            return bar;
-        }
-
-        private void TickNews()
-        {
-            if (_ticker == null || _menu == null || _menu.resolvedStyle.display == DisplayStyle.None) return;
-            if (_news == null || _news.Count == 0) return;
-            float w = _tickerClip.resolvedStyle.width, tw = _ticker.resolvedStyle.width;
-            if (float.IsNaN(w) || w <= 0) return;
-            if (ReduceMotion)
-            {   // no scrolling: a new line every few seconds
-                _ticker.style.left = 16;
-                if (Time.unscaledTime - _tickerX > 6f || string.IsNullOrEmpty(_ticker.text)) { _tickerX = Time.unscaledTime; _ticker.text = _news[_newsIndex++ % _news.Count]; }
-                return;
-            }
-            if (string.IsNullOrEmpty(_ticker.text) || (_tickerX < -tw && !float.IsNaN(tw)))
-            {
-                _ticker.text = _news[_newsIndex++ % _news.Count];
-                _tickerX = w;
-            }
-            _tickerX -= 3.2f; // ~100 px per second
-            _ticker.style.left = _tickerX;
-        }
-
         // ------------------------------------------------------------------ refresh
         /// <summary>Updates everything on the home screen that depends on the save, the route or the time.</summary>
         private void RefreshHome()
@@ -278,8 +223,6 @@ namespace JeepneyRush
             bool streakLive = d.streakCount > 0 && d.streakLast >= today - 1;
             _streakText.text = streakLive ? $"PASADA STREAK · {d.streakCount} ARAW" : "";
             Show(_streakChip, streakLive);
-            _news = HomeScreen.News(DailyChallenge.Today.Environment, streakLive ? d.streakCount : 0, d.bestDistance,
-                ChristmasEvent.Active(PhilippineTime.Now), HasClaimable());
             if (_barkerText != null && string.IsNullOrEmpty(_barkerText.text)) NextBarkerLine();
         }
 

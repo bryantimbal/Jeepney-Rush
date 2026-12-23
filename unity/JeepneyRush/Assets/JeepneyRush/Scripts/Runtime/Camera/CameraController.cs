@@ -120,12 +120,16 @@ namespace JeepneyRush
         }
 
         /// <summary>Slow showcase orbit around the jeepney (main menu / garage).</summary>
-        public void Orbit(Vector3 focus, float time, float radius = 8.6f)
+        public void Orbit(Vector3 focus, float time)
         {
             float a = Mathf.Sin(time * 0.25f) * 0.75f + 0.55f;
-            transform.position = focus + new Vector3(Mathf.Sin(a) * radius - 1.2f, 2.6f + Mathf.Sin(time * 0.4f) * 0.3f, Mathf.Cos(a) * radius + 0.3f);
-            transform.LookAt(focus + new Vector3(0, 1.2f, 0.4f));
-            _cam.fieldOfView = Mathf.Clamp(_baseFov * 0.85f, 45f, 70f);
+            float fov = Mathf.Clamp(_baseFov * 0.85f, 45f, 70f);
+            _cam.fieldOfView = fov;
+            // far enough that the whole jeepney fits across the screen at this angle (narrow portrait phones)
+            float radius = Logic.ScreenLayout.MenuOrbitRadius(fov, _cam.aspect, a);
+            float lift = 2.6f * radius / Logic.ScreenLayout.MenuOrbitMinRadius; // same look-down angle from further away
+            transform.position = focus + new Vector3(Mathf.Sin(a) * radius - 1.2f, lift + Mathf.Sin(time * 0.4f) * 0.3f, Mathf.Cos(a) * radius + 0.3f);
+            transform.LookAt(focus + new Vector3(0, 1.2f, 0.15f)); // the jeepney's middle (it runs from z −3.0 to +3.3)
         }
     }
 }

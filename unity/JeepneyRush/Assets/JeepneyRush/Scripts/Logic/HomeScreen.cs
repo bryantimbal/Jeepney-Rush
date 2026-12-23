@@ -5,7 +5,7 @@ namespace JeepneyRush.Logic
 {
     /// <summary>
     /// Words and moods for the home screen: the route signboard, the barker calling riders,
-    /// the greeting by Philippine time and the BALITA news ticker.
+    /// the greeting by Philippine time and the news lines (the BALITA ticker that showed them is retired; kept for reuse).
     /// </summary>
     public static class HomeScreen
     {
