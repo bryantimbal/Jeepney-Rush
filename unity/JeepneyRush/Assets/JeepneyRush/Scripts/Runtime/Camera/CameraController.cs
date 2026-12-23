@@ -120,11 +120,15 @@ namespace JeepneyRush
         }
 
         /// <summary>Slow showcase orbit around the jeepney (main menu / garage).</summary>
+        private float _swingFov = -1f, _swingAspect = -1f, _swingMax = Logic.ScreenLayout.MenuSwingTo;
+
         public void Orbit(Vector3 focus, float time)
         {
-            float a = Mathf.Sin(time * 0.25f) * 0.75f + 0.55f;
             float fov = Mathf.Clamp(_baseFov * 0.85f, 45f, 70f);
             _cam.fieldOfView = fov;
+            if (fov != _swingFov || _cam.aspect != _swingAspect) { _swingFov = fov; _swingAspect = _cam.aspect; _swingMax = Logic.ScreenLayout.MenuSwingMax(fov, _cam.aspect); }
+            // swing from the nose toward the side, but only as far as the camera can go while staying on the road
+            float a = Mathf.Lerp(Logic.ScreenLayout.MenuSwingFrom, _swingMax, Mathf.Sin(time * 0.25f) * 0.5f + 0.5f);
             // far enough that the whole jeepney fits across the screen at this angle (narrow portrait phones)
             float radius = Logic.ScreenLayout.MenuOrbitRadius(fov, _cam.aspect, a);
             float lift = 2.6f * radius / Logic.ScreenLayout.MenuOrbitMinRadius; // same look-down angle from further away

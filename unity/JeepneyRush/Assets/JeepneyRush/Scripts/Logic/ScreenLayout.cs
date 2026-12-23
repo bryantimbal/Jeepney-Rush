@@ -55,6 +55,31 @@ namespace JeepneyRush.Logic
         /// </summary>
         /// <summary>The home-screen jeepney's half length / half width (body + bumper, ornaments, mirrors).</summary>
         public const float MenuJeepHalfLength = 3.35f, MenuJeepHalfWidth = 1.15f, MenuOrbitMinRadius = 8.6f, MenuOrbitMaxRadius = 17f;
+        /// <summary>The home camera's swing: from just off the nose (−0.2 rad) toward a side view (at most 1.3 rad).</summary>
+        public const float MenuSwingFrom = -0.2f, MenuSwingTo = 1.3f;
+        /// <summary>How far the camera may sit to the side of the jeepney (beyond that is sidewalk, then buildings).</summary>
+        public const float MenuMaxSideways = 7.1f;
+        private const float MenuSideOffset = -1.2f; // the orbit's sideways shift (CameraController.Orbit)
+
+        /// <summary>Sideways offset of the orbiting camera from the jeepney at this angle and radius.</summary>
+        public static float MenuOrbitSideways(float angleRad, float radius) => (float)Math.Sin(angleRad) * radius + MenuSideOffset;
+
+        /// <summary>
+        /// The widest swing angle at which the camera still fits the whole jeepney on screen WITHOUT going
+        /// further sideways than <see cref="MenuMaxSideways"/> (it would back into the roadside buildings).
+        /// On narrow portrait phones the camera therefore swings front → three-quarter and stays on the road;
+        /// on wide screens it keeps the full swing to the side view.
+        /// </summary>
+        public static float MenuSwingMax(float verticalFovDeg, float aspect)
+        {
+            float best = MenuSwingFrom;
+            for (float a = MenuSwingFrom; a <= MenuSwingTo + 1e-4f; a += 0.01f)
+            {
+                if (MenuOrbitSideways(a, MenuOrbitRadius(verticalFovDeg, aspect, a)) > MenuMaxSideways) break;
+                best = a;
+            }
+            return Math.Min(best, MenuSwingTo);
+        }
 
         /// <summary>
         /// How far the home-screen camera must orbit so the WHOLE jeepney fits across the screen at
