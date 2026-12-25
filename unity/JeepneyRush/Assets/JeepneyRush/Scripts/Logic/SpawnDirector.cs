@@ -25,6 +25,8 @@ namespace JeepneyRush.Logic
         void SpawnPostcard(int lane, float z);
         void SpawnStation(GasStation station, float z);
         void SpawnIntersection(Intersection intersection, float z);
+        /// <summary>A PABILI stall on the right curb (newer routes): stop there for a rider's errand.</summary>
+        void SpawnPabili(PabiliStop stall, float z);
     }
 
     /// <summary>
@@ -45,7 +47,7 @@ namespace JeepneyRush.Logic
             public bool Solid;
         }
 
-        private enum ZoneKind { Crossing, Stop, Station, Race }
+        private enum ZoneKind { Crossing, Stop, Station, Race, Pabili }
         private struct Reservation { public int Lane; public float From, To; public ZoneKind Kind; }
         /// <summary>A gas station never stands in front of (or right after) a PARA stop on either side of the road.</summary>
         public const float StationStopGap = 60f;
@@ -154,6 +156,10 @@ namespace JeepneyRush.Logic
             _nextCrossingAt = cfg.firstIntersectionAt + _rng.Range(0, 120);
             _rivalRng = rng.Fork(0x4A6A3B17u); // own stream: rivals never change the normal layout
             _rivalsOn = RivalRules.Allowed(environment, cfg.laneCount);
+            // newer routes and typhoon hazards: their own stream, so older routes keep their layouts
+            _routeRng = rng.Fork(0x80B7E5A1u);
+            _pabiliOn = PabiliRules.Has(environment);
+            _nextPabiliAt = PabiliRules.FirstAt + _routeRng.Range(0, 200);
             PlanStops();
             PlanStation(NextStationAt);
             PlanCrossings(0);
@@ -244,6 +250,17 @@ namespace JeepneyRush.Logic
                 }
             }
             TryRival(distance, speed);
+            PlanPabili(distance);
+            for (int i = _pendingPabili.Count - 1; i >= 0; i--)
+            {
+                var p = _pendingPabili[i];
+                if (p.At - PabiliRules.ZoneLength / 2 - 10 < distance + _cfg.spawnAhead)
+                {
+                    _sink.SpawnPabili(p, -(p.At - distance));
+                    _pendingPabili.RemoveAt(i);
+                    PabiliPlaced++;
+                }
+            }
             PlanCrossings(distance);
             for (int i = _pendingCrossings.Count - 1; i >= 0; i--)
             {
@@ -421,7 +438,115 @@ namespace JeepneyRush.Logic
             }
             if (_twoWay) TryOncoming(z - gap * (_oncomingRng.Chance(0.5) ? 0.25f : 0.75f), distance, speed);
             if (_extraChance > 0 && _rowJam < 0.15f) TryExtraTraffic(z - gap * (_cityRng.Chance(0.5) ? 0.3f : 0.7f), distance, speed);
+            TryRouteExtra(z - gap * (_routeRng.Chance(0.5) ? 0.4f : 0.6f), distance, speed);
             PlaceCoins(z, distance, speed, gap, placed && lastPattern == Pattern.HumpRow);
+        }
+
+        // ---- newer routes (kalesas, crowds, market stalls, sand, boulders) and typhoon hazards
+        private readonly GameRandom _routeRng;
+        private readonly List<PabiliStop> _pendingPabili = new List<PabiliStop>();
+        private readonly bool _pabiliOn;
+        private float _nextPabiliAt;
+        private int _pabiliIds;
+        public int PabiliPlaced { get; private set; }
+        public int RouteExtrasPlaced { get; private set; }
+        public int TyphoonHazardsPlaced { get; private set; }
+        /// <summary>Quiapo crowds: multiplier for crossings (Friday devotion crowds). Set by the session.</summary>
+        public float CrowdScale = 1f;
+        /// <summary>Chinese New Year in Binondo (dragon dances join the road events). Set by the session.</summary>
+        public bool ChineseNewYear;
+        /// <summary>Count of each kind placed by <see cref="TryRouteExtra"/> (tests and tuning).</summary>
+        public readonly Dictionary<HazardKind, int> RouteExtraLog = new Dictionary<HazardKind, int>();
+
+        /// <summary>PABILI stalls: on the right curb, never on a stop, station, crossroads or another stall.</summary>
+        private void PlanPabili(float distance)
+        {
+            if (!_pabiliOn) return;
+            while (_nextPabiliAt < distance + _cfg.spawnAhead + 400f)
+            {
+                float at = _nextPabiliAt;
+                int lane = _cfg.laneCount - 1, guard = 0;
+                float half = PabiliRules.ZoneLength / 2;
+                while ((OverlapsAny(at - half - 30, at + half + 12) || PabiliRules.Item(_env, at - half - 20) != PabiliRules.Item(_env, at + half + 20)
+                        || PabiliRules.Item(_env, at) == "") && guard++ < 40) at += 40f;
+                _nextPabiliAt = at + _routeRng.Range(PabiliRules.SpacingMin, PabiliRules.SpacingMax);
+                if (guard > 40) continue;
+                var p = new PabiliStop { Id = ++_pabiliIds, At = at, Lane = lane, Item = PabiliRules.Item(_env, at) };
+                _pendingPabili.Add(p);
+                _reservations.Add(new Reservation { Lane = lane, From = at - half - 18, To = at + half + 6, Kind = ZoneKind.Pabili });
+            }
+        }
+
+        /// <summary>
+        /// One extra hazard between two rows, picked by the route section (kalesa, crowd, market
+        /// stall, kariton, sand, boulders) or by a typhoon (fallen tree, yero, storm waves). Only
+        /// placed if the road stays passable (same validation as every row).
+        /// </summary>
+        private void TryRouteExtra(float z, float distance, float speed)
+        {
+            float w = distance - z;
+            if (w < 220f || _rowJam > 0.15f) return;
+            var sec = RouteSections.At(_env, w);
+            bool typhoon = TyphoonRules.On(_wetness(w)) && w >= WeatherSchedule.TyphoonFrom;
+            HazardKind kind;
+            int lane = _routeRng.Int(0, _cfg.laneCount - 1);
+            int lane2 = -1;
+            float roll = (float)_routeRng.Next();
+            if (typhoon && roll < 0.42f)
+            {
+                float r2 = (float)_routeRng.Next();
+                if (TyphoonRules.Waves(_env, w) && r2 < 0.3f) { kind = HazardKind.FloodPuddle; lane = TyphoonRules.SeaLane(_env, _cfg.laneCount); }
+                else kind = r2 < 0.62f ? HazardKind.Yero : HazardKind.FallenTree;
+                if (_twoWay && kind == HazardKind.FallenTree && lane == Environments.OncomingLane) lane = _cfg.laneCount - 1;
+            }
+            else switch (sec)
+            {
+                case RouteSection.Intramuros: case RouteSection.Vigan:
+                    if (roll > 0.42f) return;
+                    kind = HazardKind.Kalesa;
+                    if (_twoWay) lane = _cfg.laneCount - 1; // Vigan: kalesas go your way
+                    break;
+                case RouteSection.Paoay:
+                    if (roll > 0.55f) return;
+                    kind = HazardKind.SandPatch;
+                    break;
+                case RouteSection.Quiapo:
+                    if (roll > 0.3f * CrowdScale) return;
+                    kind = HazardKind.Crowd;
+                    break;
+                case RouteSection.Divisoria:
+                    if (roll > 0.62f) return;
+                    if (roll < 0.36f) { kind = HazardKind.MarketStall; lane = _routeRng.Chance(0.5) ? 0 : _cfg.laneCount - 1; }
+                    else kind = HazardKind.Kariton;
+                    break;
+                case RouteSection.Lahar:
+                    if (!RouteSections.InChannel(_env, w)) return;
+                    if (_wetness(w) > 0.25f && roll < 0.35f) { kind = HazardKind.FloodWide; lane = (_cfg.laneCount - 1) / 2; break; } // rain: the stream runs deeper
+                    if (roll > 0.8f) return;
+                    kind = HazardKind.Rocks;
+                    if (_routeRng.Chance(0.3)) lane2 = (lane + 1) % _cfg.laneCount;
+                    break;
+                default: return;
+            }
+            var def = HazardCatalog.Get(kind);
+            float v = 0f;
+            if (def.IsMoving) v = Math.Max(0.8f, Math.Min(_routeRng.Range(def.MinSpeed, def.MaxSpeed), speed * 0.5f));
+            if (_twoWay && def.IsMoving && lane == Environments.OncomingLane) lane = _cfg.laneCount - 1; // slow movers keep to your side
+            _cands.Clear();
+            _cands.Add(new Candidate { Kind = kind, Lane = lane, Speed = v });
+            if (lane2 >= 0 && lane2 != lane) _cands.Add(new Candidate { Kind = kind, Lane = lane2, Dz = -_routeRng.Range(4, 9) });
+            if (Validate(z, distance, speed))
+            {
+                foreach (var c in _cands)
+                {
+                    _sink.SpawnHazard(c.Kind, c.Lane, z + c.Dz, c.Speed, c.Solid);
+                    RouteExtraLog.TryGetValue(c.Kind, out int n);
+                    RouteExtraLog[c.Kind] = n + 1;
+                }
+                if (typhoon && (kind == HazardKind.Yero || kind == HazardKind.FallenTree || kind == HazardKind.FloodPuddle)) TyphoonHazardsPlaced++;
+                else RouteExtrasPlaced++;
+            }
+            _cands.Clear();
         }
 
         private static readonly HazardKind[] OncomingKinds =
@@ -705,6 +830,8 @@ namespace JeepneyRush.Logic
             // the time of day when the jeepney gets there decides which events fit (no taho at night)
             bool night = IsNight != null && IsNight();
             var kind = _eventRng.Weighted(RoadEvents.For(_env, night));
+            // Chinese New Year in Binondo: dragon dances come down the street (decided on the route stream)
+            if (ChineseNewYear && RouteSections.At(_env, distance - z) == RouteSection.Binondo && _routeRng.Chance(RoadEvents.DragonDanceShare)) kind = RoadEventKind.DragonDance;
             RoadEvents.Build(kind, _eventRng.Int(0, _cfg.laneCount - 1), _cfg.laneCount, _pieces);
             _cands.Clear();
             foreach (var p in _pieces)

@@ -25,7 +25,20 @@ namespace JeepneyRush.Logic
             new[] { "Magellan's Cross", "Basilica del Santo Niño", "Fort San Pedro", "IT Park" }, // Cebu
             new[] { "Burnham Park", "Session Road", "Mines View", "Strawberry Farm" },          // Baguio
             new[] { "Banderitas", "Parade Float", "Peryahan", "Banda sa Plaza" },               // Fiesta Town
+            new[] { "Fort Santiago", "Kalesa", "Manila Cathedral", "Ongpin Street" },           // Intramuros & Binondo
+            new[] { "Calle Crisologo", "Paoay Church", "Bangui Windmills", "Paoay Dunes" },     // Ilocos
+            new[] { "Plaza Miranda", "Sampaguita", "Tiangge", "Agawan sa Kanto" },             // Quiapo & Divisoria
+            new[] { "Mayon Volcano", "Cagsawa Ruins", "Pili Nuts", "Bicol Express" },           // Bicol
         };
+
+        /// <summary>
+        /// Set id of the whole-album reward. It used to be 8 (one past the eight route sets); with
+        /// more routes, 8 is the Intramuros set, so the album moved to 100 (the server migrated
+        /// already-claimed rows the same way).
+        /// </summary>
+        public const int WholeAlbumSet = 100;
+        /// <summary>The whole-album set id that older saves used.</summary>
+        public const int LegacyWholeAlbumSet = 8;
 
         public static int Routes => Names.Length;
         public static int Count => Routes * PerRoute;

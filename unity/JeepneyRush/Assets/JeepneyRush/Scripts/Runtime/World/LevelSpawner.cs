@@ -17,6 +17,7 @@ namespace JeepneyRush
         private readonly PowerUpManager _powerUps;
         public StationManager Stations;
         public IntersectionManager Intersections;
+        public PabiliManager Pabili;
         private readonly int[] _one = new int[1];
         private readonly int[] _two = new int[2];
         private IReadOnlyList<int> _lanes;
@@ -65,5 +66,7 @@ namespace JeepneyRush
         public void SpawnStation(GasStation station, float z) { if (Stations != null) Stations.Spawn(station, -z); }
 
         public void SpawnIntersection(Intersection x, float z) { if (Intersections != null) Intersections.Spawn(x, -z); }
+
+        public void SpawnPabili(PabiliStop stall, float z) { if (Pabili != null) Pabili.Spawn(stall, -z); }
     }
 }

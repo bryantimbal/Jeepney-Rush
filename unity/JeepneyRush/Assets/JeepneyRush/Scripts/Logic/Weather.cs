@@ -46,7 +46,7 @@ namespace JeepneyRush.Logic
             {
                 var prev = _spells[_spells.Count - 1].Kind;
                 // mostly fair weather: long dry spells, shorter rain, typhoons rare (likelier by the sea)
-                float typhoon = _plannedTo < TyphoonFrom ? 0 : _env == EnvironmentKind.Beach ? 0.5f : _env == EnvironmentKind.Mountain ? 0.4f : 0.3f;
+                float typhoon = _plannedTo < TyphoonFrom ? 0 : _env == EnvironmentKind.Beach ? 0.5f : _env == EnvironmentKind.Mountain || _env == EnvironmentKind.Bicol || _env == EnvironmentKind.Ilocos ? 0.4f : 0.3f;
                 WeatherKind k;
                 int guard = 0;
                 do k = _rng.Weighted(new (WeatherKind, float)[] { (WeatherKind.Clear, 3.2f), (WeatherKind.Rain, 1.1f), (WeatherKind.Typhoon, typhoon) });
@@ -305,9 +305,11 @@ namespace JeepneyRush.Logic
             // hill height (m) and bend amplitude (m) per route: Manila has flyovers and gentle
             // street bends, the province rolls, the coastal road winds along the shore
             // the mountain road climbs and winds the most (still ≤ 12% grade, checked by tests)
-            float hills = env == EnvironmentKind.Mountain ? 5f : env == EnvironmentKind.Provincial ? 6f : env == EnvironmentKind.Beach ? 4f
+            float hills = env == EnvironmentKind.Mountain ? 5f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? 6f : env == EnvironmentKind.Beach || env == EnvironmentKind.Ilocos ? 4f
+                : env == EnvironmentKind.Intramuros || env == EnvironmentKind.Quiapo ? 1.5f
                 : env == EnvironmentKind.Baguio ? 8f : env == EnvironmentKind.Cebu ? 4f : env == EnvironmentKind.Edsa ? 2.5f : 3f; // Baguio: steep city hills; EDSA: flyovers
-            float bends = env == EnvironmentKind.Manila ? 22f : env == EnvironmentKind.Provincial ? 34f : env == EnvironmentKind.Mountain ? 48f
+            float bends = env == EnvironmentKind.Manila || env == EnvironmentKind.Quiapo ? 22f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? 34f : env == EnvironmentKind.Mountain ? 48f
+                : env == EnvironmentKind.Intramuros ? 16f : env == EnvironmentKind.Ilocos ? 36f
                 : env == EnvironmentKind.Edsa ? 14f : env == EnvironmentKind.Cebu ? 26f : env == EnvironmentKind.Baguio ? 52f : 50f; // Baguio switchbacks, winding coastal road
             _h1 = hills * rng.Range(0.7f, 1f);
             _h2 = hills * rng.Range(0.3f, 0.5f);

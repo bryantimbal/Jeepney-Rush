@@ -75,21 +75,25 @@ namespace JeepneyRush
                 ? $"Next: {Career.Licenses[rank + 1].Name} at {Career.Licenses[rank + 1].StarsNeeded} stars (+{Career.Licenses[rank + 1].RewardCoins:N0} coins, +{Career.Licenses[rank + 1].RewardGems} gems)"
                 : "You are the HARI NG KALSADA. Get every star!";
             _careerList.Clear();
-            int chapter = -1;
-            for (int i = 0; i < Career.Shifts.Length; i++)
+            // grouped by license (shifts added later sit at the end of the list but show in their chapter)
+            for (int chapter = 0; chapter < Career.Licenses.Length; chapter++)
             {
-                var s = Career.Shifts[i];
-                if (s.Chapter != chapter)
+                bool header = false;
+                for (int i = 0; i < Career.Shifts.Length; i++)
                 {
-                    chapter = s.Chapter;
-                    bool open = rank >= chapter;
-                    var h = UiKit.Text(Career.Licenses[chapter].Name + (open ? "" : $"  ·  {Career.Licenses[chapter].StarsNeeded} STARS"), 32, open ? UiKit.Red : UiKit.Grey);
-                    h.style.unityTextAlign = TextAnchor.MiddleLeft;
-                    h.style.marginTop = 10;
-                    h.style.marginBottom = 6;
-                    _careerList.Add(h);
+                    if (Career.Shifts[i].Chapter != chapter) continue;
+                    if (!header)
+                    {
+                        header = true;
+                        bool open = rank >= chapter;
+                        var h = UiKit.Text(Career.Licenses[chapter].Name + (open ? "" : $"  ·  {Career.Licenses[chapter].StarsNeeded} STARS"), 32, open ? UiKit.Red : UiKit.Grey);
+                        h.style.unityTextAlign = TextAnchor.MiddleLeft;
+                        h.style.marginTop = 10;
+                        h.style.marginBottom = 6;
+                        _careerList.Add(h);
+                    }
+                    _careerList.Add(ShiftRow(i, d));
                 }
-                _careerList.Add(ShiftRow(i, d));
             }
         }
 

@@ -38,17 +38,18 @@ namespace JeepneyRush
             _ground = new GameObject("Walkers").transform; _ground.SetParent(transform, false);
             _sky = new GameObject("Birds").transform; _sky.SetParent(transform, false);
 
-            int people = env == EnvironmentKind.Fiesta ? 18 : env == EnvironmentKind.Manila ? 14 : env == EnvironmentKind.Edsa ? 12 : env == EnvironmentKind.Cebu ? 12
-                : env == EnvironmentKind.Baguio ? 9 : env == EnvironmentKind.Beach ? 7 : env == EnvironmentKind.Provincial ? 6 : 4;
+            int people = env == EnvironmentKind.Fiesta || env == EnvironmentKind.Quiapo ? 18 : env == EnvironmentKind.Manila ? 14 : env == EnvironmentKind.Edsa ? 12 : env == EnvironmentKind.Cebu ? 12
+                : env == EnvironmentKind.Intramuros ? 12 : env == EnvironmentKind.Baguio ? 9 : env == EnvironmentKind.Ilocos ? 8 : env == EnvironmentKind.Beach ? 7
+                : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? 6 : 4;
             for (int i = 0; i < people; i++) AddWalker(false, i);
             int dogs = env == EnvironmentKind.Edsa ? 0 : env == EnvironmentKind.Baguio ? 1 : 2;
             for (int i = 0; i < dogs; i++) AddWalker(true, i);
-            bool farm = env == EnvironmentKind.Provincial || env == EnvironmentKind.Mountain || env == EnvironmentKind.Beach;
+            bool farm = env == EnvironmentKind.Provincial || env == EnvironmentKind.Mountain || env == EnvironmentKind.Beach || env == EnvironmentKind.Bicol;
             if (farm) for (int i = 0; i < 3; i++) AddChicken(i);
 
             // birds: what flies depends on the route
-            string color = env == EnvironmentKind.Beach || env == EnvironmentKind.Cebu ? "#F2F2F2"      // gulls
-                : env == EnvironmentKind.Provincial ? "#FAFAFA"                                           // egrets (tagak)
+            string color = env == EnvironmentKind.Beach || env == EnvironmentKind.Cebu || env == EnvironmentKind.Ilocos ? "#F2F2F2" // gulls
+                : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? "#FAFAFA"          // egrets (tagak)
                 : env == EnvironmentKind.Mountain ? "#4A3B2E"                                             // hawk
                 : "#5E636E";                                                                              // pigeons / maya
             int flocks = env == EnvironmentKind.Edsa ? 1 : env == EnvironmentKind.Mountain ? 2 : env == EnvironmentKind.Beach || env == EnvironmentKind.Provincial ? 3 : 2;

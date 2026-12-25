@@ -20,6 +20,8 @@ namespace JeepneyRush.Logic.Geometry
                 int j = (i - MountainCity.TownVariants) % MountainCity.HighwayVariants;
                 return SceneryCities.BaguioHighway(seed, kind, j == 1 || j == 3);
             }
+            if (RouteSections.Has(env))
+                return SceneryRoutes.Build(env, RouteSections.VariantSection(env, i), RouteSections.Design(env, i), seed, RouteSections.Landmark(env, i));
             return Chunk(env, seed, i == 2 || i == 6, i == 4);
         }
 
@@ -107,7 +109,7 @@ namespace JeepneyRush.Logic.Geometry
             b.Pop();
         }
 
-        private static void SariSari(MeshBuilder b, GameRandom rng, float x, float z, float side)
+        internal static void SariSari(MeshBuilder b, GameRandom rng, float x, float z, float side)
         {
             b.Box("paint", rng.Pick(new[] { "#F4A261", "#E9C46A", "#90BE6D" }), 2.4f, 2.4f, 3f, x, SY + 1.2f, z);
             b.Box("paint", "#2F2A2A", 0.1f, 1.2f, 2.2f, x - side * 1.21f, SY + 1.3f, z);
@@ -121,7 +123,7 @@ namespace JeepneyRush.Logic.Geometry
                 new V2(u1, v0), new V2(u0, v0), new V2(u0, v1), new V2(u1, v1));
         }
 
-        private static void PowerPole(MeshBuilder b, GameRandom rng, float side)
+        internal static void PowerPole(MeshBuilder b, GameRandom rng, float side)
         {
             float px = side * (R + 0.8f);
             b.Cylinder("paint", "#8D7B68", 0.12f, 0.16f, 8, 6, px, SY + 4f, -L / 2 + 2);

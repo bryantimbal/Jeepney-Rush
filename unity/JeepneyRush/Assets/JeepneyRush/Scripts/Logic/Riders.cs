@@ -60,7 +60,9 @@ namespace JeepneyRush.Logic
         public static float Weight(RiderKind k, EnvironmentKind env, bool night, float balikbayanBoost = 1f)
         {
             bool city = env == EnvironmentKind.Manila || env == EnvironmentKind.Edsa || env == EnvironmentKind.Cebu;
-            bool town = env == EnvironmentKind.Provincial || env == EnvironmentKind.Fiesta || env == EnvironmentKind.Mountain || env == EnvironmentKind.Baguio;
+            if (env == EnvironmentKind.Intramuros) city = true;
+            bool town = env == EnvironmentKind.Provincial || env == EnvironmentKind.Fiesta || env == EnvironmentKind.Mountain || env == EnvironmentKind.Baguio
+                || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Bicol;
             switch (k)
             {
                 case RiderKind.Regular: return 50f;
@@ -70,7 +72,7 @@ namespace JeepneyRush.Logic
                 case RiderKind.Hurry: return city ? 12f : 6f;
                 case RiderKind.Drunk: return night ? 10f : 0f;
                 case RiderKind.Dodger: return 5f;
-                case RiderKind.Vendor: return town ? 9f : 5f;
+                case RiderKind.Vendor: return (town ? 9f : 5f) * RouteRules.BayongBoost(env); // Divisoria shoppers carry big bayongs
                 case RiderKind.Balikbayan: return 2f * Math.Max(0f, balikbayanBoost); // Airport Express: x2
                 default: return 0f;
             }

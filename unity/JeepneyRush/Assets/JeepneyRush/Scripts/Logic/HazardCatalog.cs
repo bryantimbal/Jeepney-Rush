@@ -16,6 +16,13 @@ namespace JeepneyRush.Logic
         StrayDog, Basketball,                     // soft: drive over = a scare, not a crash
         BalutVendor,                              // night vendor (honk: steps aside)
         RivalJeepney,                             // agawan ng pasahero: races you to a PARA stop
+        // newer routes (appended: existing values never change)
+        Kalesa, Kariton,                          // slow movers: horse carriage (Intramuros, Vigan), market pushcart (Divisoria)
+        Crowd,                                    // people crossing (Quiapo): wait and they clear the lane
+        MarketStall,                              // Divisoria stall spilling into the curb lane (solid)
+        SandPatch,                                // Paoay: drifted sand on the road (soft, slippery)
+        FallenTree, Yero,                         // typhoon: a tree across a lane (solid), a loose roof sheet (soft, scrapes)
+        DragonDance,                              // Chinese New Year in Binondo: slow, follow it
     }
 
     public readonly struct HazardDef
@@ -83,6 +90,14 @@ namespace JeepneyRush.Logic
                 case HazardKind.StrayDog: return new HazardDef(0.45f, 0.6f, 0.6f, true);
                 case HazardKind.Basketball: return new HazardDef(0.25f, 0.25f, 0.5f, true);
                 case HazardKind.RivalJeepney: return new HazardDef(1.05f, 3.1f, 2.7f, false, 6f, 14f);
+                case HazardKind.Kalesa: return new HazardDef(0.8f, 2.4f, 2.5f, false, 2.2f, 3.0f);
+                case HazardKind.Kariton: return new HazardDef(0.7f, 1.3f, 1.9f, false, 1.0f, 1.5f);
+                case HazardKind.Crowd: return new HazardDef(1.2f, 0.8f, 1.8f, false);
+                case HazardKind.MarketStall: return new HazardDef(1.15f, 1.6f, 2.6f, false);
+                case HazardKind.SandPatch: return new HazardDef(1.4f, 3.4f, 0.3f, true);
+                case HazardKind.FallenTree: return new HazardDef(1.4f, 0.9f, 1.6f, false);
+                case HazardKind.Yero: return new HazardDef(0.9f, 0.7f, 0.4f, true);
+                case HazardKind.DragonDance: return new HazardDef(1.0f, 4.2f, 2.4f, false, 1.6f, 2.2f);
                 default: return new HazardDef(1, 1, 1, false);
             }
         }
@@ -92,7 +107,8 @@ namespace JeepneyRush.Logic
         public static bool IsFlood(HazardKind k) => k == HazardKind.FloodPuddle || k == HazardKind.FloodWide;
         public static bool IsMud(HazardKind k) => k == HazardKind.MudPatch;
         /// <summary>Slow movers that a honk sends off the road (onto the sidewalk).</summary>
-        public static bool StepsAsideOnHorn(HazardKind k) => k == HazardKind.TahoVendor || k == HazardKind.Pedicab || k == HazardKind.BalutVendor;
+        public static bool StepsAsideOnHorn(HazardKind k) => k == HazardKind.TahoVendor || k == HazardKind.Pedicab || k == HazardKind.BalutVendor || k == HazardKind.Kalesa || k == HazardKind.Kariton;
+        public static bool IsSand(HazardKind k) => k == HazardKind.SandPatch;
         public static bool IsRoadEvent(HazardKind k) => k >= HazardKind.TahoVendor;
     }
 }

@@ -96,8 +96,12 @@ namespace JeepneyRush
         public static Model StopArrowCb(bool drop) => Get(drop ? "arrow_drop_cb" : "arrow_pick_cb", () => PropBuilder.StopArrowCb(drop));
         public static Model Zone(float w, float l) => Get($"zone{w}x{l}", () => PropBuilder.ParaZone(w, l));
         public static Model Chunk(int i) => Chunk(EnvironmentKind.Manila, i);
-        public static Model Chunk(EnvironmentKind env, int i) =>
-            Get($"chunk_{env}_{i}", () => SceneryProvinces.ChunkVariant(env, i));
+        public static Model Chunk(EnvironmentKind env, int i)
+        {
+            // newer routes keep several segments per design (see RouteSections.Pool): they share one mesh
+            if (RouteSections.Has(env)) i = RouteSections.Canonical(env, i);
+            return Get($"chunk_{env}_{i}", () => SceneryProvinces.ChunkVariant(env, i));
+        }
         /// <summary>
         /// A chunk cut into <paramref name="count"/> pieces along Z (for roads with tight
         /// bends, see <see cref="SlicedSegment"/>). Each piece is centred on its own middle.
@@ -130,7 +134,7 @@ namespace JeepneyRush
         }
         public const int ChunkVariants = 8;
         /// <summary>Scenery variants a route builds (Baguio: town slices plus highway slices, see MountainCity).</summary>
-        public static int VariantsFor(EnvironmentKind env) => MountainCity.Has(env) ? MountainCity.Variants : ChunkVariants;
+        public static int VariantsFor(EnvironmentKind env) => MountainCity.Has(env) ? MountainCity.Variants : RouteSections.Has(env) ? RouteSections.Variants(env) : ChunkVariants;
         /// <summary>
         /// Baguio passing zone: asphalt-coloured patches over the right-hand yellow line every 6 m,
         /// so the solid double yellow reads as "broken on your side" (sliced like the scenery).
@@ -178,6 +182,13 @@ namespace JeepneyRush
                 case HazardKind.StalledJeepney: return 3;
                 case HazardKind.StrayDog: return 4;
                 case HazardKind.RivalJeepney: return RivalLiveries.Length;
+                case HazardKind.Kalesa: return 3;
+                case HazardKind.Kariton: return 3;
+                case HazardKind.Crowd: return 3;
+                case HazardKind.MarketStall: return 3;
+                case HazardKind.SandPatch: return 2;
+                case HazardKind.FallenTree: return 2;
+                case HazardKind.Yero: return 2;
                 default: return 1;
             }
         }
@@ -228,6 +239,14 @@ namespace JeepneyRush
                 case HazardKind.StalledJeepney: return Get("ev_stalled" + v, () => EventBuilder.StalledJeepney(v));
                 case HazardKind.StrayDog: return Get("ev_dog" + v, () => EventBuilder.StrayDog(v));
                 case HazardKind.Basketball: return Get("ev_ball", EventBuilder.Basketball);
+                case HazardKind.Kalesa: return Get("ev_kalesa" + v, () => RouteProps.Kalesa(v));
+                case HazardKind.Kariton: return Get("ev_kariton" + v, () => RouteProps.Kariton(v));
+                case HazardKind.Crowd: return Get("ev_crowd" + v, () => RouteProps.Crowd(v));
+                case HazardKind.MarketStall: return Get("ev_stall" + v, () => RouteProps.MarketStall(v));
+                case HazardKind.SandPatch: return Get("ev_sand" + v, () => RouteProps.SandPatch(v));
+                case HazardKind.FallenTree: return Get("ev_tree" + v, () => RouteProps.FallenTree(v));
+                case HazardKind.Yero: return Get("ev_yero" + v, () => RouteProps.Yero(v));
+                case HazardKind.DragonDance: return Get("ev_dragon", RouteProps.DragonDance);
             }
             return Get("cone", VehicleBuilder.Cone);
         }
@@ -244,7 +263,7 @@ namespace JeepneyRush
 
         public static void WarmUpScenery(EnvironmentKind env = EnvironmentKind.Manila)
         {
-            if (!Environments.SlicedScenery(env)) for (int i = 0; i < ChunkVariants; i++) Chunk(env, i);
+            if (!Environments.SlicedScenery(env)) for (int i = 0; i < VariantsFor(env); i++) Chunk(env, i);
             foreach (PowerUpKind k in System.Enum.GetValues(typeof(PowerUpKind))) PowerUp(k);
             Shed();
             StopArrow(true);

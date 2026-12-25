@@ -23,23 +23,46 @@ namespace JeepneyRush.Tests
             return r;
         }
 
+        private const int LegacyShifts = 20;
+
+        [Test]
+        public void LaterShiftsUnlockByLicenseAlone()
+        {
+            var masks = new int[Career.Shifts.Length];
+            for (int i = LegacyShifts; i < Career.Shifts.Length; i++)
+            {
+                int stars = Career.Licenses[Career.Shifts[i].Chapter].StarsNeeded;
+                // give exactly the license's stars on other shifts: the new shift must open with no star on idx i-1
+                var m = new int[Career.Shifts.Length];
+                int left = stars;
+                for (int k = 0; k < LegacyShifts && left > 0; k++) { m[k] = 7; left -= 3; }
+                Assert.IsTrue(Career.IsUnlocked(i, m) || Career.RankFor(Career.TotalStars(m)) < Career.Shifts[i].Chapter, Career.Shifts[i].Id);
+            }
+        }
+
         [Test]
         public void ShiftsAreWellFormed()
         {
             var ids = new HashSet<string>();
-            int prevChapter = 0;
-            foreach (var s in Career.Shifts)
+            int prevChapter = 0, maxChapter = 0;
+            for (int i = 0; i < Career.Shifts.Length; i++)
             {
+                var s = Career.Shifts[i];
                 Assert.IsTrue(ids.Add(s.Id), "unique id " + s.Id);
                 Assert.That(s.Id.Length, Is.LessThanOrEqualTo(16));
-                Assert.That(s.Chapter, Is.InRange(prevChapter, prevChapter + 1), "chapters in order");
+                // the first 20 shifts go chapter by chapter; shifts added later sit at the end (indexes never
+                // move) and each opens with its license alone (its chapter differs from the shift before it)
+                if (i < LegacyShifts) Assert.That(s.Chapter, Is.InRange(prevChapter, prevChapter + 1), "chapters in order");
+                else Assert.AreNotEqual(Career.Shifts[i - 1].Chapter, s.Chapter, s.Id + ": a later shift must not chain onto the one before it");
+                Assert.That(s.Chapter, Is.InRange(0, Career.Licenses.Length - 1));
                 prevChapter = s.Chapter;
+                maxChapter = System.Math.Max(maxChapter, s.Chapter);
                 Assert.Greater(s.Length, 0);
                 Assert.Greater(s.Boundary, 0);
                 // the boundary must be collectable on that distance (the server clamps coins to this bound)
                 Assert.Less(s.Boundary, RunBounds.MaxCoins(s.Length, 0), s.Id);
             }
-            Assert.AreEqual(Career.Licenses.Length - 1, prevChapter, "one chapter per license");
+            Assert.AreEqual(Career.Licenses.Length - 1, maxChapter, "one chapter per license");
             for (int i = 1; i < Career.Licenses.Length; i++)
             {
                 Assert.Greater(Career.Licenses[i].StarsNeeded, Career.Licenses[i - 1].StarsNeeded);

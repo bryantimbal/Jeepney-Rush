@@ -22,6 +22,20 @@ namespace JeepneyRush.Logic.Geometry
         public void Push(V3 origin, Rot rot, float scale = 1f) => _frames.Push(new Frame { Origin = origin, Rot = rot, Scale = scale });
         public void Pop() => _frames.Pop();
 
+        /// <summary>Copies a finished model into this one, placed at <paramref name="at"/>, turned by <paramref name="rot"/> and scaled (positive scale keeps the winding).</summary>
+        public void Append(MeshData src, V3 at, Rot rot, float scale = 1f)
+        {
+            Push(at, rot, scale);
+            int baseIndex = Data.Positions.Count;
+            for (int i = 0; i < src.Positions.Count; i++) Vert(TP(src.Positions[i]), TN(src.Normals[i]), src.Uvs[i]);
+            for (int k = 0; k < src.SubmeshKeys.Count; k++)
+            {
+                var idx = Data.Submesh(src.SubmeshKeys[k]);
+                foreach (int i in src.SubmeshIndices[k]) idx.Add(i + baseIndex);
+            }
+            Pop();
+        }
+
         private V3 TP(V3 p)
         {
             foreach (var f in _frames) p = f.Origin + f.Rot.Apply(p * f.Scale);

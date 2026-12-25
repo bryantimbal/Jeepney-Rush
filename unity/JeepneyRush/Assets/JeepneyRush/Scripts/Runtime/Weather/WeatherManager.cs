@@ -48,6 +48,9 @@ namespace JeepneyRush
         private WeatherKind _shownKind = (WeatherKind)(-1);
 
         public float Wetness { get; private set; }
+        /// <summary>Mayon ashfall density 0..1 (Bicol), set by the session: grey haze, visibility down to ~90 m.</summary>
+        public float Ash;
+        private static readonly Color AshFog = new Color(0.62f, 0.6f, 0.57f);
         public WeatherKind Kind { get; private set; }
         public WeatherSchedule Schedule => _schedule;
 
@@ -278,11 +281,13 @@ namespace JeepneyRush
             fog = Color.Lerp(fog, DuskFog, du * 0.5f);
             float mist = FogDensity;
             fog = Color.Lerp(fog, MistFog, mist * (1f - k * 0.5f));
+            fog = Color.Lerp(fog, AshFog, Mathf.Clamp01(Ash) * 0.85f);
             RenderSettings.fogColor = Color.Lerp(fog, NightFog, n * (1f - mist * 0.35f)); // mist glows a little in the headlights
             float start = Mathf.Lerp(Mathf.Lerp(_baseFogStart, 35f, k), 30f, n * 0.6f);
             float end = Mathf.Lerp(Mathf.Lerp(_baseFogEnd, 150f, k), 150f, n);
             RenderSettings.fogStartDistance = Mathf.Lerp(start, 8f, mist);
-            RenderSettings.fogEndDistance = Mathf.Min(end, FogBanks.FogEnd(end, mist));
+            RenderSettings.fogEndDistance = Mathf.Min(Mathf.Min(end, FogBanks.FogEnd(end, mist)), AshfallBanks.FogEnd(end, Ash));
+            if (Ash > 0.01f) RenderSettings.fogStartDistance = Mathf.Min(RenderSettings.fogStartDistance, Mathf.Lerp(start, 12f, Ash));
             float dark = Mathf.Lerp(1f, 0.55f, k) * Mathf.Lerp(1f, 0.3f, n);
             var nightTint = Color.Lerp(Color.white, new Color(0.62f, 0.72f, 1f), n);
             RenderSettings.ambientSkyColor = Color.Lerp(_baseAmbSky * dark * nightTint, Color.white, flash);

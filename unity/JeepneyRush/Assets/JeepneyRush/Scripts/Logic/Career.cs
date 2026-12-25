@@ -120,6 +120,15 @@ namespace JeepneyRush.Logic
               "Ang buong EDSA. Ipakita mo kung sino ang hari."),
             S("c5s4", 4, "Hari ng Kalsada", EnvironmentKind.Fiesta, "SIMBAHAN", "PLAZUELA", 5400, 250, ShiftGoal.Deliveries, 25,
               "Huling biyahe. Buong bayan nanonood. Arangkada, Hari!"),
+            // ---- newer routes (appended, each the first of its chapter's chain: indexes never move)
+            S("c2s5", 1, "Siksikan sa Divisoria", EnvironmentKind.Quiapo, "QUIAPO CHURCH", "TUTUBAN", 2100, 70, ShiftGoal.Passengers, 14,
+              "Quiapo hanggang Divisoria. Puno ng tao, puno ng karitons. Hintuan mo ang tumatawid!"),
+            S("c3s5", 2, "Kalesa at Hopia", EnvironmentKind.Intramuros, "FORT SANTIAGO", "ONGPIN", 3000, 115, ShiftGoal.MaxHits, 1,
+              "Bato-bato sa Intramuros, siksikan sa Binondo. Dahan-dahan, mabait sa kalesa."),
+            S("c4s5", 3, "Tanaw ang Mayon", EnvironmentKind.Bicol, "LEGAZPI", "CAGSAWA", 3700, 150, ShiftGoal.Deliveries, 14,
+              "Bicol na tayo! Huwag hihinto sa lahar channel, at bumili ng pili para sa amo."),
+            S("c5s5", 4, "Ilocos Road Trip", EnvironmentKind.Ilocos, "CRISOLOGO", "BANGUI", 5200, 240, ShiftGoal.CleanDistance, 2200,
+              "Vigan hanggang Bangui. Bawal busina sa Vigan, madulas sa buhangin, malakas ang hangin sa dulo."),
         };
 
         private static CareerShift S(string id, int ch, string title, EnvironmentKind env, string from, string to, int len, int boundary, ShiftGoal goal, int target, string intro) =>

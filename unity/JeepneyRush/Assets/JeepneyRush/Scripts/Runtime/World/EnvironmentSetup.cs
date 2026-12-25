@@ -64,9 +64,12 @@ namespace JeepneyRush
                 : env == JeepneyRush.Logic.EnvironmentKind.Mountain ? new Color(0.76f, 0.82f, 0.82f)  // cool highland mist
                 : env == JeepneyRush.Logic.EnvironmentKind.Baguio ? new Color(0.8f, 0.84f, 0.86f)     // Baguio fog
                 : env == JeepneyRush.Logic.EnvironmentKind.Edsa ? new Color(0.93f, 0.84f, 0.76f)      // smoggy city haze
+                : env == JeepneyRush.Logic.EnvironmentKind.Bicol ? new Color(0.76f, 0.88f, 0.95f)     // clear sky over Mayon
+                : env == JeepneyRush.Logic.EnvironmentKind.Ilocos ? new Color(0.86f, 0.9f, 0.92f)     // salt haze from the West Philippine Sea
+                : env == JeepneyRush.Logic.EnvironmentKind.Intramuros ? new Color(0.95f, 0.88f, 0.78f)
                 : Fog;
             RenderSettings.fogColor = fog;
-            if (env != JeepneyRush.Logic.EnvironmentKind.Manila && env != JeepneyRush.Logic.EnvironmentKind.Edsa) RenderSettings.ambientEquatorColor = new Color(0.8f, 0.86f, 0.88f);
+            if (env != JeepneyRush.Logic.EnvironmentKind.Manila && env != JeepneyRush.Logic.EnvironmentKind.Edsa && env != JeepneyRush.Logic.EnvironmentKind.Quiapo && env != JeepneyRush.Logic.EnvironmentKind.Intramuros) RenderSettings.ambientEquatorColor = new Color(0.8f, 0.86f, 0.88f);
             bool mountain = env == JeepneyRush.Logic.EnvironmentKind.Mountain;
             bool baguio = env == JeepneyRush.Logic.EnvironmentKind.Baguio;
             RenderSettings.fogStartDistance = baguio ? 32f : mountain ? 45f : 70f;   // mist rolling through the pines

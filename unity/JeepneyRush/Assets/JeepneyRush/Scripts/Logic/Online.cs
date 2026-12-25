@@ -28,7 +28,7 @@ namespace JeepneyRush.Logic
         {
             var rng = new GameRandom(dayKey * 31 + 7);
             int seed = 1 + (int)(rng.Next() * 2147483000.0);
-            var env = (EnvironmentKind)rng.Int(0, Environments.All.Length - 1);
+            var env = (EnvironmentKind)rng.Int(0, Environments.DailyRoutes - 1); // the original routes only (older app versions play it too)
             return new DailyChallenge { DayKey = dayKey, Seed = seed, Environment = env };
         }
 

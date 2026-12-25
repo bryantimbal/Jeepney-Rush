@@ -40,6 +40,10 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Cebu: return ("COLON", "IT PARK");
                 case EnvironmentKind.Baguio: return ("SESSION RD", "MINES VIEW");
                 case EnvironmentKind.Fiesta: return ("SIMBAHAN", "PLAZA");
+                case EnvironmentKind.Intramuros: return ("INTRAMUROS", "BINONDO");
+                case EnvironmentKind.Ilocos: return ("VIGAN", "BANGUI");
+                case EnvironmentKind.Quiapo: return ("QUIAPO", "DIVISORIA");
+                case EnvironmentKind.Bicol: return ("LEGAZPI", "DARAGA");
                 default: return ("TERMINAL", "BAYAN");
             }
         }

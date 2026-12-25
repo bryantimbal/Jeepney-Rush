@@ -65,8 +65,8 @@ namespace JeepneyRush
                     _albumBody.Add(UiKit.Button($"CLAIM SET · {Album.SetCoins} COINS + {Album.SetGems} GEMS", () => AlbumProgress.ClaimSet(set, (ok, msg, _) =>
                         { Toast(ok ? "Set complete!" : msg); if (ok) Services.Audio.Play(Logic.Audio.Sfx.Purchase); RefreshMenuTop(); OpenAlbum(); }), UiKit.Yellow, UiKit.Ink, 28, 90));
             }
-            if (!sets.Contains(Album.Routes) && have.Count >= Album.Count)
-                _albumBody.Add(UiKit.Button($"WHOLE ALBUM! CLAIM {Album.AlbumGems} GEMS", () => AlbumProgress.ClaimSet(Album.Routes, (ok, msg, _) =>
+            if (!sets.Contains(Album.WholeAlbumSet) && have.Count >= Album.Count)
+                _albumBody.Add(UiKit.Button($"WHOLE ALBUM! CLAIM {Album.AlbumGems} GEMS", () => AlbumProgress.ClaimSet(Album.WholeAlbumSet, (ok, msg, _) =>
                     { Toast(ok ? "Kumpleto ang album!" : msg); RefreshMenuTop(); OpenAlbum(); }), UiKit.Hex("#C8102E"), Color.white, 32, 100));
         }
     }

@@ -55,6 +55,8 @@ namespace JeepneyRush.Tests
             public void SpawnGem(int lane, float z) { Gems++; }
             public void SpawnParol(int lane, float z) { }
             public void SpawnPostcard(int lane, float z) { }
+            public void SpawnPabili(PabiliStop stall, float z) { Pabili.Add(stall); }
+            public readonly List<PabiliStop> Pabili = new List<PabiliStop>();
             public readonly List<(GasStation station, float z)> Stations = new List<(GasStation, float)>();
             public void SpawnStation(GasStation station, float z) => Stations.Add((station, z));
             public readonly List<(Intersection x, float z)> Crossings = new List<(Intersection, float)>();

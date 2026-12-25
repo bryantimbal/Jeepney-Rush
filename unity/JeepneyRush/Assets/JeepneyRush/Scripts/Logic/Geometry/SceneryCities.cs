@@ -41,7 +41,7 @@ namespace JeepneyRush.Logic.Geometry
             foreach (float wz in new[] { -3.6f, 3.6f }) foreach (float wx in new[] { -1.15f, 1.15f }) b.CylinderX("paint", "#18181C", 0.5f, 0.35f, 10, x + wx, SY + 0.5f, z + wz);
         }
 
-        private static void Pedestrians(MeshBuilder b, GameRandom rng, float side, float x0, float x1, int max)
+        internal static void Pedestrians(MeshBuilder b, GameRandom rng, float side, float x0, float x1, int max)
         {
             int n = rng.Int(0, max);
             for (int i = 0; i < n; i++)
@@ -595,7 +595,7 @@ namespace JeepneyRush.Logic.Geometry
         }
 
         /// <summary>Bahay na bato: stone ground floor, overhanging painted wooden upper floor with capiz windows and a tiled roof.</summary>
-        private static void BahayNaBato(MeshBuilder b, GameRandom rng, float side, float z, float w)
+        internal static void BahayNaBato(MeshBuilder b, GameRandom rng, float side, float z, float w, bool bunting = true)
         {
             float d = rng.Range(8f, 10f), cx = side * (BL + d / 2);
             string stone = rng.Pick(new[] { "#B89B7A", "#A88B6C", "#C7AE8E" });
@@ -613,7 +613,7 @@ namespace JeepneyRush.Logic.Geometry
             b.Box("paint", "#A4442B", d + 1.6f, 0.4f, w + 0.4f, cx - side * 0.4f, SY + 6.4f, z);                // tiled roof eave
             b.Cylinder("paint", "#8E3B24", 0f, (w + 0.4f) * 0.72f, 2.2f, 4, cx, SY + 7.7f, z, new Rot(0, (float)(Math.PI / 4), 0));
             // fiesta bunting draped along the balcony
-            for (float bz = z - w / 2 + 0.6f; bz < z + w / 2 - 0.4f; bz += 1.2f)
+            if (bunting) for (float bz = z - w / 2 + 0.6f; bz < z + w / 2 - 0.4f; bz += 1.2f)
                 b.Box("paint", Bunting[rng.Int(0, Bunting.Length - 1)], 0.04f, 0.3f, 0.3f, side * (BL - 0.86f), SY + 3.3f, bz, new Rot((float)(Math.PI / 4), 0, 0));
         }
 

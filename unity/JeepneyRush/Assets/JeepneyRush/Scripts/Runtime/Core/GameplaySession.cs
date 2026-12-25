@@ -257,6 +257,10 @@ namespace JeepneyRush
             // Christmas decorations over the road (Paskong Pasada)
             _decor = GetOrAdd<FestiveDecor>(Child("FestiveDecor"));
             _bender.AddRoot(_decor.transform);
+            // PABILI stalls (newer routes): a rider asks you to stop and buy hopia, empanada, pili…
+            _pabili = GetOrAdd<PabiliManager>(Child("Pabili"));
+            _spawner.Pabili = _pabili;
+            _bender.AddRoot(_pabili.transform);
             foreach (var root in new[] { _traffic.transform, _obstacles.transform, _coins.transform, _passengers.transform, _powerUps.transform, _enforcer.transform, _stations.transform, _crossings.transform, _road.SegmentRoot })
                 _bender.AddRoot(root);
             _weather = GetOrAdd<WeatherManager>(Child("Weather"));
@@ -360,6 +364,8 @@ namespace JeepneyRush
             _crossings.Clear();
             _crossings.Init(_cfg, _env);
             _coins.Clear();
+            _pabili.Clear();
+            _pabili.Init(_cfg);
             _traffic.Init(_cfg, _rng);
             _obstacles.Init(_cfg, _rng);
             _coins.Init(_cfg);
@@ -424,6 +430,7 @@ namespace JeepneyRush
             SetupBaguio();
             SetupFever();
             SetupAgawan();
+            SetupRoutes();
             _contract.Reset(); _stopsServed = 0; _contractHudT = 0; _contractFailShown = false;
             Services.Audio.SetRadio(Services.Save.Data.radioStation, false); // the station plays when the run starts
             _radioT = 6f;
@@ -539,6 +546,7 @@ namespace JeepneyRush
             if (_dodgerT > 0 && !_dying) CatchDodger();
             if (_walkOn && _walk.Honked()) WalkStepDone();
             if (_dying || _traffic == null || Services.Game.State != GameState.Playing) return;
+            if (RudeHorn()) return; // heritage zone / people crossing: nobody makes way for a rude horn
             var car = _traffic.Honk(_player.Lanes.X, _speed);
             if (car != null && _rng.Chance(0.6))
             {
@@ -752,7 +760,7 @@ namespace JeepneyRush
             {
                 // real brakes: decelerate to a complete stop and hold it (never reverses by itself).
                 // PARA assist: inside a stop box or on the gas pad, the jeepney always stops before the far line
-                float decel = _cfg.brakeDecel;
+                float decel = _cfg.brakeDecel * _brakeGrip; // ash or sand under the tyres: longer stops
                 if (_speed > 0f && ParaBox(out float zz, out float zl))
                 {
                     decel = StopRules.AssistDecel(_speed, zz, zl, _cfg);
@@ -773,7 +781,8 @@ namespace JeepneyRush
             else
             {
                 if (_speed < 0) _speed = Mathf.MoveTowards(_speed, 0f, _cfg.brakeDecel * dt); // stop reversing first
-                float target = _difficulty.BaseSpeed * _jamCap * _hill * _player.SpeedMultiplier * pu.SpeedMultiplier * (0.35f + 0.65f * intro);
+                float target = _difficulty.BaseSpeed * _jamCap * _hill * _player.SpeedMultiplier * pu.SpeedMultiplier * (0.35f + 0.65f * intro)
+                    * _routeSpeed; // wind (Bangui tailwind / headwind, typhoon gusts): speed only, never steering
                 float accel = _player.Braking ? 5f : gasHeld || pu.IsActive(PowerUpKind.Turbo) ? 3f : 2f;
                 _speed = Mathf.Lerp(_speed, target, 1f - Mathf.Exp(-dt * accel));
             }
@@ -818,6 +827,7 @@ namespace JeepneyRush
             float grade = RoadCurve.PlayerGrade, drag = Environments.UphillDrag(_env);
             _hill = Mathf.MoveTowards(_hill, HillTarget(grade, drag), dt * 0.25f);
             TickBaguio(dt, grade); // Baguio: hairpins, downhill push, engine strain, regen
+            TickRoutes(dt, wet);   // Intramuros, Ilocos, Quiapo, Bicol + Signal #3 typhoon
             if (drag > 0 && !_dying)
             {
                 if (grade > HillRules.WarnGrade && !_climbWarned) { _climbWarned = true; Services.UI.Float("PAAKYAT! MABIGAT ANG ARANGKADA", UIManager.FloatKind.Info); }
@@ -866,7 +876,8 @@ namespace JeepneyRush
             _passengers.Route.FareMultiplier = pu.FareMultiplier * _rating.FareMultiplier * GameModes.FareFactor(Mode) // good drivers get better tips; night fares pay more
                 * JeepneyPerks.FareFactor(JeepneyCatalog.Get(RunJeepney), _passengers.Route.Night) // Night Owl: +10 % after dark
                 * (DriverStyle.HasKonduktor(Services.Save.Data) ? 1f + DriverStyle.KonduktorFare : 1f) // the konduktor collects every fare
-                * _fever.Multiplier; // Pasada Fever: x2 fares
+                * _fever.Multiplier // Pasada Fever: x2 fares
+                * TyphoonFareFactor; // Signal #3: evacuees ride free (BAYANI coins instead)
             if (!_dying) UpdateRiders(dt);
             if (!_dying) UpdateContract(dt);
             UpdateRadio(dt);
@@ -880,6 +891,7 @@ namespace JeepneyRush
             _obstacles.Tick(dt, _speed);
             _coins.Tick(dt, _speed);
             _decor.Tick(dt, _speed);
+            _pabili.Tick(dt, _speed);
             _passengers.Tick(dt, _speed);
             _powerUps.Tick(dt, _speed);
             _enforcer.Tick(dt, _speed);
@@ -919,6 +931,8 @@ namespace JeepneyRush
                 Services.UI.SetEnforcerBanner("LAGPAS SA PARA! SHIFT TO R + GAS");
             else if (next != null && nextZ > 0 && nextZ < 70f && _route_HasBusiness(next))
                 Services.UI.SetEnforcerBanner($"PARA ZONE {Mathf.CeilToInt(nextZ)} m · BRAKE TO STOP");
+            else if (RouteBanner(out string routeLine))
+                Services.UI.SetEnforcerBanner(routeLine);
             else if (hump > 0 && hump < 75f)
                 Services.UI.SetEnforcerBanner($"HUMP AHEAD · BRAKE! {Mathf.CeilToInt(hump)} m");
             else Services.UI.SetEnforcerBanner(null);
@@ -989,6 +1003,7 @@ namespace JeepneyRush
         {
             h.Hit = true;
             var pos = _player.transform.position;
+            if (RouteSoftHazard(h)) return; // drifted sand, flying yero
             if (h.Kind == HazardKind.StrayDog || h.Kind == HazardKind.Basketball)
             {
                 // the dog leaps clear (never hurt); the ball bounces off down the road
@@ -1829,6 +1844,7 @@ namespace JeepneyRush
             }
             if (r.Boarded > 0)
             {
+                TyphoonBoarded(r.Boarded);
                 if (r.Alighted == 0) Services.UI.Float($"+{r.Boarded} SAKAY!", UIManager.FloatKind.Good);
                 if (r.Boarder != RiderKind.Regular)
                 {

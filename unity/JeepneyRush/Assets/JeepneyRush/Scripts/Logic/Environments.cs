@@ -3,7 +3,8 @@ using System.Collections.Generic;
 
 namespace JeepneyRush.Logic
 {
-    public enum EnvironmentKind { Manila, Provincial, Beach, Mountain, Edsa, Cebu, Baguio, Fiesta }
+    /// <summary>Routes. Saved games, the server and ghosts store these numbers: only ever append.</summary>
+    public enum EnvironmentKind { Manila, Provincial, Beach, Mountain, Edsa, Cebu, Baguio, Fiesta, Intramuros, Ilocos, Quiapo, Bicol }
 
     /// <summary>Route definitions: unlock rules, stop names and traffic mix per environment.</summary>
     public static class Environments
@@ -27,7 +28,18 @@ namespace JeepneyRush.Logic
             new Def { Kind = EnvironmentKind.Cebu, Name = "Cebu City", Tagline = "Downtown Colon, IT Park towers, the sea and the mountains.", UnlockDistance = 3200 },
             new Def { Kind = EnvironmentKind.Baguio, Name = "Baguio", Tagline = "Pine trees, fog, steep hills and Session Road.", UnlockDistance = 5000 },
             new Def { Kind = EnvironmentKind.Fiesta, Name = "Fiesta Town", Tagline = "Banderitas, parade floats, brass bands and crowded streets.", UnlockDistance = 2200 },
+            new Def { Kind = EnvironmentKind.Intramuros, Name = "Intramuros & Binondo", Tagline = "Cobblestones, kalesas, the old walled city and Chinatown.", UnlockDistance = 2800 },
+            new Def { Kind = EnvironmentKind.Ilocos, Name = "Ilocos Road Trip", Tagline = "Vigan's heritage streets, the Paoay dunes and the Bangui windmills.", UnlockDistance = 5600 },
+            new Def { Kind = EnvironmentKind.Quiapo, Name = "Quiapo & Divisoria", Tagline = "The busiest market streets: crowds, karitons and rival jeepneys.", UnlockDistance = 1500 },
+            new Def { Kind = EnvironmentKind.Bicol, Name = "Bicol Mayon Loop", Tagline = "Mayon Volcano, lahar channels, pili and Bicol Express.", UnlockDistance = 3600 },
         };
+
+        /// <summary>
+        /// Routes the daily challenge picks from. Fixed at the original eight: older app versions
+        /// (which don't have the newer routes) must still be able to play every daily challenge,
+        /// and the server picks the same way (jr_private.daily_challenge).
+        /// </summary>
+        public const int DailyRoutes = 8;
 
         public static Def Get(EnvironmentKind k) => All[(int)k];
 
@@ -36,7 +48,8 @@ namespace JeepneyRush.Logic
         /// <summary>How much traffic the route has (multiplies the vehicle patterns).</summary>
         public static float TrafficDensity(EnvironmentKind k) =>
             k == EnvironmentKind.Mountain ? 0.3f : k == EnvironmentKind.Edsa ? 1.9f : k == EnvironmentKind.Cebu ? 1.15f : k == EnvironmentKind.Baguio ? 0.8f
-            : k == EnvironmentKind.Fiesta ? 1.2f : k == EnvironmentKind.Manila ? 1.3f : 1f;
+            : k == EnvironmentKind.Fiesta ? 1.2f : k == EnvironmentKind.Manila ? 1.3f : k == EnvironmentKind.Quiapo ? 1.25f
+            : k == EnvironmentKind.Intramuros ? 0.75f : k == EnvironmentKind.Ilocos ? 0.7f : k == EnvironmentKind.Bicol ? 0.85f : 1f;
         /// <summary>Chance of an extra vehicle between two rows (busy city roads: Manila streets, EDSA).</summary>
         public static float ExtraTrafficChance(EnvironmentKind k) => k == EnvironmentKind.Edsa ? 0.6f : k == EnvironmentKind.Manila ? 0.55f : 0f;
         /// <summary>Rows come closer together on the busiest city roads (never below the reaction-time gap).</summary>
@@ -47,14 +60,24 @@ namespace JeepneyRush.Logic
         /// Two-way roads: the left lane (0) carries oncoming traffic (provincial and coastal highways,
         /// and the mountain road, where it is the only other lane).
         /// </summary>
-        public static bool TwoWay(EnvironmentKind k) => k == EnvironmentKind.Provincial || k == EnvironmentKind.Beach || k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio;
+        public static bool TwoWay(EnvironmentKind k) => k == EnvironmentKind.Provincial || k == EnvironmentKind.Beach || k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio
+            || k == EnvironmentKind.Ilocos || k == EnvironmentKind.Bicol;
         /// <summary>
         /// Lanes on the route. The mountain zigzag is a true two-lane road (one lane each way, like the
         /// Halsema): passing a slow truck means pulling into the oncoming lane.
         /// </summary>
-        public static int LaneCount(EnvironmentKind k, int normal = 3) => k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio ? 2 : normal; // Baguio: narrow two-way mountain city road
-        /// <summary>Lane width (m): the two mountain lanes are wider, with paved shoulders outside them.</summary>
-        public static float LaneSpacing(EnvironmentKind k, float normal) => k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio ? 3.6f : normal;
+        public static int LaneCount(EnvironmentKind k, int normal = 3) => TwoLane(k) ? 2 : normal; // Baguio: narrow two-way mountain city road
+        /// <summary>
+        /// Two-lane routes: the mountain roads and the Ilocos highway (one lane each way), and the
+        /// narrow old streets of Intramuros and Binondo (two lanes, both going your way).
+        /// </summary>
+        public static bool TwoLane(EnvironmentKind k) => k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio || k == EnvironmentKind.Ilocos || k == EnvironmentKind.Intramuros;
+        /// <summary>Lane width (m): the two lanes are wider, with paved shoulders outside them.</summary>
+        public static float LaneSpacing(EnvironmentKind k, float normal) => TwoLane(k) ? 3.6f : normal;
+        /// <summary>Road surface texture (Resources/Textures) for a paved route.</summary>
+        public static string RoadTexture(EnvironmentKind k) =>
+            Concrete(k) ? "road_concrete" : k == EnvironmentKind.Intramuros ? "road_cobble" : k == EnvironmentKind.Baguio || k == EnvironmentKind.Ilocos ? "road_baguio"
+            : TwoWay(k) ? "road_twoway" : "road";
         /// <summary>Applies the route's lane layout to a run's balance (lane count and width).</summary>
         public static BalanceConfig ApplyLanes(BalanceConfig c, EnvironmentKind k)
         {
@@ -67,17 +90,18 @@ namespace JeepneyRush.Logic
         public const int OncomingLane = 0;
 
         /// <summary>Tricycles are banned on EDSA and in Baguio.</summary>
-        public static bool Tricycles(EnvironmentKind k) => k != EnvironmentKind.Edsa && k != EnvironmentKind.Baguio;
+        public static bool Tricycles(EnvironmentKind k) => k != EnvironmentKind.Edsa && k != EnvironmentKind.Baguio && k != EnvironmentKind.Intramuros;
         /// <summary>PARA stops are this much farther apart (remote mountain barangays).</summary>
-        public static float StopSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.5f : 1f;
+        public static float StopSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.5f : k == EnvironmentKind.Quiapo ? 0.8f : k == EnvironmentKind.Ilocos ? 1.15f : 1f;
         /// <summary>Gas stations farther apart (still within one tank – checked by tests).</summary>
         public static float StationSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.12f : k == EnvironmentKind.Baguio ? 0.9f : 1f; // Baguio: climbs burn more
         /// <summary>Signalised intersections are rare on mountain roads.</summary>
         /// <summary>Signalised crossroads (none on the mountain cliff road: a wall on one side, a drop on the other).</summary>
         public static bool Intersections(EnvironmentKind k) => k != EnvironmentKind.Mountain;
-        public static float IntersectionSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 3.2f : k == EnvironmentKind.Edsa ? 1.8f : k == EnvironmentKind.Baguio ? 1.4f : 1f;
+        public static float IntersectionSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 3.2f : k == EnvironmentKind.Edsa ? 1.8f : k == EnvironmentKind.Baguio ? 1.4f
+            : k == EnvironmentKind.Ilocos || k == EnvironmentKind.Bicol ? 1.3f : 1f;
         /// <summary>Road texture shake: the mountain road's concrete slabs give small jolts (mud patches do the rest). 0 = smooth.</summary>
-        public static float Roughness(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 0.3f : 0f;
+        public static float Roughness(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 0.3f : k == EnvironmentKind.Intramuros ? 0.22f : 0f;
         public static bool Paved(EnvironmentKind k) => true;
         /// <summary>Concrete slabs instead of asphalt (Halsema-style mountain highway).</summary>
         public static bool Concrete(EnvironmentKind k) => k == EnvironmentKind.Mountain;
@@ -107,6 +131,10 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Cebu: return new[] { 2.6f, 1.6f, 1.0f, 2.6f, 0.9f, 0.7f };  // motorbikes everywhere ("habal-habal")
                 case EnvironmentKind.Baguio: return new[] { 3.0f, 2.0f, 0f, 1.0f, 0.4f, 0.6f };  // taxis and SUVs up the hills
                 case EnvironmentKind.Fiesta: return new[] { 1.4f, 0.8f, 3.4f, 2.6f, 0.2f, 0.3f }; // town streets: tricycles and motorbikes
+                case EnvironmentKind.Intramuros: return new[] { 2.6f, 1.4f, 0f, 1.6f, 0.1f, 0.3f };  // taxis and cars in the old streets (kalesas come on their own)
+                case EnvironmentKind.Ilocos: return new[] { 1.2f, 1.2f, 2.6f, 2.4f, 0.9f, 0.8f };    // tricycles in town, buses and trucks on the highway
+                case EnvironmentKind.Quiapo: return new[] { 1.6f, 0.8f, 2.4f, 2.6f, 0.2f, 0.9f };    // delivery trucks, tricycles and motorbikes
+                case EnvironmentKind.Bicol: return new[] { 1.1f, 1.0f, 3.0f, 2.4f, 0.8f, 0.9f };     // provincial mix
                 default: return new[] { 3f, 1.6f, 1.5f, 1.1f, 1f, 0.8f };
             }
         }
@@ -142,9 +170,21 @@ namespace JeepneyRush.Logic
             // Fiesta Town (92..103) – the town fiesta: church, plaza, perya
             "PLAZUELA", "SIMBAHAN", "PATIO", "PERYAHAN", "KUMBENTO", "MUNISIPYO",
             "COVERED COURT", "PALENGKE", "STA. CRUZ", "SAN JOSE", "BRGY. HALL", "KAPILYA",
+            // Intramuros & Binondo (104..115)
+            "FORT SANTIAGO", "CATHEDRAL", "SAN AGUSTIN", "PLAZA ROMA", "PUERTA REAL", "LETRAN",
+            "BINONDO CHURCH", "ONGPIN", "ESCOLTA", "JONES BRIDGE", "CHINATOWN", "SALAZAR",
+            // Ilocos (116..127)
+            "CRISOLOGO", "PLAZA SALCEDO", "BANTAY", "SAN JUAN", "LAOAG", "PAOAY CHURCH",
+            "SAND DUNES", "BATAC", "BURGOS", "BANGUI", "PAGUDPUD", "KAPURPURAWAN",
+            // Quiapo & Divisoria (128..139)
+            "QUIAPO CHURCH", "PLAZA MIRANDA", "CARRIEDO", "HIDALGO", "ARLEGUI", "QUINTA",
+            "TUTUBAN", "168 MALL", "ILAYA", "TABORA", "RECTO AVE", "SOLER",
+            // Bicol (140..151)
+            "LEGAZPI", "DARAGA", "CAGSAWA", "CAMALIG", "GUINOBATAN", "LIGAO",
+            "TABACO", "STO. DOMINGO", "SAN ROQUE", "LIGNON HILL", "EMBARCADERO", "BICOL UNIV",
         };
 
-        public const int AtlasColumns = 4, AtlasRows = 26;
+        public const int AtlasColumns = 4, AtlasRows = 38;
 
         /// <summary>
         /// Each stop has its own sign picture named after the stop ("stop_sadanga"), so a sign can
@@ -155,13 +195,15 @@ namespace JeepneyRush.Logic
             index = Math.Max(0, Math.Min(All.Length - 1, index));
             var n = All[index].ToLowerInvariant();
             // the route goes in the name too: CUBAO and MONUMENTO exist on both Manila streets and EDSA (different sign colours)
-            string route = index <= ManilaTo ? "mnl" : index <= ProvincialTo ? "prov" : index <= BeachTo ? "beach" : index <= MountainTo ? "mtn" : index <= EdsaTo ? "edsa" : index <= CebuTo ? "cebu" : index <= BaguioTo ? "bgo" : "fiesta";
+            string route = index <= ManilaTo ? "mnl" : index <= ProvincialTo ? "prov" : index <= BeachTo ? "beach" : index <= MountainTo ? "mtn" : index <= EdsaTo ? "edsa" : index <= CebuTo ? "cebu" : index <= BaguioTo ? "bgo"
+                : index <= FiestaTo ? "fiesta" : index <= IntramurosTo ? "intra" : index <= IlocosTo ? "ilocos" : index <= QuiapoTo ? "quiapo" : "bicol";
             var sb = new System.Text.StringBuilder("stop_" + route + "_");
             foreach (char ch in n) sb.Append(char.IsLetterOrDigit(ch) ? ch : '_');
             return sb.ToString().Replace("__", "_").TrimEnd('_');
         }
         public const int ManilaFrom = 0, ManilaTo = 19, ProvincialFrom = 20, ProvincialTo = 31, BeachFrom = 32, BeachTo = 43, MountainFrom = 44, MountainTo = 55;
         public const int EdsaFrom = 56, EdsaTo = 67, CebuFrom = 68, CebuTo = 79, BaguioFrom = 80, BaguioTo = 91, FiestaFrom = 92, FiestaTo = 103;
+        public const int IntramurosFrom = 104, IntramurosTo = 115, IlocosFrom = 116, IlocosTo = 127, QuiapoFrom = 128, QuiapoTo = 139, BicolFrom = 140, BicolTo = 151;
 
         public static IReadOnlyList<int> ForEnvironment(EnvironmentKind k)
         {
@@ -176,6 +218,10 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Cebu: from = CebuFrom; to = CebuTo; break;
                 case EnvironmentKind.Baguio: from = BaguioFrom; to = BaguioTo; break;
                 case EnvironmentKind.Fiesta: from = FiestaFrom; to = FiestaTo; break;
+                case EnvironmentKind.Intramuros: from = IntramurosFrom; to = IntramurosTo; break;
+                case EnvironmentKind.Ilocos: from = IlocosFrom; to = IlocosTo; break;
+                case EnvironmentKind.Quiapo: from = QuiapoFrom; to = QuiapoTo; break;
+                case EnvironmentKind.Bicol: from = BicolFrom; to = BicolTo; break;
                 default: from = ManilaFrom; to = ManilaTo; break;
             }
             for (int i = from; i <= to; i++) l.Add(i);

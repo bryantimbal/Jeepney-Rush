@@ -60,7 +60,7 @@ namespace JeepneyRush.Tests
             foreach (EnvironmentKind env in System.Enum.GetValues(typeof(EnvironmentKind)))
             {
                 var cfg = Environments.ApplyLanes(new BalanceConfig(), env);
-                Assert.AreEqual(!Environments.TwoWay(env), RivalRules.Allowed(env, cfg.laneCount), env.ToString());
+                Assert.AreEqual(!Environments.TwoWay(env) && cfg.laneCount >= 3, RivalRules.Allowed(env, cfg.laneCount), env.ToString()); // Intramuros' narrow two-lane streets: no rival
             }
         }
 

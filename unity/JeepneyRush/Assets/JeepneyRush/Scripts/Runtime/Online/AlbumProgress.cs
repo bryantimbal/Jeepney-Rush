@@ -38,16 +38,17 @@ namespace JeepneyRush
             done(new AlbumInfo { cards = d.albumCards.ToArray(), sets = d.albumSets.ToArray() }, null);
         }
 
-        /// <param name="set">route 0..7, or 8 = the whole album</param>
+        /// <param name="set">a route's set (its route number), or <see cref="Album.WholeAlbumSet"/></param>
         public static void ClaimSet(int set, Action<bool, string, int> done)
         {
             if (Online) { Services.Online.AlbumClaimSet(set, done); return; }
             var d = Services.Save.Data;
             if (d.albumSets.Contains(set)) { done(false, "Na-claim na.", 0); return; }
-            bool full = set == Album.Routes ? d.albumCards.Count >= Album.Count : Album.SetComplete(d.albumCards.Contains, set);
+            if (set != Album.WholeAlbumSet && (set < 0 || set >= Album.Routes)) { done(false, "Hindi pa kumpleto.", 0); return; }
+            bool full = set == Album.WholeAlbumSet ? d.albumCards.Count >= Album.Count : Album.SetComplete(d.albumCards.Contains, set);
             if (!full) { done(false, "Hindi pa kumpleto.", 0); return; }
             d.albumSets.Add(set);
-            if (set == Album.Routes) d.gems += Album.AlbumGems; else { d.coins += Album.SetCoins; d.gems += Album.SetGems; }
+            if (set == Album.WholeAlbumSet) d.gems += Album.AlbumGems; else { d.coins += Album.SetCoins; d.gems += Album.SetGems; }
             Services.Save.Save();
             done(true, null, 0);
         }

@@ -277,6 +277,30 @@ const textures = await page.evaluate(() => {
     x.fillStyle = '#f5c518'; x.fillRect(px(-0.16) - 4, 0, 8, H); x.fillRect(px(0.16) - 4, 0, 8, H);
     x.fillStyle = '#f2f2ee'; x.fillRect(px(-3.7) - 5, 0, 10, H); x.fillRect(px(3.7) - 5, 0, 10, H);
     save('road_baguio', c);
+  }
+  // -------------------------------------------------- Intramuros: cobblestone, two lanes the same way (3.6 m lanes at x = -1.8 / +1.8),
+  // a dashed white centre line, worn granite setts, stone gutters; 12 m per tile
+  {
+    const W = 512, H = 512, roadW = 11.2;
+    const [c, x] = cv(W, H);
+    const px = (m) => W / 2 + (m / roadW) * W;
+    x.fillStyle = '#6d655c'; x.fillRect(0, 0, W, H);
+    const sw = 22, sh = 15;
+    for (let row = 0, y = 0; y < H; row++, y += sh) {
+      for (let xx = (row % 2) * -sw / 2; xx < W; xx += sw) {
+        const v = 92 + Math.floor(Math.random() * 46), t = Math.floor(Math.random() * 10);
+        x.fillStyle = `rgb(${v + t},${v - 4 + t},${v - 12})`;
+        x.beginPath(); x.roundRect(xx + 1.5, y + 1.5, sw - 3, sh - 3, 4); x.fill();
+        x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(xx + 3, y + 2.5, sw - 8, 2);
+      }
+    }
+    noise(x, W, H, 2600, 0.1);
+    for (const lx of [-1.8, 1.8]) for (const off of [-0.8, 0.8]) { x.fillStyle = 'rgba(30,26,22,0.14)'; x.fillRect(px(lx + off) - 12, 0, 24, H); } // worn wheel tracks
+    x.fillStyle = '#8d877c'; x.fillRect(0, 0, px(-5.0), H); x.fillRect(px(5.0), 0, W - px(5.0), H); // stone gutters
+    x.fillStyle = 'rgba(50,46,40,0.55)'; for (let r = 0; r < 8; r++) { x.fillRect(0, r * H / 8, px(-5.0), 2); x.fillRect(px(5.0), r * H / 8, W - px(5.0), 2); }
+    x.fillStyle = 'rgba(240,238,230,0.85)'; for (let k = 0; k < 4; k++) x.fillRect(px(0) - 5, k * H / 4 + 10, 10, H / 8);  // dashed centre (same direction)
+    x.fillStyle = 'rgba(240,238,230,0.75)'; x.fillRect(px(-3.7) - 4, 0, 8, H); x.fillRect(px(3.7) - 4, 0, 8, H);
+    save('road_cobble', c);
     // plain concrete kerb (Baguio)
     const [k, kx] = cv(256, 32);
     kx.fillStyle = '#b4b0a6'; kx.fillRect(0, 0, 256, 32); noise(kx, 256, 32, 400, 0.22);
@@ -375,11 +399,16 @@ const textures = await page.evaluate(() => {
       'MONUMENTO', 'BALINTAWAK', 'NORTH AVE', 'QUEZON AVE', 'KAMUNING', 'CUBAO', 'ORTIGAS', 'SHAW', 'GUADALUPE', 'BUENDIA', 'AYALA', 'TAFT AVE',
       'COLON', 'CARBON', 'FUENTE OSMENA', 'IT PARK', 'AYALA CEBU', 'SM CEBU', 'MANDAUE', 'MABOLO', 'LAHUG', 'TALAMBAN', 'PIER 1', 'CAPITOL',
       'SESSION RD', 'BURNHAM PARK', 'MINES VIEW', 'CAMP JOHN HAY', 'WRIGHT PARK', 'TEACHERS CAMP', 'LA TRINIDAD', 'PUBLIC MARKET', 'CATHEDRAL', 'LOURDES GROTTO', 'BOTANICAL', 'MARCOS HWY',
-      'PLAZUELA', 'SIMBAHAN', 'PATIO', 'PERYAHAN', 'KUMBENTO', 'MUNISIPYO', 'COVERED COURT', 'PALENGKE', 'STA. CRUZ', 'SAN JOSE', 'BRGY. HALL', 'KAPILYA'];
-    const CW = 256, CH = 128; const [c, x] = cv(CW * 4, CH * 26);
+      'PLAZUELA', 'SIMBAHAN', 'PATIO', 'PERYAHAN', 'KUMBENTO', 'MUNISIPYO', 'COVERED COURT', 'PALENGKE', 'STA. CRUZ', 'SAN JOSE', 'BRGY. HALL', 'KAPILYA',
+      'FORT SANTIAGO', 'CATHEDRAL', 'SAN AGUSTIN', 'PLAZA ROMA', 'PUERTA REAL', 'LETRAN', 'BINONDO CHURCH', 'ONGPIN', 'ESCOLTA', 'JONES BRIDGE', 'CHINATOWN', 'SALAZAR',
+      'CRISOLOGO', 'PLAZA SALCEDO', 'BANTAY', 'SAN JUAN', 'LAOAG', 'PAOAY CHURCH', 'SAND DUNES', 'BATAC', 'BURGOS', 'BANGUI', 'PAGUDPUD', 'KAPURPURAWAN',
+      'QUIAPO CHURCH', 'PLAZA MIRANDA', 'CARRIEDO', 'HIDALGO', 'ARLEGUI', 'QUINTA', 'TUTUBAN', '168 MALL', 'ILAYA', 'TABORA', 'RECTO AVE', 'SOLER',
+      'LEGAZPI', 'DARAGA', 'CAGSAWA', 'CAMALIG', 'GUINOBATAN', 'LIGAO', 'TABACO', 'STO. DOMINGO', 'SAN ROQUE', 'LIGNON HILL', 'EMBARCADERO', 'BICOL UNIV'];
+    const CW = 256, CH = 128; const [c, x] = cv(CW * 4, CH * 38);
     names.forEach((n, i) => {
       const ox = (i % 4) * CW, oy = Math.floor(i / 4) * CH;
-      x.fillStyle = i < 20 ? '#0b6e4f' : i < 32 ? '#7a4e2d' : i < 44 ? '#0077b6' : i < 56 ? '#3f3326' : i < 68 ? '#1d3fa0' : i < 80 ? '#b5651d' : i < 92 ? '#1f5c45' : '#9b1d64'; x.fillRect(ox, oy, CW, CH); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(ox + 6, oy + 6, CW - 12, CH - 12);
+      x.fillStyle = i < 20 ? '#0b6e4f' : i < 32 ? '#7a4e2d' : i < 44 ? '#0077b6' : i < 56 ? '#3f3326' : i < 68 ? '#1d3fa0' : i < 80 ? '#b5651d' : i < 92 ? '#1f5c45' : i < 104 ? '#9b1d64'
+        : i < 116 ? '#6b4423' : i < 128 ? '#8a3b12' : i < 140 ? '#5a189a' : '#2d6a4f'; x.fillRect(ox, oy, CW, CH); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(ox + 6, oy + 6, CW - 12, CH - 12);
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#ffd100'; fit(x, 'SAKAYAN', 0, 0, CW - 30, 24, (z) => `900 ${z}px ${B}`); x.fillText('SAKAYAN', ox + CW / 2, oy + CH * 0.27);
       x.fillStyle = '#fff'; fit(x, n, 0, 0, CW - 30, 52, (z) => `${z}px ${D}`); x.fillText(n, ox + CW / 2, oy + CH * 0.65);
@@ -389,7 +418,8 @@ const textures = await page.evaluate(() => {
     names.forEach((n, i) => {
       const [c1, x1] = cv(CW, CH);
       x1.drawImage(c, (i % 4) * CW, Math.floor(i / 4) * CH, CW, CH, 0, 0, CW, CH);
-      const route = i < 20 ? 'mnl' : i < 32 ? 'prov' : i < 44 ? 'beach' : i < 56 ? 'mtn' : i < 68 ? 'edsa' : i < 80 ? 'cebu' : i < 92 ? 'bgo' : 'fiesta';
+      const route = i < 20 ? 'mnl' : i < 32 ? 'prov' : i < 44 ? 'beach' : i < 56 ? 'mtn' : i < 68 ? 'edsa' : i < 80 ? 'cebu' : i < 92 ? 'bgo' : i < 104 ? 'fiesta'
+        : i < 116 ? 'intra' : i < 128 ? 'ilocos' : i < 140 ? 'quiapo' : 'bicol';
       const slug = ('stop_' + route + '_' + n.toLowerCase().replace(/[^a-z0-9]/g, '_')).replace(/__/g, '_').replace(/_+$/, '');
       save(slug, c1);
     });
@@ -1045,6 +1075,65 @@ const textures = await page.evaluate(() => {
     x.beginPath(); x.moveTo(60, 98); x.lineTo(48, 124); x.lineTo(92, 98); x.closePath(); x.fill(); x.stroke();
     x.fillStyle = '#FFFFFF'; x.fillRect(56, 92, 32, 9);
     save('ui_bubble', c);
+  }
+
+  // -------------------------------------------------- newer routes: route thumbnails, PABILI signs, arch and road signs
+  {
+    const icon = (name, w, h, draw) => { const [c, x] = cv(w, h); draw(x, w, h); save(name, c); };
+    const sky = (x, w, h, a, b) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+    const road = (x, w, h, col = '#6d655c', y = 160) => { x.fillStyle = col; x.fillRect(0, y, w, h - y); x.fillStyle = '#f2f2ee'; for (let i = 0; i < 9; i++) x.fillRect(i * 44 + 10, y + (h - y) / 2, 22, 4); };
+    icon('ui_route_intramuros', 360, 200, (x, w, h) => { sky(x, w, h, '#8fc9f2', '#ffe3b8');
+      x.fillStyle = '#8e7a5e'; x.fillRect(0, 70, 150, 90); for (let i = 0; i < 8; i++) x.fillRect(i * 20, 58, 12, 14);
+      x.fillRect(150, 40, 70, 120); x.fillStyle = '#3a2f24'; x.beginPath(); x.arc(185, 120, 22, Math.PI, 0); x.lineTo(207, 160); x.lineTo(163, 160); x.fill(); x.fillStyle = '#6f5e47'; x.fillRect(146, 34, 78, 10);
+      x.fillStyle = '#7fa37a'; x.beginPath(); x.arc(290, 70, 30, Math.PI, 0); x.fill(); x.fillStyle = '#d9cbb0'; x.fillRect(255, 70, 70, 90); x.fillStyle = '#c9a227'; x.fillRect(287, 26, 6, 18); x.fillRect(282, 31, 16, 5);
+      const lan = ['#e0262b']; for (let i = 0; i < 9; i++) { x.fillStyle = lan[0]; x.beginPath(); x.ellipse(20 + i * 40, 22 + Math.sin(i / 8 * Math.PI) * 10, 9, 11, 0, 0, Math.PI * 2); x.fill(); }
+      road(x, w, h, '#6d655c'); x.fillStyle = '#1e3a5f'; x.fillRect(40, 145, 50, 22); x.fillStyle = '#7b4a2a'; x.fillRect(92, 140, 26, 16); x.fillStyle = '#222'; x.beginPath(); x.arc(60, 168, 10, 0, Math.PI * 2); x.fill(); });
+    icon('ui_route_ilocos', 360, 200, (x, w, h) => { sky(x, w, h, '#7fc3ef', '#fdebc8');
+      x.fillStyle = '#1c6e8c'; x.fillRect(0, 110, 160, 50); x.fillStyle = '#e3c993'; x.beginPath(); x.moveTo(140, 160); x.quadraticCurveTo(220, 90, 300, 160); x.fill();
+      x.strokeStyle = '#f4f6f8'; x.lineWidth = 4; for (const [wx, wy] of [[40, 50], [95, 62], [140, 74]]) { x.beginPath(); x.moveTo(wx, 140); x.lineTo(wx, wy); x.stroke(); for (let k = 0; k < 3; k++) { x.save(); x.translate(wx, wy); x.rotate(k * 2.09 + 0.3); x.fillStyle = '#fff'; x.fillRect(-2, -34, 4, 34); x.restore(); } }
+      x.fillStyle = '#b9895b'; x.fillRect(250, 80, 90, 80); x.beginPath(); x.moveTo(246, 82); x.lineTo(295, 50); x.lineTo(344, 82); x.fill(); x.fillStyle = '#9a6f47'; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(250 + i * 28, 160); x.lineTo(250 + i * 28 - 14, 160); x.lineTo(250 + i * 28, 110); x.fill(); }
+      road(x, w, h, '#45474d'); x.fillStyle = '#f5c518'; x.fillRect(0, 178, w, 3); });
+    icon('ui_route_quiapo', 360, 200, (x, w, h) => { sky(x, w, h, '#a8d4f2', '#ffe9c4');
+      x.fillStyle = '#ede3c8'; x.fillRect(120, 50, 120, 110); x.fillRect(110, 20, 26, 140); x.fillRect(224, 20, 26, 140); x.fillStyle = '#d8c69d'; x.beginPath(); x.moveTo(112, 22); x.lineTo(123, 2); x.lineTo(134, 22); x.fill(); x.beginPath(); x.moveTo(226, 22); x.lineTo(237, 2); x.lineTo(248, 22); x.fill();
+      x.fillStyle = '#5a3a22'; x.beginPath(); x.arc(180, 125, 16, Math.PI, 0); x.lineTo(196, 160); x.lineTo(164, 160); x.fill();
+      const um = ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#ffb703']; for (let i = 0; i < 7; i++) { x.fillStyle = um[i % 5]; x.beginPath(); x.arc(20 + i * 52, 150, 18, Math.PI, 0); x.fill(); }
+      road(x, w, h, '#45474e'); for (let i = 0; i < 14; i++) { x.fillStyle = ['#d62828', '#264653', '#e9c46a', '#2a9d8f'][i % 4]; x.fillRect(10 + i * 25, 164 + (i % 3) * 4, 8, 16); x.fillStyle = '#f1c27d'; x.beginPath(); x.arc(14 + i * 25, 160 + (i % 3) * 4, 4, 0, Math.PI * 2); x.fill(); } });
+    icon('ui_route_bicol', 360, 200, (x, w, h) => { sky(x, w, h, '#8fd0f5', '#e8f6ff');
+      x.fillStyle = '#7d8a5a'; x.beginPath(); x.moveTo(40, 140); x.quadraticCurveTo(150, 120, 175, 25); x.quadraticCurveTo(200, 120, 310, 140); x.fill();
+      x.fillStyle = '#8d8073'; x.beginPath(); x.moveTo(150, 70); x.quadraticCurveTo(170, 50, 175, 25); x.quadraticCurveTo(180, 50, 200, 70); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.85)'; x.beginPath(); x.ellipse(195, 28, 26, 8, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#7cb518'; x.fillRect(0, 135, w, 30); x.fillStyle = '#6e9e8c'; for (let i = 0; i < 5; i++) x.fillRect(i * 74, 140, 66, 6);
+      x.fillStyle = '#7d6e5d'; x.fillRect(300, 80, 26, 60); x.fillStyle = '#2b2d42'; x.fillRect(306, 92, 14, 14);
+      road(x, w, h, '#45474e', 165); });
+    // PABILI signs (stall boards facing the jeepney) and the floating marker
+    const pabili = (key, item, bg, fg) => icon('pabili_' + key, 512, 192, (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, 10); x.fillRect(0, h - 10, w, 10);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffe9a8'; fit(x, 'PABILI · TINDAHAN', 0, 0, 460, 34, (z) => `900 ${z}px ${B}`); x.fillText('PABILI · TINDAHAN', w / 2, 42);
+      outlined(x, item, w / 2, 122, 470, 84, fg, '#1b1033', 8); });
+    pabili('hopia', 'HOPIA', '#b5121b', '#ffd166');
+    pabili('turon', 'TURON', '#8a5a2b', '#ffe08a');
+    pabili('empanada', 'EMPANADA', '#e07a1f', '#ffffff');
+    pabili('sampaguita', 'SAMPAGUITA', '#2e7d4f', '#ffffff');
+    pabili('pili', 'PILI NUTS', '#6b4423', '#ffe08a');
+    pabili('bicol_express', 'BICOL EXPRESS', '#b3261e', '#ffd166');
+    pabili('bagnet', 'BAGNET', '#9c4a1a', '#ffe08a');
+    pabili('chichacorn', 'CHICHACORN', '#d9a21b', '#ffffff');
+    icon('pabili_marker', 512, 208, (x, w, h) => { x.fillStyle = '#1b1033'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffb703'; x.beginPath(); x.roundRect(10, 10, w - 20, h - 20, 26); x.fill();
+      x.textAlign = 'center'; x.textBaseline = 'middle'; outlined(x, 'PABILI!', w / 2, h / 2 + 4, 460, 120, '#c8102e', '#1b1033', 10); });
+    // Binondo: Filipino-Chinese Friendship Arch board
+    icon('binondo_arch', 1024, 256, (x, w, h) => { x.fillStyle = '#b5121b'; x.fillRect(0, 0, w, h); x.fillStyle = '#f2b705'; x.fillRect(0, 0, w, 16); x.fillRect(0, h - 16, w, 16);
+      for (let i = 0; i < 2; i++) { const cx = i ? w - 90 : 90; x.strokeStyle = '#f2b705'; x.lineWidth = 8; x.beginPath(); x.arc(cx, h / 2, 56, 0, Math.PI * 2); x.stroke(); x.fillStyle = '#f2b705'; x.font = `900 64px ${B}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('福', cx, h / 2 + 4); }
+      x.textAlign = 'center'; x.textBaseline = 'middle'; outlined(x, 'BINONDO', w / 2, 104, 700, 104, '#f2b705', '#3a0a0a', 10);
+      x.fillStyle = '#ffffff'; fit(x, 'FILIPINO-CHINESE FRIENDSHIP ARCH · MABUHAY!', 0, 0, 720, 34, (z) => `800 ${z}px ${B}`); x.fillText('FILIPINO-CHINESE FRIENDSHIP ARCH · MABUHAY!', w / 2, 196); });
+    // Vigan: heritage zone sign
+    icon('vigan_heritage', 512, 288, (x, w, h) => { x.fillStyle = '#5a3a22'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4ead2'; x.fillRect(12, 12, w - 24, h - 24);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#5a3a22'; fit(x, 'CIUDAD FERNANDINA DE VIGAN', 0, 0, 450, 30, (z) => `800 ${z}px ${B}`); x.fillText('CIUDAD FERNANDINA DE VIGAN', w / 2, 52);
+      outlined(x, 'HERITAGE ZONE', w / 2, 124, 460, 64, '#8a3b12', '#f4ead2', 2);
+      x.fillStyle = '#c8102e'; x.beginPath(); x.roundRect(60, 178, w - 120, 74, 14); x.fill(); x.fillStyle = '#ffffff'; fit(x, 'BAWAL BUSINA', 0, 0, w - 160, 48, (z) => `${z}px ${D}`); x.fillText('BAWAL BUSINA', w / 2, 217); });
+    // Bicol: lahar channel warning
+    icon('lahar_sign', 512, 312, (x, w, h) => { x.fillStyle = '#ffc400'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1b1b1b'; x.lineWidth = 14; x.strokeRect(10, 10, w - 20, h - 20);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1b1b'; fit(x, 'BABALA · WARNING', 0, 0, 440, 36, (z) => `900 ${z}px ${B}`); x.fillText('BABALA · WARNING', w / 2, 56);
+      outlined(x, 'LAHAR CHANNEL', w / 2, 130, 460, 66, '#1b1b1b', '#ffc400', 2);
+      x.fillStyle = '#c8102e'; x.beginPath(); x.roundRect(50, 190, w - 100, 86, 14); x.fill(); x.fillStyle = '#ffffff'; fit(x, 'BAWAL HUMINTO', 0, 0, w - 140, 54, (z) => `${z}px ${D}`); x.fillText('BAWAL HUMINTO', w / 2, 234); });
   }
   return out;
 });

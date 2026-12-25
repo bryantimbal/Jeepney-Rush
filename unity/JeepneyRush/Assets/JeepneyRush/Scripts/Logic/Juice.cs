@@ -58,6 +58,7 @@ namespace JeepneyRush.Logic
             env == EnvironmentKind.Manila || env == EnvironmentKind.Edsa ? EnforcerKind.Mmda
             : env == EnvironmentKind.Cebu || env == EnvironmentKind.Baguio ? EnforcerKind.CityTraffic
             : env == EnvironmentKind.Fiesta ? EnforcerKind.Tanod // barangay tanods keep order at the fiesta
+            : env == EnvironmentKind.Intramuros || env == EnvironmentKind.Quiapo ? EnforcerKind.Mmda // still Metro Manila
             : EnforcerKind.Police; // provincial, beach and mountain roads: police checkpoints
 
         public static string Checkpoint(EnforcerKind k) => k == EnforcerKind.Mmda ? "MMDA CHECKPOINT" : k == EnforcerKind.Police ? "POLICE CHECKPOINT" : k == EnforcerKind.Tanod ? "BARANGAY CHECKPOINT" : "TRAFFIC CHECKPOINT";

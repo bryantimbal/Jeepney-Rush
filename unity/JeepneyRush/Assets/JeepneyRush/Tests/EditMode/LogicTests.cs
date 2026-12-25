@@ -75,7 +75,8 @@ namespace JeepneyRush.Tests
             foreach (HazardKind k in System.Enum.GetValues(typeof(HazardKind)))
             {
                 bool expected = k == HazardKind.Pothole || k == HazardKind.SpeedHump || k == HazardKind.FloodPuddle || k == HazardKind.FloodWide || k == HazardKind.MudPatch
-                    || k == HazardKind.StrayDog || k == HazardKind.Basketball; // road events you drive over (a scare, not a crash)
+                    || k == HazardKind.StrayDog || k == HazardKind.Basketball // road events you drive over (a scare, not a crash)
+                    || k == HazardKind.SandPatch || k == HazardKind.Yero;     // drifted sand, a loose roofing sheet
                 Assert.AreEqual(expected, HazardCatalog.Get(k).Soft, k.ToString());
             }
             Assert.IsTrue(HazardCatalog.IsFlood(HazardKind.FloodWide));

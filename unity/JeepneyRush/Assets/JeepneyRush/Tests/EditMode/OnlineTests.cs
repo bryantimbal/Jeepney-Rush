@@ -24,7 +24,7 @@ namespace JeepneyRush.Tests
                 envs.Add(c.Environment);
             }
             Assert.AreEqual(28, seeds.Count);
-            Assert.AreEqual(Environments.All.Length, envs.Count, "every route shows up as a daily challenge");
+            Assert.AreEqual(Environments.DailyRoutes, envs.Count, "every original route shows up as a daily challenge (newer ones are not: older app versions lack them)");
         }
 
         [Test]
@@ -80,7 +80,7 @@ namespace JeepneyRush.Tests
             Assert.AreEqual("deliveries", RunBounds.HardViolation(r));
             r = Legit(1000); r.clean_distance = 5000;
             Assert.AreEqual("distance_parts", RunBounds.HardViolation(r));
-            r = Legit(1000); r.env = 9;
+            r = Legit(1000); r.env = Environments.All.Length;
             Assert.AreEqual("env", RunBounds.HardViolation(r));
         }
 

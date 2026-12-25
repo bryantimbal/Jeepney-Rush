@@ -3,7 +3,9 @@ using System.Collections.Generic;
 
 namespace JeepneyRush.Logic
 {
-    public enum RoadEventKind { Taho, Pedicab, Carabao, Construction, StalledJeepney, StrayDog, Basketball, ParadeFloat, Balut }
+    public enum RoadEventKind { Taho, Pedicab, Carabao, Construction, StalledJeepney, StrayDog, Basketball, ParadeFloat, Balut,
+        // newer routes and typhoons (appended): announced like events, placed by the route rules
+        DragonDance, Kalesa, Kariton, Crowd, MarketStall, Sand, FallenTree, Yero }
 
     /// <summary>
     /// Filipino road events: occasional extra rows between the normal traffic rows. Each event is
@@ -16,7 +18,11 @@ namespace JeepneyRush.Logic
         public const float FirstAt = 260f;
         public const float SpacingMin = 170f, SpacingMax = 340f;
         /// <summary>Crowded fiesta streets have events more often.</summary>
-        public static float SpacingScale(EnvironmentKind env) => env == EnvironmentKind.Fiesta ? 0.75f : 1f;
+        public static float SpacingScale(EnvironmentKind env) => env == EnvironmentKind.Fiesta || env == EnvironmentKind.Quiapo ? 0.75f : 1f;
+        /// <summary>Announced at most once per this many seconds (kalesas and crowds are common on their routes).</summary>
+        public static float WarnCooldown(RoadEventKind e) => e >= RoadEventKind.DragonDance && e != RoadEventKind.DragonDance && e != RoadEventKind.FallenTree ? 22f : 0f;
+        /// <summary>Dragon dances join Binondo's events during Chinese New Year (share of event rows).</summary>
+        public const float DragonDanceShare = 0.45f;
         /// <summary>Distance ahead at which the HUD announces an event.</summary>
         public const float WarnAt = 95f;
 
@@ -66,6 +72,14 @@ namespace JeepneyRush.Logic
                     return new[] { (RoadEventKind.Pedicab, 1.4f), (RoadEventKind.StrayDog, 1.2f), (RoadEventKind.Basketball, 1f), (RoadEventKind.Carabao, 0.4f) };
                 case EnvironmentKind.Mountain:
                     return new[] { (RoadEventKind.Carabao, 1.6f), (RoadEventKind.Construction, 1.2f), (RoadEventKind.StrayDog, 0.7f) };
+                case EnvironmentKind.Intramuros:
+                    return new[] { (RoadEventKind.Taho, 1.2f), (RoadEventKind.Pedicab, 1.6f), (RoadEventKind.StrayDog, 0.8f), (RoadEventKind.StalledJeepney, 0.6f), (RoadEventKind.Construction, 0.6f) };
+                case EnvironmentKind.Ilocos:
+                    return new[] { (RoadEventKind.Carabao, 1.2f), (RoadEventKind.Pedicab, 0.8f), (RoadEventKind.StrayDog, 1f), (RoadEventKind.Construction, 0.7f), (RoadEventKind.Taho, 0.6f) };
+                case EnvironmentKind.Quiapo:
+                    return new[] { (RoadEventKind.Pedicab, 1.6f), (RoadEventKind.Taho, 1.2f), (RoadEventKind.StalledJeepney, 1.1f), (RoadEventKind.StrayDog, 0.8f), (RoadEventKind.Construction, 0.6f) };
+                case EnvironmentKind.Bicol:
+                    return new[] { (RoadEventKind.Carabao, 1.8f), (RoadEventKind.Pedicab, 0.9f), (RoadEventKind.StrayDog, 1f), (RoadEventKind.Basketball, 0.6f), (RoadEventKind.Taho, 0.7f), (RoadEventKind.Construction, 0.5f) };
                 default: // Manila streets
                     return new[] { (RoadEventKind.Taho, 1.3f), (RoadEventKind.Pedicab, 1.2f), (RoadEventKind.StalledJeepney, 1f), (RoadEventKind.StrayDog, 0.9f),
                                    (RoadEventKind.Basketball, 0.8f), (RoadEventKind.Construction, 1f) };
@@ -90,6 +104,14 @@ namespace JeepneyRush.Logic
                 case RoadEventKind.StrayDog: output.Add(new Piece { Kind = HazardKind.StrayDog, Lane = lane }); break;
                 case RoadEventKind.Basketball: output.Add(new Piece { Kind = HazardKind.Basketball, Lane = lane }); break;
                 case RoadEventKind.ParadeFloat: output.Add(new Piece { Kind = HazardKind.ParadeFloat, Lane = lane }); break;
+                case RoadEventKind.DragonDance: output.Add(new Piece { Kind = HazardKind.DragonDance, Lane = lane }); break;
+                case RoadEventKind.Kalesa: output.Add(new Piece { Kind = HazardKind.Kalesa, Lane = lane }); break;
+                case RoadEventKind.Kariton: output.Add(new Piece { Kind = HazardKind.Kariton, Lane = curb }); break;
+                case RoadEventKind.Crowd: output.Add(new Piece { Kind = HazardKind.Crowd, Lane = lane }); break;
+                case RoadEventKind.MarketStall: output.Add(new Piece { Kind = HazardKind.MarketStall, Lane = curb }); break;
+                case RoadEventKind.Sand: output.Add(new Piece { Kind = HazardKind.SandPatch, Lane = lane }); break;
+                case RoadEventKind.FallenTree: output.Add(new Piece { Kind = HazardKind.FallenTree, Lane = lane }); break;
+                case RoadEventKind.Yero: output.Add(new Piece { Kind = HazardKind.Yero, Lane = lane }); break;
                 case RoadEventKind.Construction:
                     // lane closure: roadblock, a flagman just behind it and cones tapering toward the driver
                     output.Add(new Piece { Kind = HazardKind.Roadblock, Lane = lane });
@@ -112,6 +134,14 @@ namespace JeepneyRush.Logic
                 case RoadEventKind.StrayDog: return "ASO SA KALSADA!";
                 case RoadEventKind.Basketball: return "BOLA! MAY NAGLALARO NG BASKETBALL";
                 case RoadEventKind.Balut: return "BALUUUT! PENOY! MAY MAGBABALUT SA GILID";
+                case RoadEventKind.DragonDance: return "DRAGON DANCE! SUNDAN, BAWAL SINGITAN";
+                case RoadEventKind.Kalesa: return "KALESA SA UNAHAN!";
+                case RoadEventKind.Kariton: return "KARITON SA UNAHAN!";
+                case RoadEventKind.Crowd: return "TUMATAWID! HINTO, HUWAG BUSINA";
+                case RoadEventKind.MarketStall: return "MAKIPOT! MAY PUWESTO SA DAAN";
+                case RoadEventKind.Sand: return "BUHANGIN! HUWAG MAG-PRENO";
+                case RoadEventKind.FallenTree: return "NATUMBANG PUNO! ILAG!";
+                case RoadEventKind.Yero: return "YERO! ILAG!";
                 default: return "FIESTA! MAY PARADA SA UNAHAN";
             }
         }
@@ -130,6 +160,14 @@ namespace JeepneyRush.Logic
                 case HazardKind.StrayDog: return RoadEventKind.StrayDog;
                 case HazardKind.Basketball: return RoadEventKind.Basketball;
                 case HazardKind.ParadeFloat: return RoadEventKind.ParadeFloat;
+                case HazardKind.DragonDance: return RoadEventKind.DragonDance;
+                case HazardKind.Kalesa: return RoadEventKind.Kalesa;
+                case HazardKind.Kariton: return RoadEventKind.Kariton;
+                case HazardKind.Crowd: return RoadEventKind.Crowd;
+                case HazardKind.MarketStall: return RoadEventKind.MarketStall;
+                case HazardKind.SandPatch: return RoadEventKind.Sand;
+                case HazardKind.FallenTree: return RoadEventKind.FallenTree;
+                case HazardKind.Yero: return RoadEventKind.Yero;
                 default: return null;
             }
         }

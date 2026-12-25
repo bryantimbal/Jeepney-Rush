@@ -157,6 +157,8 @@ namespace JeepneyRush.Logic
         // ---- sticker album (offline; online the server keeps it)
         public List<int> albumCards = new List<int>();
         public List<int> albumSets = new List<int>();
+        /// <summary>True once albumSets uses the new whole-album id (100); older saves used 8 (see Album.WholeAlbumSet).</summary>
+        public bool albumSetsV2;
         public long passClaimedFree, passClaimedPremium;
         // ---- Phase B (career)
         /// <summary>Stars per career shift (Career.Shifts order; bits 1 finish, 2 boundary, 4 goal).</summary>
@@ -233,6 +235,12 @@ namespace JeepneyRush.Logic
             d.albumCards ??= new List<int>();
             d.seenTips ??= new List<string>();
             d.albumSets ??= new List<int>();
+            if (!d.albumSetsV2)
+            {
+                // the whole album used to be set 8; with more routes 8 is the Intramuros set
+                if (d.albumSets.Remove(Album.LegacyWholeAlbumSet) && !d.albumSets.Contains(Album.WholeAlbumSet)) d.albumSets.Add(Album.WholeAlbumSet);
+                d.albumSetsV2 = true;
+            }
             d.ownedCosmetics.RemoveAll(id => Customization.Get(id) == null);
             d.looks ??= new List<JeepneyLook>();
             d.looks.RemoveAll(l => l == null || string.IsNullOrEmpty(l.jeepney));
