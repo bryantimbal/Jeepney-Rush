@@ -455,6 +455,13 @@ namespace JeepneyRush.Logic
         public float CrowdScale = 1f;
         /// <summary>Chinese New Year in Binondo (dragon dances join the road events). Set by the session.</summary>
         public bool ChineseNewYear;
+        /// <summary>
+        /// Mayon ashfall (Bicol): the same banks the session shows (a separate instance with the
+        /// run's seed). Ash drifts lie on the road inside them and one face-mask stall stands in each.
+        /// </summary>
+        public AshfallBanks Ash;
+        private int _maskBanks;
+        public int MaskStallsPlaced { get; private set; }
         /// <summary>Count of each kind placed by <see cref="TryRouteExtra"/> (tests and tuning).</summary>
         public readonly Dictionary<HazardKind, int> RouteExtraLog = new Dictionary<HazardKind, int>();
 
@@ -462,6 +469,7 @@ namespace JeepneyRush.Logic
         private void PlanPabili(float distance)
         {
             if (!_pabiliOn) return;
+            PlanMaskStalls(distance);
             while (_nextPabiliAt < distance + _cfg.spawnAhead + 400f)
             {
                 float at = _nextPabiliAt;
@@ -474,6 +482,27 @@ namespace JeepneyRush.Logic
                 var p = new PabiliStop { Id = ++_pabiliIds, At = at, Lane = lane, Item = PabiliRules.Item(_env, at) };
                 _pendingPabili.Add(p);
                 _reservations.Add(new Reservation { Lane = lane, From = at - half - 18, To = at + half + 6, Kind = ZoneKind.Pabili });
+            }
+        }
+
+        /// <summary>One FACE MASK stall a little way into every ash bank (skipped if it can't fit inside the bank).</summary>
+        private void PlanMaskStalls(float distance)
+        {
+            if (Ash == null) return;
+            float horizon = distance + _cfg.spawnAhead + 400f;
+            var banks = Ash.BanksTo(horizon);
+            while (_maskBanks < banks.Count && banks[_maskBanks].from < horizon)
+            {
+                var (from, to) = banks[_maskBanks++];
+                float half = PabiliRules.ZoneLength / 2, at = from + PabiliRules.MaskInto;
+                int lane = _cfg.laneCount - 1, guard = 0;
+                // never in the lahar channel (no stopping there) or on another stop, station or stall
+                while ((OverlapsAny(at - half - 30, at + half + 12) || RouteSections.InChannel(_env, at - half - 20) || RouteSections.InChannel(_env, at + half + 20))
+                       && guard++ < 6) at += 30f;
+                if (guard > 6 || at + half + 20f > to) continue;
+                _pendingPabili.Add(new PabiliStop { Id = ++_pabiliIds, At = at, Lane = lane, Item = PabiliRules.Mask });
+                _reservations.Add(new Reservation { Lane = lane, From = at - half - 18, To = at + half + 6, Kind = ZoneKind.Pabili });
+                MaskStallsPlaced++;
             }
         }
 
@@ -498,6 +527,12 @@ namespace JeepneyRush.Logic
                 if (TyphoonRules.Waves(_env, w) && r2 < 0.3f) { kind = HazardKind.FloodPuddle; lane = TyphoonRules.SeaLane(_env, _cfg.laneCount); }
                 else kind = r2 < 0.62f ? HazardKind.Yero : HazardKind.FallenTree;
                 if (_twoWay && kind == HazardKind.FallenTree && lane == Environments.OncomingLane) lane = _cfg.laneCount - 1;
+            }
+            else if (Ash != null && Ash.DensityAt(w) >= AshfallBanks.DriftFrom)
+            {
+                // Mayon ashfall: drifts of ash across a lane (soft: they slow you and burst into a cloud)
+                if (roll > 0.5f) return;
+                kind = HazardKind.AshDrift;
             }
             else switch (sec)
             {

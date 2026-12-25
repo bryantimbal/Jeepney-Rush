@@ -151,7 +151,7 @@ namespace JeepneyRush
                         var tex = LoadTexture(parts[0]);
                         var tint = Color.white;
                         if (parts.Length > 1) ColorUtility.TryParseHtmlString(parts[1], out tint);
-                        m = parts[0] == "para_zone" ? Unlit(tex, Color.white, true) : Lit(tex, tint, 0.15f, 0.45f);
+                        m = parts[0] == "para_zone" || parts[0] == "pabili_zone" ? Unlit(tex, Color.white, true) : Lit(tex, tint, 0.15f, 0.45f);
                     }
                     else m = Lit(pal, Color.magenta, 0, 0);
                     break;

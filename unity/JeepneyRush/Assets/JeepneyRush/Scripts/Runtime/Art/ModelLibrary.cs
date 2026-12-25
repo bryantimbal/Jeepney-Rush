@@ -111,6 +111,8 @@ namespace JeepneyRush
         public static Model StopArrow(bool drop) => Get(drop ? "arrow_drop" : "arrow_pick", () => PropBuilder.StopArrow(drop ? Accessibility.Drop : Accessibility.Pickup));
         public static Model StopArrowCb(bool drop) => Get(drop ? "arrow_drop_cb" : "arrow_pick_cb", () => PropBuilder.StopArrowCb(drop));
         public static Model Zone(float w, float l) => Get($"zone{w}x{l}", () => PropBuilder.ParaZone(w, l));
+        /// <summary>The PABILI stall's stop box (teal, a bayong): never the same as the PARA box.</summary>
+        public static Model PabiliZone(float w, float l) => Get($"pabili_zone{w}x{l}", () => RouteProps.PabiliZone(w, l));
         public static Model Chunk(int i) => Chunk(EnvironmentKind.Manila, i);
         public static Model Chunk(EnvironmentKind env, int i)
         {
@@ -203,6 +205,7 @@ namespace JeepneyRush
                 case HazardKind.Crowd: return 3;
                 case HazardKind.MarketStall: return 3;
                 case HazardKind.SandPatch: return 2;
+                case HazardKind.AshDrift: return 2;
                 case HazardKind.FallenTree: return 2;
                 case HazardKind.Yero: return 2;
                 default: return 1;
@@ -260,6 +263,7 @@ namespace JeepneyRush
                 case HazardKind.Crowd: return Get("ev_crowd" + v, () => RouteProps.Crowd(v));
                 case HazardKind.MarketStall: return Get("ev_stall" + v, () => RouteProps.MarketStall(v));
                 case HazardKind.SandPatch: return Get("ev_sand" + v, () => RouteProps.SandPatch(v));
+                case HazardKind.AshDrift: return Get("ev_ash" + v, () => RouteProps.AshDrift(v));
                 case HazardKind.FallenTree: return Get("ev_tree" + v, () => RouteProps.FallenTree(v));
                 case HazardKind.Yero: return Get("ev_yero" + v, () => RouteProps.Yero(v));
                 case HazardKind.DragonDance: return Get("ev_dragon", RouteProps.DragonDance);

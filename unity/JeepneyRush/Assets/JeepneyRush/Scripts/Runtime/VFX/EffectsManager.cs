@@ -9,7 +9,7 @@ namespace JeepneyRush
     /// </summary>
     public sealed class EffectsManager : MonoBehaviour
     {
-        private ParticleSystem _sparks, _smoke, _sparkle, _confetti, _dust, _exhaust, _diesel, _speedLines, _splash;
+        private ParticleSystem _sparks, _smoke, _sparkle, _confetti, _dust, _exhaust, _diesel, _speedLines, _splash, _ash;
         private float _exhaustTimer;
         /// <summary>Exhaust amount for the current jeepney (1 = old diesel, 0.3 = modern, 0 = electric).</summary>
         public float SmokeFactor = 1f;
@@ -25,6 +25,7 @@ namespace JeepneyRush
             // thick black diesel smoke ("usok") when stepping on the gas
             _diesel = Make("DieselSmoke", 260, 1.3f, 0.55f, new Color(0.13f, 0.12f, 0.12f, 0.85f), -1.2f, true);
             _splash = Make("Splash", 260, 0.7f, 0.18f, new Color(0.75f, 0.88f, 0.95f, 0.85f), 14f);
+            _ash = Make("AshPoof", 160, 1.4f, 0.9f, new Color(0.55f, 0.53f, 0.5f, 0.85f), -0.6f, true); // Mayon ash drift
             _speedLines = Make("SpeedLines", 80, 0.4f, 0.06f, new Color(1, 1, 1, 0.5f), 0f);
             var r = _speedLines.GetComponent<ParticleSystemRenderer>();
             r.renderMode = ParticleSystemRenderMode.Stretch;
@@ -168,6 +169,13 @@ namespace JeepneyRush
 
         public void Dust(Vector3 pos) => Burst(_dust, pos, 10, new Vector3(0, 0.5f, -4), 2f);
 
+        /// <summary>Driving into an ash drift: a big grey cloud over the bonnet, two tones.</summary>
+        public void AshPoof(Vector3 pos)
+        {
+            Burst(_ash, pos, 26, new Vector3(0, 2.2f, -3f), 3.2f, new Color(0.58f, 0.56f, 0.53f, 0.9f));
+            Burst(_ash, pos + Vector3.up * 0.6f, 14, new Vector3(0, 1.4f, -1.5f), 2.4f, new Color(0.36f, 0.35f, 0.34f, 0.85f));
+        }
+
         /// <summary>Called every frame: diesel puffs from the tail pipe and speed lines at high speed.</summary>
         public void Tick(float dt, Vector3 playerPos, float worldSpeed, float speed01, bool gas = false, float wetness = 0f)
         {
@@ -208,7 +216,7 @@ namespace JeepneyRush
 
         public void Clear()
         {
-            foreach (var ps in new[] { _sparks, _smoke, _sparkle, _confetti, _dust, _exhaust, _diesel, _speedLines, _splash })
+            foreach (var ps in new[] { _sparks, _smoke, _sparkle, _confetti, _dust, _exhaust, _diesel, _speedLines, _splash, _ash })
                 if (ps != null) ps.Clear();
         }
     }

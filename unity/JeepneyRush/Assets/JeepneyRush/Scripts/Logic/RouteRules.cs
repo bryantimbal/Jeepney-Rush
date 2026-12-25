@@ -118,10 +118,15 @@ namespace JeepneyRush.Logic
             }
         }
 
+        /// <summary>During a Mayon ashfall one stall per ash bank sells face masks instead.</summary>
+        public const string Mask = "FACE MASK";
+        /// <summary>The mask stall stands this far into the ash bank (m).</summary>
+        public const float MaskInto = 90f;
+
         /// <summary>Stall colour (sign board) per item.</summary>
         public static string Color(string item) =>
             item == "HOPIA" ? "#C8102E" : item == "EMPANADA" ? "#E07A1F" : item == "PILI" ? "#8C5A2B" : item == "BICOL EXPRESS" ? "#B3261E" : item == "SAMPAGUITA" ? "#2E7D4F"
-            : item == "BAGNET" ? "#9C4A1A" : item == "CHICHACORN" ? "#D9A21B" : "#7A4E2D";
+            : item == "BAGNET" ? "#9C4A1A" : item == "CHICHACORN" ? "#D9A21B" : item == Mask ? "#2B6CB0" : "#7A4E2D";
     }
 
     /// <summary>A planned PABILI stall on the right curb.</summary>
@@ -160,6 +165,20 @@ namespace JeepneyRush.Logic
         }
 
         public int Count => _banks.Count;
+
+        /// <summary>"ABO SURVIVOR": score for getting through a whole ash bank without a hit.</summary>
+        public const int SurvivorScore = 500;
+        /// <summary>Most survivor bonuses a run of <paramref name="distance"/> m can hold (the first bank ends after 1,960 m, then one per 1,760 m at most).</summary>
+        public static int MaxSurvivals(float distance) => Math.Max(0, (int)(distance / 1700f));
+        /// <summary>Densest ash where ash drifts may lie on the road.</summary>
+        public const float DriftFrom = 0.25f;
+
+        /// <summary>The ash banks starting before <paramref name="distance"/> (planned on demand).</summary>
+        public IReadOnlyList<(float from, float to)> BanksTo(float distance)
+        {
+            PlanTo(distance);
+            return _banks;
+        }
 
         private void PlanTo(float distance)
         {

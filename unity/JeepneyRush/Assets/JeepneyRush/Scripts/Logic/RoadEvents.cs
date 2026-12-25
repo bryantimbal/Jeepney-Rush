@@ -5,7 +5,7 @@ namespace JeepneyRush.Logic
 {
     public enum RoadEventKind { Taho, Pedicab, Carabao, Construction, StalledJeepney, StrayDog, Basketball, ParadeFloat, Balut,
         // newer routes and typhoons (appended): announced like events, placed by the route rules
-        DragonDance, Kalesa, Kariton, Crowd, MarketStall, Sand, FallenTree, Yero }
+        DragonDance, Kalesa, Kariton, Crowd, MarketStall, Sand, FallenTree, Yero, AshDrift }
 
     /// <summary>
     /// Filipino road events: occasional extra rows between the normal traffic rows. Each event is
@@ -112,6 +112,7 @@ namespace JeepneyRush.Logic
                 case RoadEventKind.Sand: output.Add(new Piece { Kind = HazardKind.SandPatch, Lane = lane }); break;
                 case RoadEventKind.FallenTree: output.Add(new Piece { Kind = HazardKind.FallenTree, Lane = lane }); break;
                 case RoadEventKind.Yero: output.Add(new Piece { Kind = HazardKind.Yero, Lane = lane }); break;
+                case RoadEventKind.AshDrift: output.Add(new Piece { Kind = HazardKind.AshDrift, Lane = lane }); break;
                 case RoadEventKind.Construction:
                     // lane closure: roadblock, a flagman just behind it and cones tapering toward the driver
                     output.Add(new Piece { Kind = HazardKind.Roadblock, Lane = lane });
@@ -142,6 +143,7 @@ namespace JeepneyRush.Logic
                 case RoadEventKind.Sand: return "BUHANGIN! HUWAG MAG-PRENO";
                 case RoadEventKind.FallenTree: return "NATUMBANG PUNO! ILAG!";
                 case RoadEventKind.Yero: return "YERO! ILAG!";
+                case RoadEventKind.AshDrift: return "ASH DRIFT! BAGAL SA ABO";
                 default: return "FIESTA! MAY PARADA SA UNAHAN";
             }
         }
@@ -168,6 +170,7 @@ namespace JeepneyRush.Logic
                 case HazardKind.SandPatch: return RoadEventKind.Sand;
                 case HazardKind.FallenTree: return RoadEventKind.FallenTree;
                 case HazardKind.Yero: return RoadEventKind.Yero;
+                case HazardKind.AshDrift: return RoadEventKind.AshDrift;
                 default: return null;
             }
         }

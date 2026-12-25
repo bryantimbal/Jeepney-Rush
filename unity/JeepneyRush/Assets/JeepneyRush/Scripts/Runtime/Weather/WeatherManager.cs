@@ -17,7 +17,7 @@ namespace JeepneyRush
         private bool _inFogBank;
         public float FogDensity { get; private set; }
         private static readonly Color MistFog = new Color(0.86f, 0.88f, 0.9f);
-        private ParticleSystem _rain, _splash;
+        private ParticleSystem _rain, _splash, _ashFall;
         private Camera _cam;
         private RoadManager _road;
         private Light _sun;
@@ -51,6 +51,10 @@ namespace JeepneyRush
         /// <summary>Mayon ashfall density 0..1 (Bicol), set by the session: grey haze, visibility down to ~90 m.</summary>
         public float Ash;
         private static readonly Color AshFog = new Color(0.62f, 0.6f, 0.57f);
+        /// <summary>Under the ash cloud: a brown-grey sky and a dim, coppery sun.</summary>
+        private static readonly Color AshSky = new Color(0.45f, 0.4f, 0.36f), AshSun = new Color(1f, 0.72f, 0.5f);
+        /// <summary>How much an ashfall turns the lights on (headlights, lamps, signs): like dusk.</summary>
+        public const float AshLights = 0.6f;
         public WeatherKind Kind { get; private set; }
         public WeatherSchedule Schedule => _schedule;
 
@@ -110,6 +114,8 @@ namespace JeepneyRush
             _lightningTimer = Random.Range(3f, 6f);
             _flashT = 0;
             if (_rain != null) _rain.Clear();
+            Ash = 0f;
+            if (_ashFall != null) _ashFall.Clear();
             Apply(0, 0);
         }
 
@@ -125,6 +131,8 @@ namespace JeepneyRush
             _schedule = null;
             if (_rain != null) { var em = _rain.emission; em.rateOverTime = 0; _rain.Clear(); }
             if (_splash != null) { var se = _splash.emission; se.rateOverTime = 0; _splash.Clear(); }
+            Ash = 0f;
+            if (_ashFall != null) { var ae = _ashFall.emission; ae.rateOverTime = 0; _ashFall.Clear(); }
             Services.Audio?.SetRain(0);
             _road?.SetWetness(0);
         }
@@ -171,6 +179,52 @@ namespace JeepneyRush
             r.receiveShadows = false;
             _rain.Play();
             BuildSplashes();
+            BuildAshFall();
+        }
+
+        /// <summary>Mayon ashfall: slow grey flakes drifting down around the camera (emission from <see cref="Ash"/>).</summary>
+        private void BuildAshFall()
+        {
+            var go = new GameObject("AshFall");
+            go.transform.SetParent(_cam != null ? _cam.transform : transform, false);
+            go.transform.localPosition = new Vector3(0, 8f, 16f);
+            _ashFall = go.AddComponent<ParticleSystem>();
+            _ashFall.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = _ashFall.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.maxParticles = 1600;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.6f, 3.6f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.13f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.42f, 0.4f, 0.38f, 0.7f), new Color(0.78f, 0.76f, 0.72f, 0.9f));
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            var shape = _ashFall.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(30f, 2f, 34f);
+            var vel = _ashFall.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.Local;
+            // flakes, not streaks: slow fall, a lazy sideways drift, rushing past as the jeepney drives
+            vel.x = new ParticleSystem.MinMaxCurve(-1.2f, 1.2f);
+            vel.y = new ParticleSystem.MinMaxCurve(-3.2f, -1.6f);
+            vel.z = new ParticleSystem.MinMaxCurve(-5f, -3f);
+            var noise = _ashFall.noise;
+            noise.enabled = true;
+            noise.strength = 0.6f;
+            noise.frequency = 0.4f;
+            noise.scrollSpeed = 0.3f;
+            var em = _ashFall.emission;
+            em.enabled = true;
+            em.rateOverTime = 0;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.sharedMaterial = MaterialLibrary.Particle();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            _ashFall.Play();
         }
 
         /// <summary>Little rings splashing up on the road and sidewalk around the jeepney while it rains.</summary>
@@ -275,6 +329,8 @@ namespace JeepneyRush
                 float wind = Mathf.Clamp01((wet - 0.6f) / 0.4f);
                 vel.x = new ParticleSystem.MinMaxCurve(-9f * wind - 1f, -4f * wind);
             }
+            float ash = Mathf.Clamp01(Ash);
+            if (_ashFall != null) { var ae = _ashFall.emission; ae.rateOverTime = ash < 0.03f ? 0f : 90f + 460f * ash; }
             float k = wet; // 0 dry .. 1 typhoon
             float n = _night, du = _dusk * (1f - k * 0.8f); // no golden hour under storm clouds
             var fog = Color.Lerp(_baseFog, StormFog, Mathf.Clamp01(k * 1.1f));
@@ -288,7 +344,7 @@ namespace JeepneyRush
             RenderSettings.fogStartDistance = Mathf.Lerp(start, 8f, mist);
             RenderSettings.fogEndDistance = Mathf.Min(Mathf.Min(end, FogBanks.FogEnd(end, mist)), AshfallBanks.FogEnd(end, Ash));
             if (Ash > 0.01f) RenderSettings.fogStartDistance = Mathf.Min(RenderSettings.fogStartDistance, Mathf.Lerp(start, 12f, Ash));
-            float dark = Mathf.Lerp(1f, 0.55f, k) * Mathf.Lerp(1f, 0.3f, n);
+            float dark = Mathf.Lerp(1f, 0.55f, k) * Mathf.Lerp(1f, 0.3f, n) * Mathf.Lerp(1f, 0.62f, ash); // the ash cloud shades the road
             var nightTint = Color.Lerp(Color.white, new Color(0.62f, 0.72f, 1f), n);
             RenderSettings.ambientSkyColor = Color.Lerp(_baseAmbSky * dark * nightTint, Color.white, flash);
             RenderSettings.ambientEquatorColor = Color.Lerp(Color.Lerp(_baseAmbEq, DuskLight, du * 0.35f) * dark * nightTint, Color.white, flash);
@@ -296,24 +352,24 @@ namespace JeepneyRush
             if (_sun != null)
             {
                 // sun sinks for long evening shadows, then becomes soft blue moonlight
-                _sun.intensity = Mathf.Lerp(_baseSun, _baseSun * 0.35f, k) * Mathf.Lerp(1f, 0.16f, n) + flash * 2.5f;
-                _sun.shadowStrength = Mathf.Lerp(Mathf.Lerp(_baseShadow, 0.2f, k), 0.25f, n);
-                _sun.color = Color.Lerp(Color.Lerp(_baseSunColor, DuskLight, du), MoonLight, n);
+                _sun.intensity = Mathf.Lerp(_baseSun, _baseSun * 0.35f, k) * Mathf.Lerp(1f, 0.16f, n) * Mathf.Lerp(1f, 0.45f, ash) + flash * 2.5f;
+                _sun.shadowStrength = Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(_baseShadow, 0.2f, k), 0.25f, n), 0.2f, ash);
+                _sun.color = Color.Lerp(Color.Lerp(Color.Lerp(_baseSunColor, DuskLight, du), AshSun, ash * 0.6f), MoonLight, n);
                 var e = _baseSunRot.eulerAngles;
                 var day = Quaternion.Euler(Mathf.Lerp(14f, e.x, Mathf.Clamp01(_sunHeight * 1.6f)), e.y, 0);
                 _sun.transform.rotation = Quaternion.Slerp(day, Quaternion.Euler(48f, e.y + 140f, 0), n);
             }
             if (_sky != null)
             {
-                var tint = Color.Lerp(Color.Lerp(_baseSkyTint, StormSky, k), DuskSky, du * 0.8f);
+                var tint = Color.Lerp(Color.Lerp(Color.Lerp(_baseSkyTint, StormSky, k), DuskSky, du * 0.8f), AshSky, ash * 0.9f);
                 if (_sky.HasProperty("_SkyTint")) _sky.SetColor("_SkyTint", Color.Lerp(tint, NightSky, n));
-                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(_baseExposure, _baseExposure * 0.45f, k) * Mathf.Lerp(1f, 0.14f, n) + flash * 1.5f);
+                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(_baseExposure, _baseExposure * 0.45f, k) * Mathf.Lerp(1f, 0.14f, n) * Mathf.Lerp(1f, 0.55f, ash) + flash * 1.5f);
             }
-            MaterialLibrary.SetNight(n);
+            MaterialLibrary.SetNight(Mathf.Max(n, ash * AshLights)); // ashfall: headlights and lamps come on
             MaterialLibrary.SetHaze(wet); // light hangs in the rainy air around headlights and lamps
             if (_cam != null && _cam.clearFlags == CameraClearFlags.SolidColor)
                 _cam.backgroundColor = RenderSettings.fogColor;
-            _road?.SetWetness(Mathf.Clamp01(wet * 1.4f));
+            _road?.SetWetness(Mathf.Clamp01(wet * 1.4f), ash);
             Services.Audio?.SetRain(wet < 0.05f ? 0 : 0.35f + 0.65f * wet);
         }
     }

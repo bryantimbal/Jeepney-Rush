@@ -31,6 +31,12 @@ namespace JeepneyRush
         private bool _inLahar, _laharFailed, _ashWarned, _typhoonWarned, _typhoonOn, _cnyShown;
         private int _evacuees, _bayaniCoins;
         private string _windLabel = "";
+        /// <summary>The HUD pill under the rating when there is no traffic to report (Signal #3 wind, ASHFALL meter).</summary>
+        private string _routePill = "";
+        // Mayon ashfall: the drift slow-down, the bank being driven through, ABO SURVIVOR bonuses
+        private float _ashSlowT;
+        private bool _inAsh, _ashSpoiled;
+        private int _ashHits, _ashSurvived;
 
         private void SetupRoutes()
         {
@@ -39,9 +45,13 @@ namespace JeepneyRush
             _cobble = _cobbleGentle = _cobbleSayT = _sandT = _windShownT = _laharStillT = _crowdWaitT = _typhoonHudT = _ashSayT = _cnyT = 0f;
             _inLahar = _laharFailed = _ashWarned = _typhoonWarned = _typhoonOn = _cnyShown = false;
             _evacuees = _bayaniCoins = 0;
-            _windLabel = "";
+            _windLabel = _routePill = "";
+            _ashSlowT = 0f;
+            _inAsh = _ashSpoiled = false;
+            _ashHits = _ashSurvived = 0;
             _ash = AshfallBanks.Has(_env) ? new AshfallBanks(_seed, _env) : null;
             _weather.Ash = 0f;
+            Services.UI.SetAshHaze(0f);
             // the same road for everyone racing a ghost or playing a challenge: the calendar never changes it
             bool calendar = !Racing && !Challenge.HasValue;
             var today = PhilippineTime.Now;
@@ -53,6 +63,7 @@ namespace JeepneyRush
                 _mayon.transform.SetParent(transform, false);
             }
             if (_mayon != null) _mayon.Init(_camera.transform, _env == EnvironmentKind.Bicol);
+            _director.Ash = AshfallBanks.Has(_env) ? new AshfallBanks(_seed, _env) : null; // same banks, its own copy
         }
 
         private bool HasRiders => _passengers != null && _passengers.Route != null && _passengers.Route.Count > 0;
@@ -77,13 +88,13 @@ namespace JeepneyRush
                     Services.UI.Float("SIGNAL #3 · MAG-INGAT SA DAAN", UIManager.FloatKind.Big);
                     Services.UI.Float("LIBRE ANG SAKAY NG MGA LUMILIKAS · +BAYANI", UIManager.FloatKind.Info);
                 }
-                if ((_typhoonHudT -= dt) <= 0f) { _typhoonHudT = 0.5f; Services.UI.SetJam($"SIGNAL #3 · HANGIN {TyphoonRules.WindKmh(gust)} KM/H"); }
+                if ((_typhoonHudT -= dt) <= 0f) { _typhoonHudT = 0.5f; _routePill = $"SIGNAL #3 · HANGIN {TyphoonRules.WindKmh(gust)} KM/H"; }
             }
             else if (_typhoonWarned)
             {
                 _typhoonWarned = false;
                 _typhoonHudT = 0f;
-                Services.UI.SetJam("");
+                _routePill = "";
                 if (_evacuees > 0) Services.UI.Float($"SALAMAT, BAYANI! {_evacuees} LUMIKAS NA LIGTAS", UIManager.FloatKind.Good);
             }
 
@@ -194,16 +205,62 @@ namespace JeepneyRush
         {
             if (_ash == null) return;
             float d = _ash.DensityAt(w);
+            bool playing = Services.Game.State == GameState.Playing;
             _weather.Ash = d;
+            Services.UI.SetAshHaze(d);
             _brakeGrip *= 1f - AshfallBanks.Slippery * 0.5f * d;
-            if (d > 0.05f && !_ashWarned)
+            // a drift of ash under the wheels: a short loss of speed (never steering)
+            if (_ashSlowT > 0f) { _routeSpeed *= 1f - 0.35f * Mathf.Clamp01(_ashSlowT); _ashSlowT -= dt; }
+
+            if (d > 0.05f && !_inAsh)
             {
-                _ashWarned = true;
-                Services.UI.Float("ASHFALL! MADULAS AT MALABO · DAHAN-DAHAN", UIManager.FloatKind.Big);
-                if (HasRiders) Services.UI.Say("TAKPAN ANG ILONG! ABO NG MAYON!", _passengers.RiderHead());
+                // entering an ash bank: the PHIVOLCS alert, the volcano lights up
+                _inAsh = true;
+                _ashSpoiled = false;
+                _ashHits = _hits;
+                if (playing)
+                {
+                    Services.UI.Float("PHIVOLCS ALERT LEVEL 3 · MAYON ERUPTING!", UIManager.FloatKind.Big);
+                    Services.UI.Float("ASHFALL! MADULAS AT MALABO · BUKSAN ANG ILAW", UIManager.FloatKind.Info);
+                    if (HasRiders) Services.UI.Say("TAKPAN ANG ILONG, KUYA! ABO NG MAYON!", _passengers.RiderHead());
+                    if (_mayon != null) _mayon.Erupt();
+                    _camera.AddShake(0.18f);
+                    Haptics.Pulse(30);
+                }
             }
-            else if (d <= 0.01f) _ashWarned = false;
+            else if (d <= 0.01f && _inAsh)
+            {
+                // out of the bank: ABO SURVIVOR when nothing was hit and no drift was ploughed through
+                _inAsh = false;
+                if (!_typhoonOn) _routePill = "";
+                if (playing && !_ashSpoiled && _hits == _ashHits)
+                {
+                    _ashSurvived++;
+                    _score.AddScore(AshfallBanks.SurvivorScore);
+                    Services.UI.Float($"ABO SURVIVOR! +{AshfallBanks.SurvivorScore}", UIManager.FloatKind.Big);
+                    Services.Audio.PlayCoin(1.2f);
+                    if (HasRiders) Services.UI.Say("SALAMAT, KUYA! NAKALABAS TAYO!", _passengers.RiderHead());
+                }
+                else if (playing) Services.UI.Float("LUMABAS NA SA ABO", UIManager.FloatKind.Info);
+            }
+            if (_inAsh && !_typhoonOn) _routePill = $"ASHFALL · ABO {Mathf.RoundToInt(d * 100f)}%";
             if (d > 0.5f && HasRiders && (_ashSayT -= dt) <= 0f) { _ashSayT = 30f; Services.UI.Say(_rng.Chance(0.5) ? "WALANG MAKITA, KUYA!" : "INGAT, MADULAS!", _passengers.RiderHead()); }
+        }
+
+        /// <summary>Ploughing through an ash drift: a cloud of ash, a short slow-down, no ABO SURVIVOR for this bank.</summary>
+        private void HitAshDrift(Hazard h)
+        {
+            var pos = _player.transform.position;
+            _ashSlowT = 1.2f;
+            _speed *= 0.88f;
+            _ashSpoiled = true;
+            _fx.AshPoof(pos + new Vector3(0, 0.4f, 0.8f));
+            _player.Bump(0.08f);
+            _camera.AddShake(0.12f);
+            Haptics.Pulse(16);
+            Services.Audio.Play(Logic.Audio.Sfx.Bump, 0.7f, 0.7f);
+            Services.UI.Float("POOF! ASH DRIFT · BAGAL", UIManager.FloatKind.Bad);
+            if (HasRiders && _rng.Chance(0.4)) Services.UI.Say("*UBO* *UBO* ANG KAPAL NG ABO!", _passengers.RiderHead(), true);
         }
 
         // ---------------------------------------------------------------- Quiapo crowds
@@ -296,7 +353,9 @@ namespace JeepneyRush
                         Services.Audio.Play(Logic.Audio.Sfx.CoinRush, 0.8f, 1.1f);
                         _fx.Confetti(_player.transform.position + new Vector3(0, 2.5f, -2f), 16);
                         Services.UI.Float($"NABILI ANG {s.Stop.Item}! TIP +{PabiliRules.TipCoins}", UIManager.FloatKind.Big);
-                        Services.UI.Say(_rng.Chance(0.5) ? "SALAMAT, KUYA! ANG SARAP!" : "AYOS! PASALUBONG 'TO!", _passengers.RiderHead());
+                        bool mask = s.Stop.Item == PabiliRules.Mask;
+                        Services.UI.Say(mask ? (_rng.Chance(0.5) ? "SALAMAT, KUYA! MAKAKAHINGA NA!" : "MAY MASK NA KAMI! TULOY TAYO!")
+                            : _rng.Chance(0.5) ? "SALAMAT, KUYA! ANG SARAP!" : "AYOS! PASALUBONG 'TO!", _passengers.RiderHead());
                     }
                     else Services.UI.Float($"{s.Stop.Item} · WALANG PASAHERONG BIBILI", UIManager.FloatKind.Info);
                 }
@@ -374,6 +433,7 @@ namespace JeepneyRush
                 }
                 return true;
             }
+            if (h.Kind == HazardKind.AshDrift) { HitAshDrift(h); return true; }
             if (h.Kind == HazardKind.Yero)
             {
                 // a loose roofing sheet: a loud scrape, no damage

@@ -38,10 +38,10 @@ namespace JeepneyRush
                 {
                     var go = ModelLibrary.Instantiate(ModelLibrary.Get("pabili_stall_" + item, () => RouteProps.PabiliStall(item)), "Pabili");
                     var v = go.AddComponent<PabiliView>();
-                    var zone = ModelLibrary.Instantiate(ModelLibrary.Zone(cfg.laneSpacing - 0.4f, PabiliRules.ZoneLength), "Box", go.transform, castShadows: false);
+                    var zone = ModelLibrary.Instantiate(ModelLibrary.PabiliZone(cfg.laneSpacing - 0.4f, PabiliRules.ZoneLength), "Box", go.transform, castShadows: false);
                     zone.transform.localPosition = new Vector3(laneX, 0.012f, 0);
                     zone.AddComponent<RoadDecal>().Root = go.transform;
-                    var marker = ModelLibrary.Instantiate(ModelLibrary.Get("pabili_marker", RouteProps.PabiliMarker), "Marker", go.transform, castShadows: false);
+                    var marker = ModelLibrary.Instantiate(ModelLibrary.Get("pabili_marker_v2", RouteProps.PabiliMarker), "Marker", go.transform, castShadows: false);
                     marker.transform.localPosition = new Vector3(laneX, 6.2f, 0);
                     v.Marker = marker.transform;
                     return go;

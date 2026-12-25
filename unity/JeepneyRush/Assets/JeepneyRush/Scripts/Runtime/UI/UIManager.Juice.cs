@@ -679,6 +679,7 @@ namespace JeepneyRush
 
         private void ClearJuice()
         {
+            SetAshHaze(0f);
             foreach (var b in _bubbles) b.RemoveFromHierarchy();
             _bubbles.Clear();
             _bubbleRects.Clear();

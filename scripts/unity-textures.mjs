@@ -50,6 +50,19 @@ const textures = await page.evaluate(() => {
   const flower = (ctx, x, y, r) => { ctx.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.55, r * 0.3, a, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2); ctx.fill(); };
   const gloss = (ctx, w, h) => { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.18)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); };
   const save = (name, c) => (out[name] = c.toDataURL('image/png'));
+  // a woven bayong (market bag) icon: the PABILI symbol, never used for SAKAYAN / PARA
+  const bayong = (x, cx, cy, s) => {
+    x.save(); x.translate(cx, cy); x.scale(s, s);
+    x.lineWidth = 10; x.strokeStyle = '#1b1033';
+    x.beginPath(); x.arc(-22, -40, 26, Math.PI, 0); x.stroke(); x.beginPath(); x.arc(22, -40, 26, Math.PI, 0); x.stroke();   // handles
+    x.beginPath(); x.moveTo(-70, -40); x.lineTo(70, -40); x.lineTo(56, 60); x.lineTo(-56, 60); x.closePath();
+    x.fillStyle = '#f4a261'; x.fill(); x.lineWidth = 8; x.stroke();
+    x.save(); x.clip(); x.strokeStyle = '#c8742c'; x.lineWidth = 6;                                                 // weave
+    for (let i = -90; i < 90; i += 18) { x.beginPath(); x.moveTo(i, -40); x.lineTo(i + 40, 60); x.stroke(); x.beginPath(); x.moveTo(i + 40, -40); x.lineTo(i, 60); x.stroke(); }
+    x.restore();
+    x.fillStyle = '#e63946'; x.fillRect(-64, -12, 128, 20); x.fillStyle = '#ffd166'; x.fillRect(-64, -6, 128, 6);        // a woven band
+    x.restore();
+  };
 
   // -------------------------------------------------- talyer customization: windshield banners, rear stickers, sign boards, mudflap print
   {
@@ -479,6 +492,27 @@ const textures = await page.evaluate(() => {
     x.save(); x.translate(128, 860); x.scale(1, 2.2); x.textAlign = 'center'; x.textBaseline = 'middle';
     outlined(x, 'PARA', 0, 0, 170, 54, '#FFFFFF', '#5a3a00', 8); x.restore();
     save('para_zone', c);
+  }
+  // -------------------------------------------------- PABILI zone road decal (teal, a bayong; not the yellow SAKAYAN box)
+  {
+    const [c, x] = cv(256, 1024);
+    x.fillStyle = 'rgba(15,157,138,0.55)'; x.fillRect(0, 0, 256, 1024);
+    // a polka-dot fill instead of the PARA box's diagonal hatching
+    x.fillStyle = 'rgba(255,255,255,0.28)';
+    for (let y = 90; y < 1000; y += 56) for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(44 + i * 56 + ((y / 56) % 2) * 28, y, 9, 0, Math.PI * 2); x.fill(); }
+    // dashed border, orange and white
+    x.strokeStyle = '#0b3d3a'; x.lineWidth = 30; x.strokeRect(13, 13, 230, 998);
+    x.lineWidth = 22; x.setLineDash([60, 36]); x.strokeStyle = '#ff9f1c'; x.strokeRect(13, 13, 230, 998);
+    x.lineDashOffset = 48; x.strokeStyle = '#ffffff'; x.setLineDash([36, 60]); x.strokeRect(13, 13, 230, 998); x.setLineDash([]);
+    // far end: orange and teal blocks
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#ff9f1c'; x.fillRect(i * 32, 0, 32, 58); }
+    // the bayong, stretched along the road like the lettering
+    x.save(); x.translate(128, 330); x.scale(1, 2.4); bayong(x, 0, 0, 1.25); x.restore();
+    x.save(); x.translate(128, 640); x.scale(1, 2.6); x.textAlign = 'center'; x.textBaseline = 'middle';
+    outlined(x, 'PABILI', 0, 0, 220, 62, '#ffffff', '#0b3d3a', 8); x.restore();
+    x.save(); x.translate(128, 890); x.scale(1, 2.2); x.textAlign = 'center'; x.textBaseline = 'middle';
+    outlined(x, 'TINDAHAN', 0, 0, 200, 40, '#ffd166', '#0b3d3a', 7); x.restore();
+    save('pabili_zone', c);
   }
   // -------------------------------------------------- home screen: sunburst behind the logo + banderitas bunting
   {
@@ -1137,8 +1171,12 @@ const textures = await page.evaluate(() => {
     pabili('bicol_express', 'BICOL EXPRESS', '#b3261e', '#ffd166');
     pabili('bagnet', 'BAGNET', '#9c4a1a', '#ffe08a');
     pabili('chichacorn', 'CHICHACORN', '#d9a21b', '#ffffff');
-    icon('pabili_marker', 512, 208, (x, w, h) => { x.fillStyle = '#1b1033'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffb703'; x.beginPath(); x.roundRect(10, 10, w - 20, h - 20, 26); x.fill();
-      x.textAlign = 'center'; x.textBaseline = 'middle'; outlined(x, 'PABILI!', w / 2, h / 2 + 4, 460, 120, '#c8102e', '#1b1033', 10); });
+    pabili('face_mask', 'FACE MASK', '#2b6cb0', '#ffffff');
+    // the floating marker: teal board, bayong + PABILI! (SAKAYAN / PARA stay yellow arrows)
+    icon('pabili_marker', 512, 208, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#0f9d8a'; x.beginPath(); x.roundRect(10, 10, w - 20, h - 20, 26); x.fill();
+      x.setLineDash([18, 12]); x.strokeStyle = '#ffd166'; x.lineWidth = 6; x.beginPath(); x.roundRect(24, 24, w - 48, h - 48, 18); x.stroke(); x.setLineDash([]);
+      bayong(x, 104, h / 2 + 10, 0.95);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; outlined(x, 'PABILI!', 330, h / 2 + 4, 300, 104, '#ffffff', '#0b3d3a', 10); });
     // Binondo: Filipino-Chinese Friendship Arch board
     icon('binondo_arch', 1024, 256, (x, w, h) => { x.fillStyle = '#b5121b'; x.fillRect(0, 0, w, h); x.fillStyle = '#f2b705'; x.fillRect(0, 0, w, 16); x.fillRect(0, h - 16, w, 16);
       for (let i = 0; i < 2; i++) { const cx = i ? w - 90 : 90; x.strokeStyle = '#f2b705'; x.lineWidth = 8; x.beginPath(); x.arc(cx, h / 2, 56, 0, Math.PI * 2); x.stroke(); x.fillStyle = '#f2b705'; x.font = `900 64px ${B}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('福', cx, h / 2 + 4); }

@@ -23,6 +23,7 @@ namespace JeepneyRush.Logic
         SandPatch,                                // Paoay: drifted sand on the road (soft, slippery)
         FallenTree, Yero,                         // typhoon: a tree across a lane (solid), a loose roof sheet (soft, scrapes)
         DragonDance,                              // Chinese New Year in Binondo: slow, follow it
+        AshDrift,                                 // Mayon ashfall (Bicol): a drift of ash across a lane (soft: slows, bursts into a cloud)
     }
 
     public readonly struct HazardDef
@@ -98,6 +99,7 @@ namespace JeepneyRush.Logic
                 case HazardKind.FallenTree: return new HazardDef(1.4f, 0.9f, 1.6f, false);
                 case HazardKind.Yero: return new HazardDef(0.9f, 0.7f, 0.4f, true);
                 case HazardKind.DragonDance: return new HazardDef(1.0f, 4.2f, 2.4f, false, 1.6f, 2.2f);
+                case HazardKind.AshDrift: return new HazardDef(1.4f, 2.4f, 0.4f, true);
                 default: return new HazardDef(1, 1, 1, false);
             }
         }
@@ -109,6 +111,7 @@ namespace JeepneyRush.Logic
         /// <summary>Slow movers that a honk sends off the road (onto the sidewalk).</summary>
         public static bool StepsAsideOnHorn(HazardKind k) => k == HazardKind.TahoVendor || k == HazardKind.Pedicab || k == HazardKind.BalutVendor || k == HazardKind.Kalesa || k == HazardKind.Kariton;
         public static bool IsSand(HazardKind k) => k == HazardKind.SandPatch;
+        public static bool IsAsh(HazardKind k) => k == HazardKind.AshDrift;
         public static bool IsRoadEvent(HazardKind k) => k >= HazardKind.TahoVendor;
     }
 }

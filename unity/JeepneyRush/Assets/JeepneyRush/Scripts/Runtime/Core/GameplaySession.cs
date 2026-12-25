@@ -1161,7 +1161,7 @@ namespace JeepneyRush
             else
             {
                 float next = _jams.NextJamFrom(_score.Distance) - _score.Distance;
-                ui.SetJam(next < 150f ? $"TRAFFIC AHEAD · {Mathf.CeilToInt(next)} m" : "");
+                ui.SetJam(next < 150f ? $"TRAFFIC AHEAD · {Mathf.CeilToInt(next)} m" : _routePill); // else the typhoon / ashfall meter
             }
             bool stuck = jammed && !_dying && _passengers.Route.Count > 0 && Mathf.Abs(_speed) < JamRules.StuckSpeed
                 && _loadT <= 0 && _inZone == null && !_refuelling;
@@ -2260,6 +2260,7 @@ namespace JeepneyRush
             report.mode = GameModes.Key(Mode);
             report.parols = _runParols;
             report.carolers = _runCarolers;
+            report.ash_survived = _ashSurvived;
             report.postcard = _runPostcard;
             if (_runPostcard >= 0 && (Services.Online == null || !Services.Online.Configured)) AlbumProgress.AddLocal(_runPostcard); // online: the server checks it
             int eventTokens = _eventOn ? ChristmasEvent.RunTokens(_runParols, _runCarolers, summary.Distance) : 0;

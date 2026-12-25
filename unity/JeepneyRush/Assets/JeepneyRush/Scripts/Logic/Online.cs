@@ -79,6 +79,8 @@ namespace JeepneyRush.Logic
         public int on_time;
         /// <summary>Christmas event: parol tokens picked up and caroler groups carried (the server caps them).</summary>
         public int parols, carolers;
+        /// <summary>Bicol ashfall: ash banks driven through without a hit ("ABO SURVIVOR", +500 each; the server caps them).</summary>
+        public int ash_survived;
         /// <summary>Sticker album: the postcard picked up this run (-1 = none).</summary>
         public int postcard = -1;
         public int client_version = 3;
@@ -118,7 +120,7 @@ namespace JeepneyRush.Logic
             if (!(r.duration >= MinDuration) || r.duration > MaxDuration) return "duration";
             if (!(r.distance >= 0) || r.distance > MaxAverageSpeed * r.duration + 50f) return "too_fast";
             if (r.env < 0 || r.env >= Environments.All.Length) return "env";
-            if (r.coins < 0 || r.gems < 0 || r.near_misses < 0 || r.overtakes < 0 || r.score < 0 || r.passengers < 0 || r.deliveries < 0 || r.power_ups < 0 || r.smooth_humps < 0 || r.refuels < 0 || r.hits < 0) return "negative";
+            if (r.coins < 0 || r.gems < 0 || r.near_misses < 0 || r.overtakes < 0 || r.score < 0 || r.passengers < 0 || r.deliveries < 0 || r.power_ups < 0 || r.smooth_humps < 0 || r.refuels < 0 || r.hits < 0 || r.ash_survived < 0) return "negative";
             if (r.clean_distance > r.distance + 1f || r.wet_distance > r.distance + 1f || r.clean_distance < 0 || r.wet_distance < 0) return "distance_parts";
             if (r.deliveries > r.passengers) return "deliveries";
             return null;
@@ -133,8 +135,8 @@ namespace JeepneyRush.Logic
         public static int MaxOvertakes(float d) => (int)(d / 6f) + 5;
         public static int MaxNearMisses(float d) => (int)(d / 10f) + 5;
 
-        public static int MaxScore(float d, int coins, int passengers, int deliveries, int humps, int nearMisses, int overtakes) =>
-            (int)Math.Min(int.MaxValue, MaxScore(d, coins, passengers, deliveries, humps) + ComboMeter.MaxPoints(nearMisses, overtakes));
+        public static int MaxScore(float d, int coins, int passengers, int deliveries, int humps, int nearMisses, int overtakes, int ashSurvived = 0) =>
+            (int)Math.Min(int.MaxValue, (long)MaxScore(d, coins, passengers, deliveries, humps) + ComboMeter.MaxPoints(nearMisses, overtakes) + (long)Math.Max(0, ashSurvived) * AshfallBanks.SurvivorScore);
 
         public static int MaxScore(float d, int coins, int passengers, int deliveries, int humps) =>
             (int)(d * 1.5f) + coins * 10 + passengers * 50 + deliveries * 600 + humps * 50 + (int)(150 * (d / 300f + 1)) + 1000;
@@ -151,13 +153,14 @@ namespace JeepneyRush.Logic
             r.gems = Math.Min(r.gems, RoadGems.MaxForDistance(r.distance));
             r.overtakes = Math.Min(r.overtakes, MaxOvertakes(r.distance));
             r.near_misses = Math.Min(r.near_misses, MaxNearMisses(r.distance));
+            r.ash_survived = Math.Max(0, Math.Min(r.ash_survived, AshfallBanks.MaxSurvivals(r.distance)));
             r.gas = Math.Max(0, Math.Min(r.gas, r.refuels * MaxGasPerRefuel));
             r.fares = Math.Max(0, Math.Min(r.fares, r.coins + r.gas));
             r.tips = Math.Max(0, Math.Min(r.tips, r.deliveries * MaxTipPerDelivery));
             r.dodgers_caught = Math.Max(0, Math.Min(r.dodgers_caught, r.deliveries));
             r.smooth_lolas = Math.Max(0, Math.Min(r.smooth_lolas, r.deliveries));
             r.on_time = Math.Max(0, Math.Min(r.on_time, r.deliveries));
-            r.score = Math.Min(r.score, MaxScore(r.distance, r.coins, r.passengers, r.deliveries, r.smooth_humps, r.near_misses, r.overtakes));
+            r.score = Math.Min(r.score, MaxScore(r.distance, r.coins, r.passengers, r.deliveries, r.smooth_humps, r.near_misses, r.overtakes, r.ash_survived));
         }
     }
 

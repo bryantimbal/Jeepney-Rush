@@ -26,7 +26,7 @@ namespace JeepneyRush.EditorTools
         }
 
         /// <summary>Text, logos and UI need sharp edges; photos/patterns compress harder.</summary>
-        public static bool IsRoadPaint(string name) => name == "para_zone" || name == "gas_label";
+        public static bool IsRoadPaint(string name) => name == "para_zone" || name == "pabili_zone" || name == "gas_label";
 
         public static bool IsSharp(string name) => IsRoadPaint(name) ||
             name.StartsWith("ui_") || name.StartsWith("stop_") || name.EndsWith("_sign") || name.EndsWith("_label") || name.EndsWith("_fascia")

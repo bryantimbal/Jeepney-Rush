@@ -10,7 +10,9 @@ namespace JeepneyRush
     /// the fog range, so it uses the backdrop shader (JeepneyRush/Backdrop): its own light haze,
     /// thicker at the foot, instead of distance fog that would wash it out completely. The haze
     /// follows the weather (rain mist, ashfall) and the light follows the time of day. During an
-    /// ashfall a dark plume rises from the crater.
+    /// ashfall a dark plume rises from the crater, lava glows down the face towards the road and
+    /// volcanic lightning flickers in the plume (with thunder). The plume, lava and bolts use their
+    /// own thin-haze materials so they read through the ash.
     /// </summary>
     public sealed class MayonBackdrop : MonoBehaviour
     {
@@ -23,9 +25,10 @@ namespace JeepneyRush
         private Transform _camera, _plume;
         private Camera _cam;
         private float _defaultFar = -1f;
-        private GameObject _body;
-        private Material _mat;
-        private float _ash;
+        private GameObject _body, _lava;
+        private readonly GameObject[] _bolts = new GameObject[2];
+        private Material _mat, _plumeMat, _glowMat, _boltMat;
+        private float _ash, _boltT, _boltOnT, _nextBolt, _eruptT;
 
         public void Init(Transform camera, bool on)
         {
@@ -36,16 +39,27 @@ namespace JeepneyRush
                 _body = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_v2", () => RouteProps.Mayon(Height, Radius)), "Cone", transform, castShadows: false);
                 var plume = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_ash_v2", () => RouteProps.AshPlume(Height)), "AshPlume", transform, castShadows: false);
                 _plume = plume.transform;
-                _mat = CreateMaterial();
-                foreach (var r in new[] { _body.GetComponent<MeshRenderer>(), plume.GetComponent<MeshRenderer>() })
+                _lava = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_lava", () => RouteProps.MayonLava(Height, Radius)), "Lava", transform, castShadows: false);
+                for (int i = 0; i < _bolts.Length; i++)
                 {
-                    r.receiveShadows = false;
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-                    if (_mat == null) continue;
-                    var mats = new Material[r.sharedMaterials.Length];
-                    for (int i = 0; i < mats.Length; i++) mats[i] = _mat;
-                    r.sharedMaterials = mats;
+                    int v = i;
+                    _bolts[i] = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_bolt" + v, () => RouteProps.MayonBolt(v, Height)), "Bolt", _plume, castShadows: false);
                 }
+                _mat = CreateMaterial("JR_Backdrop");
+                _plumeMat = CreateMaterial("JR_BackdropPlume");
+                _glowMat = CreateMaterial("JR_BackdropGlow");
+                _boltMat = CreateMaterial("JR_BackdropBolt");
+                if (_boltMat != null)
+                {
+                    _boltMat.SetFloat("_HazeBottom", 0.05f);
+                    _boltMat.SetFloat("_HazeTop", 0.05f);
+                    _boltMat.SetVector("_LightDir", new Vector3(0.36f, 0f, -0.93f)); // faces the road: fully lit
+                    _boltMat.SetColor("_Tint", new Color(0.92f, 0.95f, 1f));
+                }
+                Assign(_body, _mat, _glowMat);
+                Assign(plume, _plumeMat, _glowMat);
+                Assign(_lava, _glowMat, _glowMat);
+                foreach (var b in _bolts) Assign(b, _boltMat, _boltMat);
             }
             gameObject.SetActive(on);
             if (_cam != null)
@@ -57,13 +71,42 @@ namespace JeepneyRush
                 }
                 else if (_defaultFar > 0f) _cam.farClipPlane = _defaultFar;
             }
-            _ash = 0f;
+            _ash = _boltT = _boltOnT = _eruptT = 0f;
+            _nextBolt = 2f;
             _plume.gameObject.SetActive(false);
+            _lava.SetActive(false);
+            foreach (var b in _bolts) b.SetActive(false);
             UpdateLook();
             Follow();
         }
 
-        private static Material CreateMaterial()
+        /// <summary>Backdrop materials on every submesh; the self-lit ("glow") ones get the glow material.</summary>
+        private static void Assign(GameObject go, Material body, Material glow)
+        {
+            var r = go.GetComponent<MeshRenderer>();
+            r.receiveShadows = false;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            if (body == null) return;
+            var src = r.sharedMaterials;
+            var glowSrc = MaterialLibrary.ForKey("glow");
+            var mats = new Material[src.Length];
+            for (int i = 0; i < mats.Length; i++) mats[i] = src[i] == glowSrc && glow != null ? glow : body;
+            r.sharedMaterials = mats;
+        }
+
+        /// <summary>
+        /// The eruption at the start of an ash bank: a double flash of lightning, thunder, the
+        /// plume swells for a few seconds.
+        /// </summary>
+        public void Erupt()
+        {
+            if (!gameObject.activeSelf) return;
+            _eruptT = 3f;
+            _nextBolt = 0f;
+            Services.Audio.Thunder(0.4f);
+        }
+
+        private static Material CreateMaterial(string name)
         {
             var sh = Shader.Find("JeepneyRush/Backdrop");
             if (sh == null || !sh.isSupported)
@@ -71,7 +114,7 @@ namespace JeepneyRush
                 Debug.LogWarning("[Mayon] Backdrop shader missing or unsupported: Mayon falls back to the fogged lit material.");
                 return null;
             }
-            var m = new Material(sh) { name = "JR_Backdrop" };
+            var m = new Material(sh) { name = name };
             m.SetTexture("_BaseMap", MaterialLibrary.PaletteTexture);
             m.SetFloat("_Height", Height);
             return m;
@@ -84,9 +127,29 @@ namespace JeepneyRush
             _ash = Mathf.MoveTowards(_ash, ash > 0.02f ? 1f : 0f, Time.deltaTime * 0.5f);
             bool show = _ash > 0.01f;
             if (_plume.gameObject.activeSelf != show) _plume.gameObject.SetActive(show);
-            if (show) _plume.localScale = new Vector3(1f, Mathf.Lerp(0.3f, 1f, _ash), 1f);
+            if (_lava.activeSelf != show) _lava.SetActive(show);
+            if (_eruptT > 0f) _eruptT -= Time.deltaTime;
+            float swell = 1f + 0.18f * Mathf.Clamp01(_eruptT / 3f) * Mathf.Sin(Mathf.Clamp01(_eruptT / 3f) * Mathf.PI);
+            if (show) _plume.localScale = new Vector3(swell, Mathf.Lerp(0.3f, 1f, _ash) * swell, swell);
+            TickBolts(show && ash > 0.05f);
             UpdateLook();
             Follow();
+        }
+
+        /// <summary>Volcanic lightning: a bolt every few seconds (doubled after an eruption), thunder some of the time.</summary>
+        private void TickBolts(bool on)
+        {
+            float dt = Time.deltaTime;
+            if (_boltOnT > 0f && (_boltOnT -= dt) <= 0f) foreach (var b in _bolts) b.SetActive(false);
+            if (!on) return;
+            _boltT += dt;
+            if (_boltT < _nextBolt) return;
+            _boltT = 0f;
+            _nextBolt = _eruptT > 0f ? Random.Range(0.25f, 0.7f) : Random.Range(2.5f, 6f);
+            int i = Random.Range(0, _bolts.Length);
+            _bolts[i].SetActive(true);
+            _boltOnT = Random.Range(0.08f, 0.16f);
+            if (_eruptT <= 0f && Random.value < 0.35f) Services.Audio.Thunder(Random.Range(0.6f, 1.4f)); // far away: the rumble comes later
         }
 
         /// <summary>Haze colour and thickness from the current fog (rain mist, ash), light from the sun and the night.</summary>
@@ -94,14 +157,37 @@ namespace JeepneyRush
         {
             if (_mat == null) return;
             float mist = Mathf.Clamp01((200f - RenderSettings.fogEndDistance) / 120f); // fog pulled in by rain / mist / ash
-            float thick = Mathf.Max(mist, _ash);
+            // in ash the cone darkens and hazes over but keeps its silhouette, so the eruption reads
+            float thick = Mathf.Max(mist, _ash * 0.6f);
+            float night = MaterialLibrary.Night;
+            var sun = RenderSettings.sun;
+            var light = sun != null ? -sun.transform.forward : new Vector3(0.4f, 0.8f, -0.45f);
+            var tint = Color.Lerp(Color.white, new Color(0.3f, 0.33f, 0.45f), night);
             _mat.SetColor("_HazeColor", RenderSettings.fogColor);
             _mat.SetFloat("_HazeBottom", Mathf.Lerp(0.6f, 0.95f, thick));
             _mat.SetFloat("_HazeTop", Mathf.Lerp(0.22f, 0.85f, thick));
-            float night = MaterialLibrary.Night;
-            _mat.SetColor("_Tint", Color.Lerp(Color.white, new Color(0.3f, 0.33f, 0.45f), night));
-            var sun = RenderSettings.sun;
-            _mat.SetVector("_LightDir", sun != null ? -sun.transform.forward : new Vector3(0.4f, 0.8f, -0.45f));
+            _mat.SetColor("_Tint", tint);
+            _mat.SetVector("_LightDir", light);
+            if (_plumeMat != null)
+            {
+                // the plume is the darkest thing in the sky: a thin haze only
+                _plumeMat.SetColor("_HazeColor", RenderSettings.fogColor);
+                _plumeMat.SetFloat("_HazeBottom", Mathf.Lerp(0.15f, 0.4f, mist));
+                _plumeMat.SetFloat("_HazeTop", Mathf.Lerp(0.15f, 0.4f, mist));
+                _plumeMat.SetColor("_Tint", Color.Lerp(Color.white, new Color(0.55f, 0.52f, 0.55f), night));
+                _plumeMat.SetVector("_LightDir", light);
+            }
+            if (_glowMat != null)
+            {
+                // lava and the crater glow: self-lit, brighter at night, a slow pulse
+                float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 2.3f) + (_eruptT > 0f ? 0.2f : 0f);
+                _glowMat.SetColor("_HazeColor", RenderSettings.fogColor);
+                _glowMat.SetFloat("_HazeBottom", Mathf.Lerp(0.1f, 0.35f, mist));
+                _glowMat.SetFloat("_HazeTop", Mathf.Lerp(0.1f, 0.35f, mist));
+                _glowMat.SetColor("_Tint", new Color(1f, 0.9f, 0.8f) * Mathf.Min(1f, pulse));
+                _glowMat.SetVector("_LightDir", new Vector3(0.36f, 0.3f, -0.93f));
+            }
+            if (_boltMat != null) _boltMat.SetColor("_HazeColor", RenderSettings.fogColor);
         }
 
         private void LateUpdate() => Follow();

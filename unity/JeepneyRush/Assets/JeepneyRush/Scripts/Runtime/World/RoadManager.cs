@@ -234,13 +234,15 @@ namespace JeepneyRush
         }
 
         /// <summary>Rain makes the asphalt darker and glossy (reflections of the sky).</summary>
-        public void SetWetness(float wet)
+        /// <param name="ash">Mayon ashfall 0..1: a pale, matt coat of ash on the asphalt (the tint goes above 1 to lighten it)</param>
+        public void SetWetness(float wet, float ash = 0f)
         {
             if (_road == null) return;
-            float smooth = Mathf.Lerp(_roadDry, 0.88f, wet);
+            float smooth = Mathf.Lerp(Mathf.Lerp(_roadDry, 0.88f, wet), 0.04f, ash * 0.8f);
             if (_road.HasProperty("_Smoothness")) _road.SetFloat("_Smoothness", smooth);
             if (_road.HasProperty("_Glossiness")) _road.SetFloat("_Glossiness", smooth);
             var c = Color.Lerp(Color.white, new Color(0.62f, 0.66f, 0.72f), wet);
+            c = Color.Lerp(c, new Color(1.5f, 1.46f, 1.38f, 1f), Mathf.Clamp01(ash) * (1f - 0.5f * wet));
             if (_road.HasProperty("_BaseColor")) _road.SetColor("_BaseColor", c);
             if (_road.HasProperty("_Color")) _road.SetColor("_Color", c);
         }

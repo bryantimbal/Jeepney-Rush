@@ -140,6 +140,18 @@ namespace JeepneyRush.Logic.Geometry
             return b.Data;
         }
 
+        /// <summary>A drift of volcanic ash across a lane (Mayon ashfall): a soft grey mound with ripples and a darker crust.</summary>
+        public static MeshData AshDrift(int v)
+        {
+            var b = new MeshBuilder();
+            b.FlatEllipse("paint", "#9A958E", 0, 0.015f, 0, 1.45f, 2.5f, 16, 0.16f, 70 + v);
+            b.FlatEllipse("paint", "#7E7A74", (v - 0.5f) * 0.3f, 0.03f, 0.2f, 1.05f, 1.8f, 14, 0.2f, 80 + v);
+            b.Sphere("paint", "#8C8780", 0.9f, (v - 0.5f) * 0.4f, 0.02f, -0.1f, 10, 1.25f, 0.28f, 1.7f); // the mound
+            b.Sphere("paint", "#6A665F", 0.5f, (0.5f - v) * 0.5f, 0.06f, 0.9f, 8, 1.2f, 0.3f, 1.1f);
+            for (int i = 0; i < 4; i++) b.Box("paint", i % 2 == 0 ? "#5E5A55" : "#ADA89F", 1.9f - i * 0.25f, 0.04f, 0.14f, (v - 0.5f) * 0.25f, 0.2f + (i % 2) * 0.03f, -1.6f + i * 1.05f, new Rot(0, 0.18f * (i % 2 == 0 ? 1 : -1), 0));
+            return b.Data;
+        }
+
         /// <summary>A tree blown down across a lane: trunk, root plate and a mass of leaves.</summary>
         public static MeshData FallenTree(int v)
         {
@@ -215,6 +227,7 @@ namespace JeepneyRush.Logic.Geometry
                     case "sampaguita": b.Sphere("paint", "#FFFFFF", 0.1f, x - 0.2f, y + 1.16f, gz, 6); b.Box("paint", "#2E7D4F", 0.04f, 0.3f, 0.04f, x - 0.2f, y + 1.3f, gz); break;
                     case "bicol_express": b.Cylinder("paint", "#B3261E", 0.16f, 0.13f, 0.12f, 10, x - 0.2f, y + 1.15f, gz); break;
                     case "turon": b.Box("paint", "#C8892B", 0.1f, 0.08f, 0.28f, x - 0.2f, y + 1.13f, gz); break;
+                    case "face_mask": b.Box("paint", i % 2 == 0 ? "#BFE3F7" : "#FFFFFF", 0.26f, 0.05f, 0.16f, x - 0.2f, y + 1.11f, gz); b.Box("paint", "#2B6CB0", 0.27f, 0.02f, 0.02f, x - 0.2f, y + 1.14f, gz); break;
                     case "bagnet": b.Box("paint", i % 2 == 0 ? "#B5651D" : "#E9C46A", 0.24f, 0.12f, 0.2f, x - 0.2f, y + 1.14f, gz); break;
                     case "chichacorn": b.Box("paint", "#F4C430", 0.18f, 0.24f, 0.12f, x - 0.2f, y + 1.2f, gz); break;
                     default: b.Box("paint", "#8C5A2B", 0.22f, 0.14f, 0.18f, x - 0.2f, y + 1.15f, gz); break; // pili packs
@@ -229,13 +242,50 @@ namespace JeepneyRush.Logic.Geometry
             return b.Data;
         }
 
-        /// <summary>Floating "PABILI!" marker over the stall's stop box (like the GAS marker).</summary>
+        /// <summary>
+        /// Floating "PABILI!" marker over the stall's stop box: a teal board with a bayong (market
+        /// bag) and a little 3D bayong on top, so it never looks like the yellow SAKAYAN / PARA arrows.
+        /// </summary>
         public static MeshData PabiliMarker()
         {
             var b = new MeshBuilder();
-            b.Box("paint", "#1B1033", 2.3f, 1.0f, 0.12f, 0, 0, 0);
-            b.Quad("utex:pabili_marker", new V3(1.08f, -0.44f, -0.07f), new V3(-1.08f, -0.44f, -0.07f), new V3(-1.08f, 0.44f, -0.07f), new V3(1.08f, 0.44f, -0.07f), new V3(0, 0, -1), new V2(1, 0), new V2(0, 0), new V2(0, 1), new V2(1, 1));
-            b.Cylinder("paint", "#1B1033", 0f, 0.4f, 0.5f, 4, 0, -0.75f, 0, new Rot((float)Math.PI, 0, 0));
+            const string teal = "#0F9D8A", rim = "#FFD166";
+            b.Box("glow", rim, 2.42f, 1.12f, 0.1f, 0, 0, 0.02f);                                   // a lit rim, readable at night
+            b.Box("paint", "#FFFFFF", 2.3f, 1.0f, 0.12f, 0, 0, 0);
+            b.Quad("utex:pabili_marker", new V3(1.12f, -0.48f, -0.07f), new V3(-1.12f, -0.48f, -0.07f), new V3(-1.12f, 0.48f, -0.07f), new V3(1.12f, 0.48f, -0.07f), new V3(0, 0, -1), new V2(1, 0), new V2(0, 0), new V2(0, 1), new V2(1, 1));
+            // a small woven bayong sitting on the board
+            b.Cylinder("paint", "#F4A261", 0.34f, 0.27f, 0.5f, 8, 0, 0.82f, 0);
+            b.Cylinder("paint", "#E63946", 0.335f, 0.32f, 0.09f, 8, 0, 0.86f, 0);
+            foreach (float hx in new[] { -0.13f, 0.13f }) b.Box("paint", "#1B1033", 0.05f, 0.3f, 0.05f, hx, 1.2f, 0);
+            b.Box("paint", "#1B1033", 0.31f, 0.05f, 0.05f, 0, 1.34f, 0);
+            // a teal drop pointing at the stop box (the PARA arrow is a yellow cone)
+            b.Sphere("glow", teal, 0.26f, 0, -0.82f, 0, 8, 1f, 1.25f, 1f);
+            return b.Data;
+        }
+
+        /// <summary>
+        /// The PABILI stop box painted on the road: teal with a bayong and orange-white dashes
+        /// (the SAKAYAN / PARA box is yellow and hatched). Built in ~1 m rows so it follows hills and
+        /// bends (RoadDecal), with teal studs along the edges and a row of dots leading in.
+        /// </summary>
+        public static MeshData PabiliZone(float width, float length)
+        {
+            var b = new MeshBuilder();
+            float hw = width / 2, hl = length / 2;
+            int rows = Math.Max(1, (int)Math.Ceiling(length));
+            for (int i = 0; i < rows; i++)
+            {
+                float v0 = i / (float)rows, v1 = (i + 1) / (float)rows;
+                float z0 = -hl + length * v0, z1 = -hl + length * v1;
+                b.Quad("tex:pabili_zone", new V3(-hw, 0, z0), new V3(hw, 0, z0), new V3(hw, 0, z1), new V3(-hw, 0, z1), V3.Up,
+                    new V2(0, v0), new V2(1, v0), new V2(1, v1), new V2(0, v1));
+            }
+            const string teal = "#2EC4B6", orange = "#FF9F1C";
+            for (float z = -hl + 0.5f; z <= hl - 0.4f; z += 2f)
+                foreach (float sx in new[] { -1f, 1f })
+                    b.Box("glow", teal, 0.22f, 0.05f, 0.22f, sx * (hw + 0.12f), 0.02f, z, new Rot(0, 0.785f, 0));
+            // three orange dots in the lane before the box: "a stall ahead"
+            for (int i = 0; i < 3; i++) b.Cylinder("glow", orange, 0.28f, 0.28f, 0.012f, 10, 0, 0.006f, -hl - 4f - i * 4f);
             return b.Data;
         }
 
@@ -277,6 +327,57 @@ namespace JeepneyRush.Logic.Geometry
             for (int i = 0; i < 12; i++)
                 b.Sphere("paint", greys[i % 3], height * (0.06f + i * 0.006f), height * (0.03f + i * 0.045f), height * (1.02f + i * 0.04f), 0, 8, 1.6f, 0.7f, 1f);
             b.Sphere("glow", "#FF8A3D", height * 0.025f, 0, height * 0.975f, 0, 8);                   // the crater's glow
+            return b.Data;
+        }
+
+        /// <summary>
+        /// Glowing lava streams down Mayon's face towards the road (shown during an ashfall): ribbons
+        /// that hug the cone's profile, wide at the crater and thinning down the slope.
+        /// </summary>
+        public static MeshData MayonLava(float height = 80f, float radius = 120f)
+        {
+            var b = new MeshBuilder();
+            float R(float t) => radius * (float)Math.Pow(1 - t, 1.55) + radius * 0.02f;
+            // the face that looks at the road: Mayon stands left of the road and far ahead (MayonBackdrop.Offset)
+            double face = Math.Atan2(-220.0, 85.0);
+            float lift = radius * 0.012f; // off the slope (no z-fighting 200 m away)
+            var streams = new (double ang, float end, string col)[] { (-0.32, 0.52f, "#FF6A1F"), (0.0, 0.42f, "#FF8A3D"), (0.27, 0.6f, "#FF5A14"), (0.5, 0.7f, "#FF7A2A") };
+            foreach (var (ang, end, col) in streams)
+            {
+                const int steps = 10;
+                for (int i = 0; i < steps; i++)
+                {
+                    float t0 = 0.97f - (0.97f - end) * i / steps, t1 = 0.97f - (0.97f - end) * (i + 1) / steps;
+                    double a0 = face + ang + Math.Sin(i * 1.3 + ang * 7) * 0.035, a1 = face + ang + Math.Sin((i + 1) * 1.3 + ang * 7) * 0.035;
+                    float w0 = radius * 0.03f * (1f - 0.6f * i / steps), w1 = radius * 0.03f * (1f - 0.6f * (i + 1) / steps);
+                    V3 P(double ang2, float t, float off) { float r = R(t) + off; return new V3((float)Math.Cos(ang2) * r, t * height - 2f, (float)Math.Sin(ang2) * r); }
+                    double s0 = w0 / Math.Max(1f, R(t0)), s1 = w1 / Math.Max(1f, R(t1));
+                    var n = new V3((float)Math.Cos(a0), 0.5f, (float)Math.Sin(a0));
+                    b.QuadColor("glow", col, P(a0 - s0, t0, lift), P(a0 + s0, t0, lift), P(a1 + s1, t1, lift), P(a1 - s1, t1, lift), n);
+                }
+            }
+            return b.Data;
+        }
+
+        /// <summary>A forked lightning bolt inside the ash plume (volcanic lightning), facing the road.</summary>
+        public static MeshData MayonBolt(int v, float height = 80f)
+        {
+            var b = new MeshBuilder();
+            var rng = new GameRandom(900 + v);
+            void Bolt(float x, float y, float len, int segs, float w)
+            {
+                float cx = x, cy = y;
+                for (int i = 0; i < segs; i++)
+                {
+                    float nx = cx + rng.Range(-0.09f, 0.09f) * height, ny = cy - len / segs;
+                    var n = new V3(-0.36f, 0, 0.93f) * -1f; // towards the camera
+                    // a thin ribbon from (cx,cy) to (nx,ny), in the plane facing the road
+                    b.QuadColor("glow", "#FFFFFF", new V3(cx - w, cy, 0), new V3(cx + w, cy, 0), new V3(nx + w, ny, 0), new V3(nx - w, ny, 0), n);
+                    if (i == segs / 2 && w > height * 0.003f) { float bx = nx, by = ny; Bolt(bx, by, len * 0.4f, segs / 2, w * 0.6f); }
+                    cx = nx; cy = ny;
+                }
+            }
+            Bolt(height * (0.15f + 0.12f * v), height * 1.45f, height * 0.42f, 7, height * 0.006f);
             return b.Data;
         }
 

@@ -172,6 +172,89 @@ namespace JeepneyRush.Tests
         }
 
         [Test]
+        public void AshDriftsLieOnlyInsideAshBanksAndAMaskStallStandsInThem()
+        {
+            int drifts = 0, masks = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var banks = new AshfallBanks(seed * 13, EnvironmentKind.Bicol);
+                var (d, sink, cfg) = Run(EnvironmentKind.Bicol, seed, 9f, null, x => x.Ash = new AshfallBanks(seed * 13, EnvironmentKind.Bicol));
+                foreach (var h in sink.Hazards)
+                {
+                    if (h.kind != HazardKind.AshDrift) continue;
+                    drifts++; // where they lie: AshDriftsOnlyInDenseAsh
+                }
+                foreach (var (stall, _) in sink.Pabili)
+                {
+                    Assert.AreEqual(cfg.laneCount - 1, stall.Lane, "curb lane");
+                    Assert.IsFalse(RouteSections.InChannel(EnvironmentKind.Bicol, stall.At), "never in the lahar channel");
+                    if (stall.Item != PabiliRules.Mask) continue;
+                    masks++;
+                    Assert.Greater(banks.DensityAt(stall.At), 0.9f, $"mask stall inside an ash bank (seed {seed}, {stall.At} m)");
+                }
+                int spawned = sink.Pabili.FindAll(p => p.stall.Item == PabiliRules.Mask).Count;
+                Assert.That(d.MaskStallsPlaced - spawned, Is.InRange(0, 1), "planned stalls spawn (the last may still be ahead)");
+                Assert.IsTrue(d.RouteExtraLog.ContainsKey(HazardKind.AshDrift) || banks.Count == 0, $"seed {seed}: drifts in the ash");
+            }
+            Assert.Greater(drifts, 10, "ash drifts appear on the road");
+            Assert.Greater(masks, 3, "face-mask stalls appear in the ash");
+            // without ash (other routes, or the director not told) there are none
+            var (_, plain, _) = Run(EnvironmentKind.Bicol, 2, 9f);
+            Assert.IsFalse(plain.Hazards.Exists(h => h.kind == HazardKind.AshDrift));
+            Assert.IsFalse(plain.Pabili.Exists(p => p.stall.Item == PabiliRules.Mask));
+            Assert.IsTrue(HazardCatalog.Get(HazardKind.AshDrift).Soft, "a drift slows you, never crashes");
+            Assert.AreEqual(RoadEventKind.AshDrift, RoadEvents.EventOf(HazardKind.AshDrift));
+        }
+
+        [Test]
+        public void AshDriftsOnlyInDenseAsh()
+        {
+            var banks = new AshfallBanks(99, EnvironmentKind.Bicol);
+            var sink = new Sink();
+            var cfg = Environments.ApplyLanes(new BalanceConfig(), EnvironmentKind.Bicol);
+            var rng = new GameRandom(5);
+            var dir = new SpawnDirector(cfg, rng, sink, new PassengerRoute(cfg, rng, StopNames.ForEnvironment(EnvironmentKind.Bicol)), EnvironmentKind.Bicol) { Ash = banks };
+            int checkedDrifts = 0;
+            for (float dist = 0; dist < 9000f; dist += 5f)
+            {
+                int before = sink.Hazards.Count;
+                dir.Update(dist, cfg.SpeedAt(dist));
+                for (int i = before; i < sink.Hazards.Count; i++)
+                {
+                    if (sink.Hazards[i].kind != HazardKind.AshDrift) continue;
+                    float w = dist - sink.Hazards[i].z; // spawn z is negative ahead of the player
+                    Assert.GreaterOrEqual(banks.DensityAt(w), AshfallBanks.DriftFrom - 0.01f, $"drift at {w} m");
+                    checkedDrifts++;
+                }
+            }
+            Assert.Greater(checkedDrifts, 3);
+        }
+
+        [Test]
+        public void AboSurvivorFitsTheServerScoreBound()
+        {
+            Assert.AreEqual(0, AshfallBanks.MaxSurvivals(1600f));
+            Assert.AreEqual(1, AshfallBanks.MaxSurvivals(3000f));
+            // the bound can never be beaten by real play: banks end after 1,960 m and are 1,760 m apart at least
+            for (int seed = 1; seed < 40; seed++)
+            {
+                var banks = new AshfallBanks(seed, EnvironmentKind.Bicol);
+                var list = banks.BanksTo(30000f);
+                for (int i = 0; i < list.Count; i++)
+                {
+                    float clearedAt = list[i].to + AshfallBanks.Ramp;
+                    Assert.LessOrEqual(i + 1, AshfallBanks.MaxSurvivals(clearedAt), $"seed {seed} bank {i}");
+                }
+            }
+            var r = new RunReport { run_id = "a", duration = 300, distance = 3000, score = 99999999, ash_survived = 9 };
+            int without = RunBounds.MaxScore(3000, 0, 0, 0, 0, 0, 0);
+            RunBounds.Clamp(r);
+            Assert.AreEqual(1, r.ash_survived, "capped by distance");
+            Assert.AreEqual(without + AshfallBanks.SurvivorScore, r.score);
+            Assert.AreEqual("negative", RunBounds.HardViolation(new RunReport { run_id = "b", duration = 300, distance = 100, ash_survived = -1 }));
+        }
+
+        [Test]
         public void PabiliStallsSitOnTheCurbWithTheSectionsItem()
         {
             foreach (var env in Routes)
