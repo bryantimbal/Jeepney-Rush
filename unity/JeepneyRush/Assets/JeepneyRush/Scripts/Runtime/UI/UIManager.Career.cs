@@ -133,6 +133,14 @@ namespace JeepneyRush
             {
                 if (!unlocked) return;
                 Services.Audio.Click();
+                if (!RoutePass.HasPass(Services.Save.Data, s.Env))
+                {
+                    // a shift on a premium route: unlock the route first (ads or No Ads)
+                    Toast($"PREMIUM ROUTE: watch {RoutePass.AdsNeeded} ads or get No Ads to drive {Environments.Get(s.Env).Name}.");
+                    CloseModal();
+                    OpenRoutes();
+                    return;
+                }
                 OpenBrief(s, mask);
             });
             return row;

@@ -159,6 +159,8 @@ namespace JeepneyRush.Logic
         public List<int> albumSets = new List<int>();
         /// <summary>True once albumSets uses the new whole-album id (100); older saves used 8 (see Album.WholeAlbumSet).</summary>
         public bool albumSetsV2;
+        /// <summary>Rewarded ads watched per route (premium routes, see RoutePass); capped at RoutePass.AdsNeeded.</summary>
+        public int[] routeAds = new int[0];
         public long passClaimedFree, passClaimedPremium;
         // ---- Phase B (career)
         /// <summary>Stars per career shift (Career.Shifts order; bits 1 finish, 2 boundary, 4 goal).</summary>
@@ -235,6 +237,7 @@ namespace JeepneyRush.Logic
             d.albumCards ??= new List<int>();
             d.seenTips ??= new List<string>();
             d.albumSets ??= new List<int>();
+            RoutePass.Resize(d);
             if (!d.albumSetsV2)
             {
                 // the whole album used to be set 8; with more routes 8 is the Intramuros set
@@ -283,7 +286,7 @@ namespace JeepneyRush.Logic
 
             d.upgradeLevels = Sized(d.upgradeLevels, Upgrades.All.Length);
             for (int i = 0; i < d.upgradeLevels.Length; i++) d.upgradeLevels[i] = Math.Max(0, Math.Min(Upgrades.MaxLevel, d.upgradeLevels[i]));
-            if (d.selectedEnvironment < 0 || d.selectedEnvironment >= Environments.All.Length || !Environments.IsUnlocked((EnvironmentKind)d.selectedEnvironment, d.bestDistance))
+            if (d.selectedEnvironment < 0 || d.selectedEnvironment >= Environments.All.Length || !RoutePass.Playable(d, (EnvironmentKind)d.selectedEnvironment))
                 d.selectedEnvironment = 0;
             d.xp = NonNeg(d.xp);
             d.level = PlayerLevel.LevelFor(d.xp);

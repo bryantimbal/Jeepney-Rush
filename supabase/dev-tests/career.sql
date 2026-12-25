@@ -19,7 +19,7 @@ create function pg_temp.mrun(id text, shift text, env int, dist real, road int, 
     'fares', fares, 'gas', gas)) $$;
 grant execute on all functions in schema pg_temp to authenticated;
 do $$ begin
-  assert (select count(*) from public.jr_catalog_career) = 20, 'catalog has the 20 shifts';
+  assert (select count(*) from public.jr_catalog_career) = 24, 'catalog has the 24 shifts (20 + one per newer route)';
   assert (select stars_needed from public.jr_catalog_licenses where rank = 1) = 6, 'non-pro license at 6 stars';
   assert (select boundary from public.jr_catalog_career where id = 'c1s1') = 25, 'c1s1 boundary from C#';
 end $$;
@@ -35,7 +35,7 @@ do $$ declare r jsonb; c0 int; begin
   assert (r->'career'->>'mask')::int = 1 and (r->'career'->>'star_coins')::int = 40, 'finish star pays 40: ' || (r->'career')::text;
   assert (r->'career'->>'boundary_paid')::int = 10, 'short of the boundary: all 10 fares go to the operator';
   assert (r->'snapshot'->>'coins')::int = c0 + 10 - 10 + 40 + (r->>'level_reward')::int, 'coins credited: ' || (r->'snapshot'->>'coins');
-  assert (r->'snapshot'->'career'->>0)::int = 1 and jsonb_array_length(r->'snapshot'->'career') = 20, 'snapshot career array';
+  assert (r->'snapshot'->'career'->>0)::int = 1 and jsonb_array_length(r->'snapshot'->'career') = 24, 'snapshot career array';
   r := pg_temp.krun('k-1', 'c1s1', 0, 1105, 10, 0, 0);
   assert (r->>'duplicate')::boolean, 'replayed run id';
   r := pg_temp.krun('k-2', 'c1s1', 0, 1105, 10, 0, 0);

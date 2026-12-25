@@ -189,7 +189,9 @@ namespace JeepneyRush
             foreach (var e in Environments.All)
             {
                 var env = e;
-                bool unlocked = Environments.IsUnlocked(e.Kind, d.bestDistance);
+                bool reached = Environments.IsUnlocked(e.Kind, d.bestDistance);
+                bool pass = RoutePass.HasPass(d, e.Kind);
+                bool unlocked = reached && pass;
                 bool selected = d.selectedEnvironment == (int)e.Kind;
                 var row = UiKit.Box();
                 row.pickingMode = PickingMode.Position;
@@ -212,18 +214,35 @@ namespace JeepneyRush
                 var n = UiKit.Text(e.Name.ToUpperInvariant(), 40, UiKit.Ink);
                 n.style.unityTextAlign = TextAnchor.MiddleLeft;
                 col.Add(n);
-                var t = UiKit.Text(unlocked ? e.Tagline : $"Drive {e.UnlockDistance:N0} m in one run to unlock (best: {Mathf.FloorToInt(d.bestDistance):N0} m)", 26, unlocked ? UiKit.Grey : UiKit.Red, false);
+                string line = unlocked ? e.Tagline
+                    : !reached ? $"Drive {e.UnlockDistance:N0} m in one run to unlock (best: {Mathf.FloorToInt(d.bestDistance):N0} m)"
+                    : $"PREMIUM ROUTE · Watch {RoutePass.AdsNeeded} short ads ({RoutePass.Watched(d, e.Kind)}/{RoutePass.AdsNeeded}) or get No Ads to unlock for good";
+                if (!reached && RoutePass.Premium(e.Kind) && !pass) line += $" · then {RoutePass.AdsNeeded} ads or No Ads";
+                var t = UiKit.Text(line, 26, unlocked ? UiKit.Grey : UiKit.Red, false);
                 t.style.unityTextAlign = TextAnchor.MiddleLeft;
                 col.Add(t);
                 var status = UiKit.Text(selected ? "SELECTED" : unlocked ? "TAP TO DRIVE HERE" : "LOCKED", 28, selected ? UiKit.Green : unlocked ? UiKit.Blue : UiKit.Grey, false);
                 status.style.unityTextAlign = TextAnchor.MiddleLeft;
                 status.style.marginTop = 4;
                 col.Add(status);
+                if (reached && !pass)
+                {
+                    // premium route: watch ads (counted for good) or buy No Ads
+                    var buttons = UiKit.Box();
+                    buttons.style.flexDirection = FlexDirection.Row;
+                    buttons.style.marginTop = 8;
+                    var ad = UiKit.Button($"WATCH AD {RoutePass.Watched(d, e.Kind)}/{RoutePass.AdsNeeded}", () => WatchRouteAd(env.Kind), UiKit.Yellow, UiKit.Ink, 26, 70);
+                    ad.style.marginRight = 10;
+                    buttons.Add(ad);
+                    buttons.Add(UiKit.Button("NO ADS", () => { CloseModal(); OpenShop(); }, UiKit.Hex("#C8102E"), Color.white, 26, 70));
+                    col.Add(buttons);
+                }
                 row.Add(col);
                 if (!unlocked) row.Add(UiKit.Icon("ui_lock", 70));
                 row.RegisterCallback<ClickEvent>(_ =>
                 {
                     if (!unlocked || selected) return;
+                    if (!RoutePass.Playable(Services.Save.Data, env.Kind)) return;
                     Services.Audio.Click();
                     Services.Save.Data.selectedEnvironment = (int)env.Kind;
                     Services.Save.Save();
@@ -233,6 +252,35 @@ namespace JeepneyRush
                 });
                 _routeList.Add(row);
             }
+        }
+
+        /// <summary>One rewarded ad towards a premium route (verified by the server when online).</summary>
+        private void WatchRouteAd(EnvironmentKind env)
+        {
+            if (!Services.Ads.RewardedReady) { Toast("Walang ad ngayon – subukan ulit mamaya."); return; }
+            Services.Ads.ShowRewarded(RewardedKind.RouteUnlock, ((int)env).ToString(), (earned, nonce) =>
+            {
+                if (!earned) { Toast("Ad not finished – hindi nabilang."); return; }
+                if (UseServer()) Services.Online.ClaimAdReward(nonce, (ok, msg, _) => { if (!ok && msg != null) Toast(msg); AfterRouteAd(env, ok); });
+                else { RoutePass.AddLocal(Services.Save.Data, env); AfterRouteAd(env, true); }
+            });
+        }
+
+        private void AfterRouteAd(EnvironmentKind env, bool counted)
+        {
+            var d = Services.Save.Data;
+            Services.Save.Save();
+            int left = RoutePass.AdsLeft(d, env);
+            if (counted)
+            {
+                if (left == 0)
+                {
+                    Toast($"{Environments.Get(env).Name.ToUpperInvariant()} UNLOCKED!");
+                    Services.Audio.Play(Logic.Audio.Sfx.Purchase);
+                }
+                else Toast($"{left} ad{(left == 1 ? "" : "s")} pa para ma-unlock.");
+            }
+            if (_routes != null && _routes.style.display != DisplayStyle.None) RefreshRoutes();
         }
     }
 }

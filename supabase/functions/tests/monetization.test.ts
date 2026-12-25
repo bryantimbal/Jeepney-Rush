@@ -56,6 +56,7 @@ Deno.test("SSV: custom data", () => {
   assertEquals(parseCustomData("dailybonus::n2"), { kind: "dailybonus", ref: null, nonce: "n2" });
   assertEquals(parseCustomData("streakdouble::n3"), { kind: "streakdouble", ref: null, nonce: "n3" });
   assertEquals(parseCustomData("streaksave::n4"), { kind: "streaksave", ref: null, nonce: "n4" });
+  assertEquals(parseCustomData("routeunlock:9:n5"), { kind: "routeunlock", ref: "9", nonce: "n5" });
   assertEquals(parseCustomData("dailybonus"), { kind: "dailybonus", ref: null, nonce: null });
   assertEquals(parseCustomData("hack:1"), null);
   assertEquals(parseCustomData(null), null);

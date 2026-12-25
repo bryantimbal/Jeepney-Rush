@@ -186,6 +186,8 @@ namespace JeepneyRush.Logic
         public int total_refuels;
         public int gems;
         public bool ad_free;
+        /// <summary>Verified rewarded ads per route (premium routes); null from older servers.</summary>
+        public int[] route_ads;
         public string[] owned_products = new string[0];
         public string[] owned = new string[0];
         public int[] upgrades = new int[0];
@@ -273,6 +275,7 @@ namespace JeepneyRush.Logic
             d.achievementsClaimed = new List<string>(s.achievements_claimed ?? new string[0]);
             d.gems = s.gems;
             d.adFree = s.ad_free;
+            RoutePass.Merge(d, s.route_ads);
             d.ownedProducts = new List<string>(s.owned_products ?? new string[0]);
             // an older server (without cosmetics) keeps the local list; the server never forgets an item
             if (s.cosmetics != null && s.cosmetics.Length > 0) d.ownedCosmetics = new List<string>(s.cosmetics);

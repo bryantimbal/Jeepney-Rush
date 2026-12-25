@@ -45,7 +45,7 @@ namespace JeepneyRush.Logic
     /// <summary>Which ad network the build uses (MonetizationConfig ▸ Ad Network).</summary>
     public enum AdNetwork { AdMob, LevelPlay }
 
-    public enum RewardedKind { Revive, DoubleCoins, DailyBonus, Trial, StreakDouble, StreakSave }
+    public enum RewardedKind { Revive, DoubleCoins, DailyBonus, Trial, StreakDouble, StreakSave, RouteUnlock }
 
     /// <summary>Per-player ad bookkeeping (saved locally; rewards themselves are granted by the server).</summary>
     [Serializable]

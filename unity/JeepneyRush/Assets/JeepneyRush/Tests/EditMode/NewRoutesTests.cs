@@ -292,5 +292,39 @@ namespace JeepneyRush.Tests
             SaveValidation.Sanitize(d);
             CollectionAssert.AreEquivalent(new[] { 0, 8, Album.WholeAlbumSet }, d.albumSets, "migrated once only");
         }
+    
+        [Test]
+        public void PremiumRoutesNeedDistanceAndThenNoAdsOrThreeAds()
+        {
+            foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
+                Assert.AreEqual(Array.IndexOf(Routes, env) >= 0, RoutePass.Premium(env), env.ToString());
+            var d = SaveValidation.Sanitize(new SaveData());
+            var env9 = EnvironmentKind.Ilocos;
+            d.bestDistance = 100000f;
+            Assert.IsTrue(RoutePass.Playable(d, EnvironmentKind.Fiesta), "the original routes stay free");
+            Assert.IsFalse(RoutePass.Playable(d, env9), "distance alone is not enough");
+            Assert.AreEqual(RoutePass.AdsNeeded, RoutePass.AdsLeft(d, env9));
+            RoutePass.AddLocal(d, env9); RoutePass.AddLocal(d, env9);
+            Assert.IsFalse(RoutePass.Playable(d, env9));
+            RoutePass.AddLocal(d, env9);
+            Assert.IsTrue(RoutePass.Playable(d, env9), "three ads unlock it for good");
+            Assert.IsFalse(RoutePass.Playable(d, EnvironmentKind.Bicol), "per route");
+            RoutePass.AddLocal(d, env9);
+            Assert.AreEqual(RoutePass.AdsNeeded, RoutePass.Watched(d, env9), "capped");
+            // No Ads opens all of them, but the distance still counts
+            var p = SaveValidation.Sanitize(new SaveData { adFree = true });
+            Assert.IsFalse(RoutePass.Playable(p, EnvironmentKind.Ilocos), "Ilocos still needs its distance");
+            p.bestDistance = 100000f;
+            foreach (var e in Routes) Assert.IsTrue(RoutePass.Playable(p, e), e.ToString());
+            // the server's count never lowers the local one; a locked selection falls back to Manila
+            RoutePass.Merge(d, new[] { 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 9 });
+            Assert.AreEqual(2, RoutePass.Watched(d, EnvironmentKind.Intramuros));
+            Assert.AreEqual(3, RoutePass.Watched(d, env9));
+            Assert.AreEqual(RoutePass.AdsNeeded, RoutePass.Watched(d, EnvironmentKind.Bicol));
+            var s = new SaveData { bestDistance = 100000f, selectedEnvironment = (int)EnvironmentKind.Quiapo };
+            SaveValidation.Sanitize(s);
+            Assert.AreEqual(0, s.selectedEnvironment);
+            Assert.AreEqual("routeunlock:10", AdPolicy.RewardData(RewardedKind.RouteUnlock, "10"));
+        }
     }
 }
