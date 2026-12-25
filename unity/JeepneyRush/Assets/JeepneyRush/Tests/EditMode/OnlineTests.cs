@@ -190,5 +190,17 @@ namespace JeepneyRush.Tests
                 Assert.AreEqual(a.Stat(d), v, 1e-3, a.Id);
             }
         }
+    
+        [Test]
+        public void AReplyWithoutASnapshotNeverWipesTheSave()
+        {
+            // JsonUtility turns {"ok":false,"reason":"not_verified"} into an all-zero snapshot object
+            Assert.IsFalse(ServerSync.IsReal(null, "u1"));
+            Assert.IsFalse(ServerSync.IsReal(new ServerSnapshot(), "u1"), "empty snapshot");
+            Assert.IsFalse(ServerSync.IsReal(new ServerSnapshot { user_id = "" }, null));
+            Assert.IsFalse(ServerSync.IsReal(new ServerSnapshot { user_id = "other" }, "u1"), "another player's data");
+            Assert.IsTrue(ServerSync.IsReal(new ServerSnapshot { user_id = "u1" }, "u1"));
+            Assert.IsTrue(ServerSync.IsReal(new ServerSnapshot { user_id = "u1" }, null));
+        }
     }
 }

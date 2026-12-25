@@ -236,6 +236,18 @@ namespace JeepneyRush.Logic
     public static class ServerSync
     {
         /// <summary>
+        /// Is this a real copy of the player's progress? Unity's JsonUtility never leaves a nested
+        /// object null: a reply without a snapshot (e.g. {"ok":false,"reason":"not_verified"}) still
+        /// yields an all-zero ServerSnapshot. Applying that would wipe coins, scores and progress on
+        /// the phone, so only a snapshot that names the signed-in player counts.
+        /// </summary>
+        public static bool IsReal(ServerSnapshot s, string signedInUser)
+        {
+            if (s == null || string.IsNullOrEmpty(s.user_id)) return false;
+            return string.IsNullOrEmpty(signedInUser) || s.user_id == signedInUser;
+        }
+
+        /// <summary>
         /// Overwrites the economy and progress of the local save with the server's copy
         /// (server wins). Settings, tutorials and the selected route/jeepney stay local.
         /// </summary>

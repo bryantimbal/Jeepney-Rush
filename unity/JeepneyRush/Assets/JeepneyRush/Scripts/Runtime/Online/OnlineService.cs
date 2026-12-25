@@ -159,6 +159,13 @@ namespace JeepneyRush
             yield return _client.Rpc("jr_get_state", "{}", (j, e) => { json = j; err = e; });
             if (err != null) { SetState(OnlineState.Offline, err); yield break; }
             var snap = JsonUtility.FromJson<ServerSnapshot>(json);
+            if (!ServerSync.IsReal(snap, _client.UserId))
+            {
+                // never replace the phone's progress with an empty or foreign reply: try again later
+                Debug.LogWarning("[Online] jr_get_state returned no usable snapshot");
+                SetState(OnlineState.Offline, "bad_snapshot");
+                yield break;
+            }
             var save = Services.Save.Data;
             bool localProgress = save.runs > 0 || save.coins > 0 || save.xp > 0;
             if (allowImport && !save.onlineLinked && localProgress && snap.runs == 0)
@@ -168,7 +175,7 @@ namespace JeepneyRush
                 yield return _client.Rpc("jr_import_legacy", body, (j, e) =>
                 {
                     importErr = e;
-                    if (e == null) { var r = JsonUtility.FromJson<OpResult>(j); if (r?.snapshot != null) snap = r.snapshot; }
+                    if (e == null) { var r = JsonUtility.FromJson<OpResult>(j); if (ServerSync.IsReal(r?.snapshot, _client.UserId)) snap = r.snapshot; }
                 });
                 if (importErr != null)
                 {
@@ -190,7 +197,7 @@ namespace JeepneyRush
 
         private void Apply(ServerSnapshot s)
         {
-            if (s == null) return;
+            if (!ServerSync.IsReal(s, _client?.UserId)) return; // a reply without a snapshot must never zero the phone's progress
             Snapshot = s;
             ServerSync.Apply(Services.Save.Data, s);
             Services.Save.Save();

@@ -261,8 +261,17 @@ namespace JeepneyRush
             Services.Ads.ShowRewarded(RewardedKind.RouteUnlock, ((int)env).ToString(), (earned, nonce) =>
             {
                 if (!earned) { Toast("Ad not finished – hindi nabilang."); return; }
-                if (UseServer()) Services.Online.ClaimAdReward(nonce, (ok, msg, _) => { if (!ok && msg != null) Toast(msg); AfterRouteAd(env, ok); });
-                else { RoutePass.AddLocal(Services.Save.Data, env); AfterRouteAd(env, true); }
+                // the ad network confirmed the full view: count it right away on this phone
+                RoutePass.AddLocal(Services.Save.Data, env);
+                AfterRouteAd(env, true);
+                // and keep it on the account too (survives reinstalls / new phones); the server's
+                // count only ever raises the local one, so a slow or failed claim never undoes it
+                if (UseServer()) Services.Online.ClaimAdReward(nonce, (ok, msg, _) =>
+                {
+                    if (!ok) Debug.Log("[RoutePass] server did not record the route ad (kept on this phone): " + msg);
+                    Services.Save.Save();
+                    if (_routes != null && _routes.style.display != DisplayStyle.None) RefreshRoutes();
+                });
             });
         }
 
