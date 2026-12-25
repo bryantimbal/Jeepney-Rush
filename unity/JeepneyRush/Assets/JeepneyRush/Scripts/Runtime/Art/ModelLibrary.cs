@@ -16,7 +16,23 @@ namespace JeepneyRush
         {
             public readonly Mesh Mesh;
             public readonly Material[] Materials;
-            public Model(Mesh mesh, Material[] mats) { Mesh = mesh; Materials = mats; }
+            /// <summary>Moving parts to attach (see <see cref="AttachMovingParts"/>); null when there are none.</summary>
+            public readonly List<MeshAnchor> Anchors;
+            public Model(Mesh mesh, Material[] mats, List<MeshAnchor> anchors = null) { Mesh = mesh; Materials = mats; Anchors = anchors != null && anchors.Count > 0 ? anchors : null; }
+        }
+
+        /// <summary>Adds a model's moving parts (wind turbine rotors) as children of its instance.</summary>
+        public static void AttachMovingParts(Model model, Transform parent)
+        {
+            if (model.Anchors == null || parent == null) return;
+            foreach (var a in model.Anchors)
+            {
+                if (a.Name != RouteProps.RotorAnchor) continue;
+                var go = Instantiate(Get("windmill_rotor", RouteProps.WindmillRotor), "Rotor", parent, castShadows: false);
+                go.transform.localPosition = new Vector3(a.Pos.X, a.Pos.Y, a.Pos.Z);
+                go.transform.localScale = Vector3.one * a.Size;
+                go.AddComponent<WindmillSpinner>().Init(a.Phase);
+            }
         }
 
         private static readonly Dictionary<string, Model> Models = new Dictionary<string, Model>();
@@ -48,7 +64,7 @@ namespace JeepneyRush
             var mats = new Material[data.SubmeshKeys.Count];
             for (int i = 0; i < mats.Length; i++) mats[i] = MaterialLibrary.ForKey(data.SubmeshKeys[i]);
             MaterialLibrary.RefreshPalette();
-            m = new Model(ToMesh(data, key), mats);
+            m = new Model(ToMesh(data, key), mats, data.Anchors);
             Models[key] = m;
             return m;
         }

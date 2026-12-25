@@ -326,5 +326,56 @@ namespace JeepneyRush.Tests
             Assert.AreEqual(0, s.selectedEnvironment);
             Assert.AreEqual("routeunlock:10", AdPolicy.RewardData(RewardedKind.RouteUnlock, "10"));
         }
+    
+        [Test]
+        public void ProvincialAndBicolAreTwoLaneTwoWayRoads()
+        {
+            foreach (var env in new[] { EnvironmentKind.Provincial, EnvironmentKind.Bicol })
+            {
+                var cfg = Environments.ApplyLanes(new BalanceConfig(), env);
+                Assert.AreEqual(2, cfg.laneCount, env.ToString());
+                Assert.AreEqual(3.6f, cfg.laneSpacing, 1e-4f, env.ToString());
+                Assert.IsTrue(Environments.TwoWay(env), env.ToString());
+                Assert.AreEqual("road_highway", Environments.RoadTexture(env));
+                // oncoming traffic only in the left lane, your side stays passable
+                var (d, sink, _) = Run(env, 777, 3f);
+                Assert.Greater(d.OncomingPlaced, 0, env.ToString());
+                foreach (var h in sink.Hazards) Assert.Less(h.lane, 2, env.ToString());
+            }
+            Assert.AreEqual(3, Environments.ApplyLanes(new BalanceConfig(), EnvironmentKind.Beach).laneCount, "the beach highway keeps three lanes");
+        }
+
+        [Test]
+        public void BanguiTurbinesHaveTurningRotorsOffTheRoad()
+        {
+            int rotors = 0;
+            for (int v = 0; v < RouteSections.Variants(EnvironmentKind.Ilocos); v++)
+            {
+                var m = SceneryProvinces.ChunkVariant(EnvironmentKind.Ilocos, v);
+                bool bangui = RouteSections.VariantSection(EnvironmentKind.Ilocos, v) == RouteSection.Bangui;
+                int here = 0;
+                foreach (var a in m.Anchors)
+                {
+                    Assert.AreEqual(RouteProps.RotorAnchor, a.Name);
+                    Assert.Less(a.Pos.X + a.Size, -SceneryBuilder.RoadHalfWidth, "blade tips never sweep over the road");
+                    Assert.Greater(a.Pos.Y - a.Size, 5.5f, "blades clear the ground and everything on it");
+                    here++;
+                }
+                Assert.AreEqual(bangui, here > 0, $"variant {v}");
+                rotors += here;
+            }
+            Assert.Greater(rotors, 0);
+            var rotor = RouteProps.WindmillRotor();
+            Assert.Greater(rotor.TriangleCount, 20);
+            var (min, max) = rotor.Bounds();
+            Assert.LessOrEqual(Math.Max(max.Y, -min.Y), 1.01f, "blade length 1 around the hub");
+            // the anchor survives being copied into another model
+            var b = new MeshBuilder();
+            var src = new MeshBuilder();
+            RouteProps.Windmill(src, -20f, 0f, 0f, 22f, 0.5f);
+            b.Append(src.Data, new V3(0, 0, 10f), default);
+            Assert.AreEqual(1, b.Data.Anchors.Count);
+            Assert.AreEqual(10f - 1.45f, b.Data.Anchors[0].Pos.Z, 1e-4f);
+        }
     }
 }

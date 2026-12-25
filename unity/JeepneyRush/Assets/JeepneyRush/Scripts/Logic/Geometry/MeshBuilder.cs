@@ -33,7 +33,16 @@ namespace JeepneyRush.Logic.Geometry
                 var idx = Data.Submesh(src.SubmeshKeys[k]);
                 foreach (int i in src.SubmeshIndices[k]) idx.Add(i + baseIndex);
             }
+            foreach (var a in src.Anchors) Data.Anchors.Add(new MeshAnchor { Name = a.Name, Pos = TP(a.Pos), Size = a.Size * scale, Phase = a.Phase });
             Pop();
+        }
+
+        /// <summary>Marks where a moving part goes (placed in the current frame; see <see cref="MeshAnchor"/>).</summary>
+        public void Anchor(string name, V3 p, float size, float phase)
+        {
+            float s = 1f;
+            foreach (var f in _frames) s *= f.Scale;
+            Data.Anchors.Add(new MeshAnchor { Name = name, Pos = TP(p), Size = size * s, Phase = phase });
         }
 
         private V3 TP(V3 p)

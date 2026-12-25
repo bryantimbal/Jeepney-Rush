@@ -281,18 +281,36 @@ namespace JeepneyRush.Logic.Geometry
         }
 
         // ------------------------------------------------------------------ Bangui windmill
-        /// <summary>A Bangui wind turbine: white tower, nacelle and three blades (static).</summary>
+        public const string RotorAnchor = "rotor";
+
+        /// <summary>
+        /// A Bangui wind turbine: white tower, nacelle and nose. The three blades are a separate
+        /// model (<see cref="WindmillRotor"/>) attached at the hub anchor and turned at runtime.
+        /// </summary>
         public static void Windmill(MeshBuilder b, float x, float y, float z, float h, float spin)
         {
             b.Cylinder("paint", "#F4F6F8", 0.6f, 1.1f, h, 10, x, y + h / 2, z, default, true);
             b.Box("paint", "#E9ECEF", 1.2f, 1.2f, 3.0f, x, y + h + 0.4f, z + 0.3f);
             b.Sphere("paint", "#FFFFFF", 0.6f, x, y + h + 0.4f, z - 1.3f, 8);
+            b.Anchor(RotorAnchor, new V3(x, y + h + 0.4f, z - 1.45f), h * 0.55f, spin);
+        }
+
+        /// <summary>
+        /// The three blades around the hub at the origin, blade length 1 (scaled by the anchor's size),
+        /// facing -Z (the oncoming jeepney); they turn about Z.
+        /// </summary>
+        public static MeshData WindmillRotor()
+        {
+            var b = new MeshBuilder();
             for (int k = 0; k < 3; k++)
             {
-                float a = spin + k * (float)(Math.PI * 2 / 3);
-                float bl = h * 0.55f;
-                b.Box("paint", "#FFFFFF", 0.9f, bl, 0.2f, x + (float)Math.Sin(a) * bl / 2, y + h + 0.4f + (float)Math.Cos(a) * bl / 2, z - 1.45f, new Rot(0, 0, -a));
+                float a = k * (float)(Math.PI * 2 / 3);
+                // tapered blade: wide root, slim tip
+                b.Box("paint", "#FFFFFF", 0.085f, 0.45f, 0.018f, (float)Math.Sin(a) * 0.25f, (float)Math.Cos(a) * 0.25f, 0, new Rot(0, 0, -a));
+                b.Box("paint", "#F7F8FA", 0.05f, 0.55f, 0.014f, (float)Math.Sin(a) * 0.72f, (float)Math.Cos(a) * 0.72f, 0, new Rot(0, 0, -a));
             }
+            b.Sphere("paint", "#FFFFFF", 0.05f, 0, 0, -0.01f, 8);
+            return b.Data;
         }
     }
 }

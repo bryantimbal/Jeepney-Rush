@@ -308,8 +308,9 @@ namespace JeepneyRush.Tests
             }
             if (Environments.TwoWay(env))
             {
-                Assert.Greater(oncoming, 25, "two-way road without oncoming traffic");
-                foreach (var (stop, _) in world.Stops) Assert.AreEqual(2, stop.Lane, "PARA stops are on the right on a two-way road");
+                int lanes = Environments.ApplyLanes(new BalanceConfig(), env).laneCount;
+                Assert.Greater(oncoming, lanes == 2 ? 18 : 25, "two-way road without oncoming traffic"); // two lanes: fewer gaps to pass in
+                foreach (var (stop, _) in world.Stops) Assert.AreEqual(lanes - 1, stop.Lane, "PARA stops are on the right on a two-way road");
             }
             else Assert.AreEqual(0, oncoming);
         }

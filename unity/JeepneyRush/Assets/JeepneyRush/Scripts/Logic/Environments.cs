@@ -68,15 +68,18 @@ namespace JeepneyRush.Logic
         /// </summary>
         public static int LaneCount(EnvironmentKind k, int normal = 3) => TwoLane(k) ? 2 : normal; // Baguio: narrow two-way mountain city road
         /// <summary>
-        /// Two-lane routes: the mountain roads and the Ilocos highway (one lane each way), and the
-        /// narrow old streets of Intramuros and Binondo (two lanes, both going your way).
+        /// Two-lane routes: the mountain roads, the provincial road, the Ilocos highway and the Bicol
+        /// loop (one lane each way: overtaking means pulling into the oncoming lane), and the narrow
+        /// old streets of Intramuros and Binondo (two lanes, both going your way).
         /// </summary>
-        public static bool TwoLane(EnvironmentKind k) => k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio || k == EnvironmentKind.Ilocos || k == EnvironmentKind.Intramuros;
+        public static bool TwoLane(EnvironmentKind k) => k == EnvironmentKind.Mountain || k == EnvironmentKind.Baguio || k == EnvironmentKind.Ilocos || k == EnvironmentKind.Intramuros
+            || k == EnvironmentKind.Provincial || k == EnvironmentKind.Bicol;
         /// <summary>Lane width (m): the two lanes are wider, with paved shoulders outside them.</summary>
         public static float LaneSpacing(EnvironmentKind k, float normal) => TwoLane(k) ? 3.6f : normal;
         /// <summary>Road surface texture (Resources/Textures) for a paved route.</summary>
         public static string RoadTexture(EnvironmentKind k) =>
             Concrete(k) ? "road_concrete" : k == EnvironmentKind.Intramuros ? "road_cobble" : k == EnvironmentKind.Baguio || k == EnvironmentKind.Ilocos ? "road_baguio"
+            : k == EnvironmentKind.Provincial || k == EnvironmentKind.Bicol ? "road_highway"
             : TwoWay(k) ? "road_twoway" : "road";
         /// <summary>Applies the route's lane layout to a run's balance (lane count and width).</summary>
         public static BalanceConfig ApplyLanes(BalanceConfig c, EnvironmentKind k)
@@ -99,7 +102,7 @@ namespace JeepneyRush.Logic
         /// <summary>Signalised crossroads (none on the mountain cliff road: a wall on one side, a drop on the other).</summary>
         public static bool Intersections(EnvironmentKind k) => k != EnvironmentKind.Mountain;
         public static float IntersectionSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 3.2f : k == EnvironmentKind.Edsa ? 1.8f : k == EnvironmentKind.Baguio ? 1.4f
-            : k == EnvironmentKind.Ilocos || k == EnvironmentKind.Bicol ? 1.3f : 1f;
+            : k == EnvironmentKind.Ilocos ? 1.3f : k == EnvironmentKind.Bicol ? 1.15f : 1f;
         /// <summary>Road texture shake: the mountain road's concrete slabs give small jolts (mud patches do the rest). 0 = smooth.</summary>
         public static float Roughness(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 0.3f : k == EnvironmentKind.Intramuros ? 0.22f : 0f;
         public static bool Paved(EnvironmentKind k) => true;

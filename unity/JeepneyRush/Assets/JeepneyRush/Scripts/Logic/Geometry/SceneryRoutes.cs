@@ -354,7 +354,7 @@ namespace JeepneyRush.Logic.Geometry
                 b.Box("glow", "#E8FBFF", rng.Range(2f, 6f), 0.03f, 0.15f, -(BL + rng.Range(9.5f, 26f)), 0.1f, rng.Range(-L / 2, L / 2), new Rot(0, HalfPi + rng.Range(-0.2f, 0.2f), 0));
             // the turbines: one every slice on the shore, sometimes a second further out
             float spin = design * 0.7f + rng.Range(0, 1f);
-            RouteProps.Windmill(b, -(BL + 7f), 0.1f, rng.Range(-8f, 8f), 22f, spin);
+            RouteProps.Windmill(b, -(BL + 9f), 0.1f, rng.Range(-8f, 8f), 22f, spin);                   // blade tips stay off the road
             if (design % 2 == 0) RouteProps.Windmill(b, -(BL + 30f), 0.06f, rng.Range(-14f, 14f), 24f, spin + 0.9f);
             for (int i = 0; i < 2; i++) RouteProps.Windmill(b, -(BL + rng.Range(55f, 80f)), 0.02f, rng.Range(-L / 2, L / 2), 26f, spin + i);
             // inland (right): grass slopes, rocks, a few houses

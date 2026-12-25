@@ -101,7 +101,12 @@ namespace JeepneyRush
                         gaps.SetActive(false);
                     }
                 }
-                else go = ModelLibrary.Instantiate(ModelLibrary.Chunk(env, i), "Segment" + i, SegmentRoot, castShadows: false);
+                else
+                {
+                    var chunk = ModelLibrary.Chunk(env, i);
+                    go = ModelLibrary.Instantiate(chunk, "Segment" + i, SegmentRoot, castShadows: false);
+                    ModelLibrary.AttachMovingParts(chunk, go.transform); // Bangui: the turbines' blades turn
+                }
                 var seg = go.AddComponent<RoadSegment>();
                 seg.Variant = i;
                 go.SetActive(false);

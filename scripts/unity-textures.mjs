@@ -278,6 +278,26 @@ const textures = await page.evaluate(() => {
     x.fillStyle = '#f2f2ee'; x.fillRect(px(-3.7) - 5, 0, 10, H); x.fillRect(px(3.7) - 5, 0, 10, H);
     save('road_baguio', c);
   }
+  // -------------------------------------------------- provincial highway (Provincial Road, Bicol): asphalt, two lanes, one each
+  // way (3.6 m lanes at x = -1.8 / +1.8): double yellow centre line, white edge lines at +-3.7 m, worn asphalt shoulders
+  // with a yellow outer line; 12 m per tile
+  {
+    const W = 512, H = 512, roadW = 11.2;
+    const [c, x] = cv(W, H);
+    const px = (m) => W / 2 + (m / roadW) * W;
+    x.fillStyle = '#47494f'; x.fillRect(0, 0, W, H);
+    noise(x, W, H, 5000, 0.15); noise(x, W, H, 1500, 0.08, true);
+    for (const lx of [-1.8, 1.8]) for (const off of [-0.8, 0.8]) { x.fillStyle = 'rgba(25,25,30,0.18)'; x.fillRect(px(lx + off) - 10, 0, 20, H); }
+    for (let i = 0; i < 5; i++) { x.fillStyle = `rgba(20,20,24,${0.08 + Math.random() * 0.08})`; x.beginPath(); x.ellipse(px(Math.random() > 0.5 ? 1.8 : -1.8) + (Math.random() - 0.5) * 60, Math.random() * H, 14 + Math.random() * 26, 26 + Math.random() * 50, Math.random(), 0, Math.PI * 2); x.fill(); }
+    // shoulders: older, lighter asphalt
+    x.fillStyle = 'rgba(150,146,136,0.28)'; x.fillRect(0, 0, px(-3.85), H); x.fillRect(px(3.85), 0, W - px(3.85), H);
+    noise(x, px(-3.85), H, 400, 0.12);
+    for (let i = 0; i < 3; i++) { let cx = px((Math.random() - 0.5) * 6), cy = Math.random() * H; x.beginPath(); x.moveTo(cx, cy); for (let k = 0; k < 6; k++) { cx += (Math.random() - 0.5) * 26; cy += Math.random() * 16; x.lineTo(cx, cy); } x.strokeStyle = 'rgba(22,22,26,0.55)'; x.lineWidth = 2; x.stroke(); }
+    x.fillStyle = '#f5c518'; x.fillRect(px(-0.16) - 4, 0, 8, H); x.fillRect(px(0.16) - 4, 0, 8, H);
+    x.fillStyle = '#f2f2ee'; x.fillRect(px(-3.7) - 5, 0, 10, H); x.fillRect(px(3.7) - 5, 0, 10, H);
+    x.fillStyle = '#e0b21a'; x.fillRect(px(-5.3) - 4, 0, 8, H); x.fillRect(px(5.3) - 4, 0, 8, H);
+    save('road_highway', c);
+  }
   // -------------------------------------------------- Intramuros: cobblestone, two lanes the same way (3.6 m lanes at x = -1.8 / +1.8),
   // a dashed white centre line, worn granite setts, stone gutters; 12 m per tile
   {

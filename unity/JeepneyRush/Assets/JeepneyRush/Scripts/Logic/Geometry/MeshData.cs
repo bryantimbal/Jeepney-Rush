@@ -57,8 +57,19 @@ namespace JeepneyRush.Logic.Geometry
     /// ("paint", "chrome", "glass", "glow", or "tex:&lt;textureName&gt;").
     /// Triangles follow Unity's convention: Cross(b-a, c-a) points out of the front face.
     /// </summary>
+    /// <summary>A point a moving part is attached to at runtime (e.g. a wind turbine's rotor hub).</summary>
+    public struct MeshAnchor
+    {
+        public string Name;
+        public V3 Pos;
+        public float Size;
+        public float Phase;
+    }
+
     public sealed class MeshData
     {
+        /// <summary>Moving parts to attach when the model is placed (not part of the mesh itself).</summary>
+        public readonly List<MeshAnchor> Anchors = new List<MeshAnchor>();
         public readonly List<V3> Positions = new List<V3>();
         public readonly List<V3> Normals = new List<V3>();
         public readonly List<V2> Uvs = new List<V2>();
