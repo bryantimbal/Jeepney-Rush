@@ -47,6 +47,7 @@ do $$ declare r jsonb; begin
   assert jsonb_array_length(r->'rows') = 2, 'two barangays: ' || r::text;
   assert r->'rows'->0->>'name' = 'Brgy. San Roque' and (r->'rows'->0->>'score')::int = 8000 and (r->'rows'->0->>'members')::int = 2, 'team score = members sum';
   assert (r->'me'->>'rank')::int = 2 and (r->'me'->>'score')::int = 4000, 'my barangay rank';
+  assert r->'rows'->0->>'code' = (select code from codes where who = 'sanroque') and r->'me'->>'code' is not null, 'board rows carry the join code (tap to join)';
   begin perform * from public.jr_barangays; assert false, 'no direct reads';
   exception when insufficient_privilege then null; end;
 end $$;
@@ -60,8 +61,8 @@ select pg_temp.as_user(:'c') \g /dev/null
 do $$ declare r jsonb; begin
   r := public.jr_barangay_board(50);
   assert r->'champion'->>'name' = 'Barangay Malinis', 'barangay of last week: ' || r::text;
-  r := public.jr_barangay_join((select code from codes where who = 'sanroque'));
-  assert (r->>'ok')::boolean, 'switch after the cooldown';
+  r := public.jr_barangay_join(r->'rows'->0->>'code'); -- tapped on the board
+  assert (r->>'ok')::boolean, 'switch after the cooldown, joining from the board';
   r := public.jr_barangay_board(50);
   assert jsonb_array_length(r->'rows') = 1 and (r->'rows'->0->>'score')::int = 12000, 'empty barangay gone, 3 members now';
   r := public.jr_barangay_leave();

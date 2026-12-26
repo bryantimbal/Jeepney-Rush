@@ -163,6 +163,10 @@ namespace JeepneyRush
                 });
             }, UiKit.Yellow, UiKit.Ink, 40, 110));
 
+            var browse = UiKit.Button("PUMILI SA LISTAHAN NG BARANGAY", () => { _brgyShowBoard = true; LoadBarangay(); }, Color.white, UiKit.Ink, 32, 96);
+            browse.style.marginTop = 6;
+            _brgyBody.Add(browse);
+
             _brgyBody.Add(Heading("GUMAWA NG BARANGAY"));
             var name = AddField(_brgyBody, "Pangalan (hal. Brgy. San Roque)");
             name.maxLength = Barangays.NameMax;
@@ -199,15 +203,42 @@ namespace JeepneyRush
                 champ.Add(UiKit.Text($"{b.champion.city} · {b.champion.score:N0} pts noong nakaraang linggo", 26, UiKit.Grey, false));
                 _brgyBody.Add(champ);
             }
-            _brgyBody.Add(Note("Ngayong linggo – score ng 10 pinakamagaling na driver ng bawat barangay.", 26));
+            _brgyBody.Add(Note("Ngayong linggo – score ng 10 pinakamagaling na driver ng bawat barangay. I-tap ang barangay para sumali.", 26));
             if (b.rows.Length == 0) _brgyBody.Add(Note("Wala pang barangay na may score ngayong linggo. Kayo na ang mauna!", 34, UiKit.Ink));
             bool meShown = false;
             foreach (var r in b.rows) { _brgyBody.Add(BoardRow(r)); meShown |= r.is_mine; }
             if (!meShown && b.me != null && b.me.rank > 0) { _brgyBody.Add(Note("…", 34)); _brgyBody.Add(BoardRow(b.me)); }
         }
 
-        private VisualElement BoardRow(BarangayRow r) =>
-            BrgyRow($"#{r.rank}", $"{r.name}\n{r.city} · {r.members} members", r.score.ToString("N0"), r.is_mine, false, r.rank);
+        private VisualElement BoardRow(BarangayRow r)
+        {
+            bool full = r.members >= Barangays.MaxMembers;
+            var row = BrgyRow($"#{r.rank}", $"{r.name}\n{r.city} · {r.members} members{(r.is_mine ? " · INYO" : full ? " · PUNO" : "")}", r.score.ToString("N0"), r.is_mine, false, r.rank);
+            row.RegisterCallback<ClickEvent>(_ => TapBarangay(r));
+            if (!r.is_mine && !full && !string.IsNullOrEmpty(r.code))
+            {
+                var chip = UiKit.Text("SUMALI ›", 24, BrgyGreen);
+                chip.style.marginLeft = 12;
+                row.Add(chip);
+            }
+            return row;
+        }
+
+        /// <summary>A barangay tapped on the weekly board: its card and a JOIN button (switching follows the cooldown).</summary>
+        private void TapBarangay(BarangayRow r)
+        {
+            if (r.is_mine) { Toast("Ito ang barangay mo!"); return; }
+            if (string.IsNullOrEmpty(r.code)) { Toast("Update needed on the server: ask for the code to join."); return; }
+            if (r.members >= Barangays.MaxMembers) { Toast(Barangays.ReasonText("full")); return; }
+            string body = $"{r.city} · {r.members} members · {r.score:N0} pts ngayong linggo (rank #{r.rank}).\n\n"
+                + $"Kung may barangay ka na, lilipat ka rito. Isang beses lang puwedeng lumipat kada {Barangays.SwitchCooldownDays} araw.";
+            Confirm($"SUMALI SA {r.name.ToUpperInvariant()}?", body, () =>
+                Services.Online.BarangayJoin(r.code, (res, e) =>
+                {
+                    if (res != null && res.ok) { Toast($"Welcome sa {res.name}!"); _brgyShowBoard = false; LoadBarangay(); }
+                    else Toast(res != null ? Barangays.ReasonText(res.reason) : e);
+                }));
+        }
 
         private VisualElement BrgyRow(string rankText, string label, string score, bool mine, bool counts, int rank = 0)
         {

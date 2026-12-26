@@ -43,6 +43,8 @@ namespace JeepneyRush.Logic
         public int rank;
         public string name;
         public string city;
+        /// <summary>Join code (tap a barangay on the board to join it). Empty from servers before the tap-to-join update.</summary>
+        public string code;
         public long score;
         public int members;
         public bool is_mine;

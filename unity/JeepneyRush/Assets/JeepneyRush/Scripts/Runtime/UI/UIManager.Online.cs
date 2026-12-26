@@ -185,6 +185,30 @@ namespace JeepneyRush
             return b;
         }
 
+        /// <summary>Guest account form mode: null = pick by progress, false = SIGN IN, true = SIGN UP.</summary>
+        private bool? _accountSignUp;
+
+        /// <summary>Two-button switch at the top of the guest account form: SIGN IN | SIGN UP.</summary>
+        private VisualElement AccountTabs(bool signUp, System.Action<bool> pick)
+        {
+            var row = UiKit.Box("account-tabs");
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.marginTop = 6;
+            row.style.marginBottom = 10;
+            foreach (bool up in new[] { false, true })
+            {
+                bool on = up == signUp, mode = up;
+                var b = UiKit.Button(up ? "SIGN UP" : "SIGN IN", () => { if (!on) pick(mode); }, on ? UiKit.Yellow : Color.white, UiKit.Ink, 36, 100);
+                b.style.flexGrow = 1;
+                b.style.flexBasis = 0;
+                b.style.marginLeft = up ? 8 : 0;
+                b.style.marginRight = up ? 0 : 8;
+                b.style.opacity = on ? 1f : 0.75f;
+                row.Add(b);
+            }
+            return row;
+        }
+
         private void BuildAccount()
         {
             _account = ModalShell("account", "ACCOUNT", out var card);
@@ -222,23 +246,83 @@ namespace JeepneyRush
 
             if (!o.SignedIn)
             {
-                body.Add(Note("Sign in to save your progress in the cloud and appear on the rankings."));
+                bool up = _accountSignUp ?? false;
+                body.Add(AccountTabs(up, signUp => { _accountSignUp = signUp; RefreshAccount(); }));
+                body.Add(Note(up ? "Bago ka? Create an account to save your progress in the cloud and appear on the rankings." : "May account ka na? Sign in to load your progress."));
                 var email = AddField(body, "Email");
                 if (string.IsNullOrEmpty(email.value)) email.value = SupabaseClient.RememberedEmail; // re-signing in after a lost login
-                var pass = AddField(body, "Password", true);
-                body.Add(SmallButton("SIGN IN", () => o.SignIn(email.value.Trim(), pass.value, (ok, msg) => { Toast(ok ? "Welcome back!" : msg); RefreshAccount(); }), UiKit.Yellow, UiKit.Ink));
-                var pass2 = AddField(body, "Confirm password (new account only)", true);
-                body.Add(SmallButton("CREATE ACCOUNT", () =>
+                var pass = AddField(body, up ? "Password (6+ characters)" : "Password", true);
+                if (up)
                 {
-                    string bad = AccountFormProblem(email.value, pass.value, pass2.value);
-                    if (bad != null) { Toast(bad); return; }
-                    o.CreateEmailAccount(email.value.Trim(), pass.value, (ok, msg) => { Toast(ok ? "Account created – you're signed in!" : msg); RefreshAccount(); });
-                }, Color.white, UiKit.Ink));
+                    var pass2 = AddField(body, "Confirm password", true);
+                    body.Add(SmallButton("SIGN UP", () =>
+                    {
+                        string bad = AccountFormProblem(email.value, pass.value, pass2.value);
+                        if (bad != null) { Toast(bad); return; }
+                        o.CreateEmailAccount(email.value.Trim(), pass.value, (ok, msg) => { Toast(ok ? "Account created – you're signed in!" : msg); RefreshAccount(); });
+                    }, UiKit.Yellow, UiKit.Ink));
+                }
+                else body.Add(SmallButton("SIGN IN", () => o.SignIn(email.value.Trim(), pass.value, (ok, msg) => { Toast(ok ? "Welcome back!" : msg); if (ok) _accountSignUp = null; RefreshAccount(); }), UiKit.Yellow, UiKit.Ink));
                 body.Add(SmallButton("PLAY AS GUEST", () => { o.PlayAsGuest(); Toast("Creating guest account…"); }, Color.white, UiKit.Ink));
                 return;
             }
 
             var snap = o.Snapshot;
+            // ---- account type
+            body.Add(Heading(o.IsGuest ? "SIGN IN O SIGN UP" : "EMAIL ACCOUNT"));
+            if (o.IsGuest)
+            {
+                string pending = o.PendingEmail;
+                if (!string.IsNullOrEmpty(pending))
+                {
+                    // Supabase waits for the link in the confirmation mail before the email is on the account
+                    body.Add(Note($"Almost done! We sent a link to {pending}. Open the email \"Confirm your new email address\", tap the link, then come back here.", 32, UiKit.Ink));
+                    body.Add(SmallButton("I TAPPED THE LINK", () => o.CheckPendingEmail((ok, msg) => { Toast(ok ? "Account saved – you're signed in with your email!" : msg); RefreshAccount(); }), UiKit.Yellow, UiKit.Ink));
+                    body.Add(SmallButton("SEND THE EMAIL AGAIN", () => o.ResendConfirmation((ok, msg) => Toast(ok ? $"Sent again to {pending}." : msg)), Color.white, UiKit.Ink));
+                    body.Add(SmallButton("USE ANOTHER EMAIL", () => { SupabaseClient.ForgetPendingEmail(); RefreshAccount(); }, Color.white, UiKit.Ink));
+                }
+                // SIGN IN (an account you already have) or SIGN UP (keep this guest progress with an email)
+                bool fresh = snap == null || snap.runs == 0;
+                if (_accountSignUp == null) _accountSignUp = !fresh; // a fresh install most likely comes back to an existing account
+                body.Add(AccountTabs(_accountSignUp.Value, signUp => { _accountSignUp = signUp; RefreshAccount(); }));
+                var email = AddField(body, "Email");
+                if (string.IsNullOrEmpty(email.value)) email.value = SupabaseClient.RememberedEmail;
+                if (_accountSignUp.Value)
+                {
+                    body.Add(Note("Bago ka? Save your guest progress with an email so you keep it if you change or reset your phone."));
+                    var pass = AddField(body, "Password (6+ characters)", true);
+                    var pass2 = AddField(body, "Confirm password", true);
+                    body.Add(SmallButton("SIGN UP · SAVE MY PROGRESS", () =>
+                    {
+                        string bad = AccountFormProblem(email.value, pass.value, pass2.value);
+                        if (bad != null) { Toast(bad); return; }
+                        o.CreateEmailAccount(email.value.Trim(), pass.value, (ok, msg) => { Toast(ok ? "Account saved – you're signed in with your email!" : msg); RefreshAccount(); });
+                    }, UiKit.Yellow, UiKit.Ink));
+                }
+                else
+                {
+                    body.Add(Note("May account ka na? Sign in to load your coins, jeepneys and scores on this phone."));
+                    var pass = AddField(body, "Password", true);
+                    void DoSignIn()
+                    {
+                        if (string.IsNullOrWhiteSpace(email.value) || string.IsNullOrEmpty(pass.value)) { Toast("Enter your email and password."); return; }
+                        o.SignIn(email.value.Trim(), pass.value, (ok, msg) => { Toast(ok ? "Welcome back!" : msg); if (ok) _accountSignUp = null; RefreshAccount(); });
+                    }
+                    body.Add(SmallButton("SIGN IN", () =>
+                    {
+                        if (fresh) DoSignIn(); // nothing to lose on a new install
+                        else Confirm("Sign in to your account?", "This phone will show that account's progress. This guest's progress can't be recovered later unless you SIGN UP with an email first.", DoSignIn);
+                    }, UiKit.Yellow, UiKit.Ink));
+                }
+            }
+            else
+            {
+                body.Add(Note($"Signed in as {o.Email}", 32, UiKit.Ink));
+                body.Add(SmallButton("SIGN OUT", () => Confirm("Sign out?", "Your progress stays safe on your account. This phone goes back to an empty garage until you sign in again.",
+                    () => o.SignOut(() => { Toast("Signed out"); RefreshAccount(); ShowMainMenu(); })), UiKit.Hex("#E5484D"), Color.white));
+            }
+
+
             // ---- profile
             body.Add(Heading("PROFILE"));
             var name = AddField(body, "Display name");
@@ -266,39 +350,6 @@ namespace JeepneyRush
                 copy.style.marginLeft = 16;
                 codeRow.Add(copy);
                 body.Add(codeRow);
-            }
-
-            // ---- account type
-            body.Add(Heading(o.IsGuest ? "GUEST ACCOUNT" : "EMAIL ACCOUNT"));
-            if (o.IsGuest)
-            {
-                string pending = o.PendingEmail;
-                if (!string.IsNullOrEmpty(pending))
-                {
-                    // Supabase waits for the link in the confirmation mail before the email is on the account
-                    body.Add(Note($"Almost done! We sent a link to {pending}. Open the email \"Confirm your new email address\", tap the link, then come back here.", 32, UiKit.Ink));
-                    body.Add(SmallButton("I TAPPED THE LINK", () => o.CheckPendingEmail((ok, msg) => { Toast(ok ? "Account saved – you're signed in with your email!" : msg); RefreshAccount(); }), UiKit.Yellow, UiKit.Ink));
-                    body.Add(SmallButton("SEND THE EMAIL AGAIN", () => o.ResendConfirmation((ok, msg) => Toast(ok ? $"Sent again to {pending}." : msg)), Color.white, UiKit.Ink));
-                    body.Add(SmallButton("USE ANOTHER EMAIL", () => { SupabaseClient.ForgetPendingEmail(); RefreshAccount(); }, Color.white, UiKit.Ink));
-                }
-                body.Add(Note("Guest progress lives only on this phone's account. Add an email to keep it if you change or reset your phone."));
-                var email = AddField(body, "Email");
-                var pass = AddField(body, "Password (6+ characters)", true);
-                var pass2 = AddField(body, "Confirm password", true);
-                body.Add(SmallButton("SAVE PROGRESS WITH EMAIL", () =>
-                {
-                    string bad = AccountFormProblem(email.value, pass.value, pass2.value);
-                    if (bad != null) { Toast(bad); return; }
-                    o.CreateEmailAccount(email.value.Trim(), pass.value, (ok, msg) => { Toast(ok ? "Account saved – you're signed in with your email!" : msg); RefreshAccount(); });
-                }, UiKit.Yellow, UiKit.Ink));
-                body.Add(SmallButton("SIGN IN TO ANOTHER ACCOUNT", () => Confirm("Switch account?", "This phone will show the other account's progress. Your guest progress stays on the guest account and can't be recovered without an email.",
-                    () => o.SignIn(email.value.Trim(), pass.value, (ok, msg) => { Toast(ok ? "Signed in!" : msg); RefreshAccount(); })), Color.white, UiKit.Ink));
-            }
-            else
-            {
-                body.Add(Note($"Signed in as {o.Email}", 32, UiKit.Ink));
-                body.Add(SmallButton("SIGN OUT", () => Confirm("Sign out?", "Your progress stays safe on your account. This phone goes back to an empty garage until you sign in again.",
-                    () => o.SignOut(() => { Toast("Signed out"); RefreshAccount(); ShowMainMenu(); })), UiKit.Hex("#E5484D"), Color.white));
             }
 
             // ---- friends
