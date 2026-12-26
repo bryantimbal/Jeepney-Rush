@@ -26,6 +26,19 @@ namespace JeepneyRush.EditorTools
 
         private static void Build(bool aab, bool development)
         {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+            {
+                // the editor running this has no Android Build Support module (e.g. a newly installed or
+                // updated editor version): Unity would only say "build target was unsupported"
+                const string msg = "This Unity editor has no Android Build Support. In Unity Hub ▸ Installs ▸ this editor (" + "{0}" + ") ▸ Add Modules, " +
+                                   "tick Android Build Support (with OpenJDK and Android SDK & NDK Tools), install, restart Unity, then build again.";
+                Debug.LogError("[Jeepney Rush] " + string.Format(msg, Application.unityVersion));
+                if (Application.isBatchMode) EditorApplication.Exit(3);
+                else EditorUtility.DisplayDialog("Android Build Support missing", string.Format(msg, Application.unityVersion), "OK");
+                return;
+            }
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android); // build from the Android platform
             if (EnabledScenes().Length == 0) ProjectSetup.CreateScenes();
             ApplySigningFromEnvironment();
             AppIcons.Apply(); // also for development builds, so test installs show the real icon
