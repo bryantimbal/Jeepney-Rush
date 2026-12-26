@@ -65,7 +65,28 @@ namespace JeepneyRush.EditorTools
             Debug.Log($"[Jeepney Rush] Build {s.result}: {path} ({s.totalSize / (1024f * 1024f):0.0} MB, {s.totalErrors} errors, {s.totalTime})");
             if (!development && s.result == BuildResult.Succeeded)
                 Debug.Log($"[Jeepney Rush] Upload {path} (and the symbols .zip next to it) to Play Console. After uploading, run Jeepney Rush ▸ Release ▸ Mark Current Version As Uploaded.");
+            if (s.result != BuildResult.Succeeded) LogBuildErrors(report);
             if (Application.isBatchMode && s.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        /// <summary>
+        /// A failed or cancelled build: repeat its errors at the very end of the Console (the first one is usually
+        /// the cause; the rest follow from it), with a hint for the common Android causes.
+        /// </summary>
+        private static void LogBuildErrors(UnityEditor.Build.Reporting.BuildReport report)
+        {
+            int n = 0;
+            foreach (var step in report.steps)
+                foreach (var m in step.messages)
+                {
+                    if (m.type != LogType.Error && m.type != LogType.Exception) continue;
+                    if (++n > 5) break;
+                    Debug.LogError($"[Jeepney Rush] Build error {n} (step: {step.name}):\n{m.content}");
+                }
+            if (report.summary.result == BuildResult.Cancelled)
+                Debug.LogWarning("[Jeepney Rush] The build was CANCELLED. If you didn't press Cancel: keep Unity in the foreground while it builds, " +
+                    "close Android Studio / other Gradle builds, check there are several GB free on drive C:, then build again. " +
+                    "If it stops at the same step, send the 'Build error 1' message above.");
         }
 
         private static void ApplySigningFromEnvironment()

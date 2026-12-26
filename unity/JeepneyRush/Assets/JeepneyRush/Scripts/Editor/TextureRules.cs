@@ -17,10 +17,12 @@ namespace JeepneyRush.EditorTools
         private static readonly string[] Tiled = { "road", "sidewalk", "curb", "facade", "grass", "sand", "road_dirt", "dirt", "curb_dirt", "road_concrete", "road_baguio", "curb_concrete", "road_cobble", "road_highway", "road_nayon", "river_flow", "spillway_flow" };
 
         /// <summary>Bump when the rules change: Unity then re-imports every texture with the new rules.</summary>
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         private void OnPreprocessTexture()
         {
+            // app icons: uncompressed (Unity warns that compressed icons lose quality; they're only used at build time)
+            if (assetPath.Replace('\\', '/').StartsWith(AppIcons.Dir)) { ApplyIcon((TextureImporter)assetImporter); return; }
             if (!assetPath.Replace('\\', '/').StartsWith(Folder)) return;
             Apply((TextureImporter)assetImporter, Path.GetFileNameWithoutExtension(assetPath));
         }
@@ -31,6 +33,23 @@ namespace JeepneyRush.EditorTools
         public static bool IsSharp(string name) => IsRoadPaint(name) ||
             name.StartsWith("ui_") || name.StartsWith("stop_") || name.EndsWith("_sign") || name.EndsWith("_label") || name.EndsWith("_fascia")
             || name == "logo" || name == "ninjatech_logo" || name == "shop_signs" || name.StartsWith("jeepney_sign") || name.StartsWith("dash_");
+
+        /// <summary>App icon sources: full quality, no mipmaps, no compression on any platform.</summary>
+        public static void ApplyIcon(TextureImporter imp)
+        {
+            imp.textureType = TextureImporterType.Default;
+            imp.sRGBTexture = true;
+            imp.alphaIsTransparency = true;
+            imp.mipmapEnabled = false;
+            imp.npotScale = TextureImporterNPOTScale.None;
+            imp.maxTextureSize = 2048;
+            imp.textureCompression = TextureImporterCompression.Uncompressed;
+            var android = imp.GetPlatformTextureSettings("Android");
+            android.overridden = true;
+            android.maxTextureSize = 2048;
+            android.format = TextureImporterFormat.RGBA32;
+            imp.SetPlatformTextureSettings(android);
+        }
 
         public static void Apply(TextureImporter imp, string name)
         {
