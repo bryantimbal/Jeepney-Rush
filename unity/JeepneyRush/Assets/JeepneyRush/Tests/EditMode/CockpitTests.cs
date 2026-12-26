@@ -26,6 +26,7 @@ namespace JeepneyRush.Tests
             Assert.IsTrue(Sabit.Allowed(EnvironmentKind.Provincial));
             Assert.IsTrue(Sabit.Allowed(EnvironmentKind.Beach));
             Assert.IsTrue(Sabit.Allowed(EnvironmentKind.Mountain));
+            Assert.IsTrue(Sabit.Allowed(EnvironmentKind.Nayon));
             foreach (var env in new[] { EnvironmentKind.Manila, EnvironmentKind.Edsa, EnvironmentKind.Cebu, EnvironmentKind.Baguio })
                 Assert.AreEqual(0, Sabit.ExtraFor(env), env.ToString());
         }

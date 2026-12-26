@@ -30,7 +30,7 @@ namespace JeepneyRush.Logic
         public const int ProvinceExtra = 3;
 
         public static bool Allowed(EnvironmentKind env) =>
-            env == EnvironmentKind.Provincial || env == EnvironmentKind.Beach || env == EnvironmentKind.Mountain;
+            env == EnvironmentKind.Provincial || env == EnvironmentKind.Beach || env == EnvironmentKind.Mountain || env == EnvironmentKind.Nayon;
 
         public static int ExtraFor(EnvironmentKind env) => Allowed(env) ? ProvinceExtra : 0;
 

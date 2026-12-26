@@ -359,7 +359,7 @@ namespace JeepneyRush
             _obstacles.Clear();
             _stations.Clear();
             _energy = EnergyWords.For(JeepneyCatalog.Get(RunJeepney));
-            _stations.Init(_cfg, _energy.Battery);
+            _stations.Init(_cfg, _energy.Battery, _env == EnvironmentKind.Nayon);
             Services.UI.SetEnergy(_energy);
             _crossings.Clear();
             _crossings.Init(_cfg, _env);
@@ -381,6 +381,7 @@ namespace JeepneyRush
             if (_patok) Services.UI.Float("PATOK! · HILA KUNG BABABA", UIManager.FloatKind.Info);
             if (!string.IsNullOrEmpty(TrialJeepney)) Services.UI.Float("TRIAL RUN: " + JeepneyCatalog.Get(TrialJeepney).DisplayName.ToUpperInvariant(), UIManager.FloatKind.Info);
             _player.Configure(_cfg);
+            _passengers.Env = _env; // before Init: the route picks its stop props (bamboo sheds in the barrio)
             _passengers.Init(_cfg, _player.Body);
             // own seeded streams (see the spawner below); personalities have their own so stop names stay the same per seed
             var route = new PassengerRoute(_cfg, new GameRandom(_seed ^ 0x51F0), StopNames.ForEnvironment(_env), new GameRandom(_seed ^ 0x2A11E5));

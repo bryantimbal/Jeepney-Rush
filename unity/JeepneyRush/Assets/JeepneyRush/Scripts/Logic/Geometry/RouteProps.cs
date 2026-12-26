@@ -230,6 +230,8 @@ namespace JeepneyRush.Logic.Geometry
                     case "face_mask": b.Box("paint", i % 2 == 0 ? "#BFE3F7" : "#FFFFFF", 0.26f, 0.05f, 0.16f, x - 0.2f, y + 1.11f, gz); b.Box("paint", "#2B6CB0", 0.27f, 0.02f, 0.02f, x - 0.2f, y + 1.14f, gz); break;
                     case "bagnet": b.Box("paint", i % 2 == 0 ? "#B5651D" : "#E9C46A", 0.24f, 0.12f, 0.2f, x - 0.2f, y + 1.14f, gz); break;
                     case "chichacorn": b.Box("paint", "#F4C430", 0.18f, 0.24f, 0.12f, x - 0.2f, y + 1.2f, gz); break;
+                    case "suman": b.Box("paint", "#5E8C3A", 0.09f, 0.09f, 0.3f, x - 0.2f, y + 1.12f, gz, new Rot(0, 0.2f * i, 0)); break; // in banana leaf
+                    case "buko": b.Sphere("paint", "#6B8E23", 0.17f, x - 0.2f, y + 1.18f, gz, 8, 1f, 1.1f, 1f); b.Cylinder("paint", "#F4F1DE", 0.08f, 0.08f, 0.03f, 8, x - 0.2f, y + 1.36f, gz); break;
                     default: b.Box("paint", "#8C5A2B", 0.22f, 0.14f, 0.18f, x - 0.2f, y + 1.15f, gz); break; // pili packs
                 }
             }

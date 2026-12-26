@@ -73,7 +73,7 @@ namespace JeepneyRush.Logic.Geometry
             b.Cylinder("paint", Palette.Shade(color, 1.25f), 0f, r * 0.35f, h * 0.35f, 7, x, h - 1f - h * 0.17f + 0.02f, z);
         }
 
-        private static void BahayKubo(MeshBuilder b, float x, float z, float yaw)
+        internal static void BahayKubo(MeshBuilder b, float x, float z, float yaw)
         {
             b.Push(new V3(x, SY, z), new Rot(0, yaw, 0));
             foreach (float sx in new[] { -1.2f, 1.2f }) foreach (float sz in new[] { -1.2f, 1.2f }) b.Box("paint", "#6B4F2C", 0.16f, 1.2f, 0.16f, sx, 0.6f, sz);
@@ -87,7 +87,7 @@ namespace JeepneyRush.Logic.Geometry
             b.Pop();
         }
 
-        private static void BasketballHoop(MeshBuilder b, float x, float z, float side)
+        internal static void BasketballHoop(MeshBuilder b, float x, float z, float side)
         {
             b.Cylinder("paint", "#4A4E69", 0.07f, 0.09f, 3.2f, 6, x, SY + 1.6f, z);
             b.Box("paint", "#F8F9FA", 1.2f, 0.8f, 0.06f, x - side * 0.1f, SY + 3.1f, z - 0.3f);
@@ -96,7 +96,7 @@ namespace JeepneyRush.Logic.Geometry
             b.Lathe("paint", "#FF7F11", ring, 12, x - side * 0.1f, SY + 2.85f, z - 0.6f, default, false);
         }
 
-        private static void Carabao(MeshBuilder b, float x, float z, float yaw)
+        internal static void Carabao(MeshBuilder b, float x, float z, float yaw)
         {
             b.Push(new V3(x, SY, z), new Rot(0, yaw, 0));
             b.Box("paint", "#4A4A4F", 0.9f, 0.8f, 1.8f, 0, 1.0f, 0);

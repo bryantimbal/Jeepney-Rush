@@ -80,6 +80,8 @@ namespace JeepneyRush.Logic
                     return new[] { (RoadEventKind.Pedicab, 1.6f), (RoadEventKind.Taho, 1.2f), (RoadEventKind.StalledJeepney, 1.1f), (RoadEventKind.StrayDog, 0.8f), (RoadEventKind.Construction, 0.6f) };
                 case EnvironmentKind.Bicol:
                     return new[] { (RoadEventKind.Carabao, 1.8f), (RoadEventKind.Pedicab, 0.9f), (RoadEventKind.StrayDog, 1f), (RoadEventKind.Basketball, 0.6f), (RoadEventKind.Taho, 0.7f), (RoadEventKind.Construction, 0.5f) };
+                case EnvironmentKind.Nayon: // carabaos on the farm road, dogs and chickens in the barrio
+                    return new[] { (RoadEventKind.Carabao, 2.6f), (RoadEventKind.StrayDog, 1.3f), (RoadEventKind.Basketball, 0.5f), (RoadEventKind.StalledJeepney, 0.4f) };
                 default: // Manila streets
                     return new[] { (RoadEventKind.Taho, 1.3f), (RoadEventKind.Pedicab, 1.2f), (RoadEventKind.StalledJeepney, 1f), (RoadEventKind.StrayDog, 0.9f),
                                    (RoadEventKind.Basketball, 0.8f), (RoadEventKind.Construction, 1f) };

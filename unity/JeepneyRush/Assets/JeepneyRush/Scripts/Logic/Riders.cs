@@ -62,7 +62,7 @@ namespace JeepneyRush.Logic
             bool city = env == EnvironmentKind.Manila || env == EnvironmentKind.Edsa || env == EnvironmentKind.Cebu;
             if (env == EnvironmentKind.Intramuros) city = true;
             bool town = env == EnvironmentKind.Provincial || env == EnvironmentKind.Fiesta || env == EnvironmentKind.Mountain || env == EnvironmentKind.Baguio
-                || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Bicol;
+                || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon;
             switch (k)
             {
                 case RiderKind.Regular: return 50f;

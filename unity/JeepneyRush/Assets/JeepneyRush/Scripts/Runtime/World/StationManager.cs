@@ -31,20 +31,26 @@ namespace JeepneyRush
         public StationView Serving;
 
         /// <param name="battery">E-Jeepney: the pad leads to the EV chargers (green CHARGE pad and marker).</param>
-        public void Init(BalanceConfig cfg, bool battery = false)
+        /// <param name="barrio">Sa Aming Nayon: a sari-sari store selling bottled gasoline instead of a gas station (an EV still finds a charger there).</param>
+        public void Init(BalanceConfig cfg, bool battery = false, bool barrio = false)
         {
             _cfg = cfg;
             // the pad sits in the curb lane: its position depends on the route's lanes (two-lane mountain road)
             float curbX = cfg.LaneX(cfg.laneCount - 1);
-            _pool = (battery ? "gas_station_ev" : "gas_station") + "@" + curbX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            _pool = (battery ? "gas_station_ev" : "gas_station") + (barrio ? "_barrio" : "") + "@" + curbX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
             string pool = _pool;
             if (!Services.Pools.Has(pool))
                 Services.Pools.Register(pool, () =>
                 {
                     float laneX = cfg.LaneX(cfg.laneCount - 1);
-                    var go = ModelLibrary.Instantiate(ModelLibrary.Get("gasstation@" + laneX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), () => PropBuilder.GasStation(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength)), "GasStation");
+                    string lx = laneX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                    var go = ModelLibrary.Instantiate(barrio
+                        ? ModelLibrary.Get("bottlegas@" + lx, () => SceneryNayon.BottleGasStore(laneX, cfg.stationZoneLength))
+                        : ModelLibrary.Get("gasstation@" + lx, () => PropBuilder.GasStation(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength)), "GasStation");
                     var v = go.AddComponent<StationView>();
-                    var pad = ModelLibrary.Instantiate(ModelLibrary.Get((battery ? "evpad@" : "gaspad@") + laneX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), () => PropBuilder.GasPad(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength, battery)), "Pad", go.transform, castShadows: false);
+                    var pad = ModelLibrary.Instantiate(barrio && !battery
+                        ? ModelLibrary.Get("bottlegas_spot@" + lx, () => SceneryNayon.BottleGasSpot(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength))
+                        : ModelLibrary.Get((battery ? "evpad@" : "gaspad@") + lx, () => PropBuilder.GasPad(laneX, cfg.laneSpacing - 0.5f, cfg.stationZoneLength, battery)), "Pad", go.transform, castShadows: false);
                     pad.AddComponent<RoadDecal>().Root = go.transform; // the pad paint follows hills and bends
                     var person = ModelLibrary.Instantiate(ModelLibrary.Person(4 % PropBuilder.PersonVariants), "Attendant", go.transform);
                     v.AttendantHome = new Vector3(SceneryBuilder.RoadHalfWidth + 0.45f, SceneryBuilder.SidewalkHeight, -1.2f);

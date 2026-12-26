@@ -29,6 +29,7 @@ namespace JeepneyRush.Logic
             new[] { "Calle Crisologo", "Paoay Church", "Bangui Windmills", "Paoay Dunes" },     // Ilocos
             new[] { "Plaza Miranda", "Sampaguita", "Tiangge", "Agawan sa Kanto" },             // Quiapo & Divisoria
             new[] { "Mayon Volcano", "Cagsawa Ruins", "Pili Nuts", "Bicol Express" },           // Bicol
+            new[] { "Daang Baryo", "Tawiran sa Spillway", "Kariton ng Kalabaw", "Kubong Hintayan" }, // Sa Aming Nayon
         };
 
         /// <summary>

@@ -42,9 +42,9 @@ do $$ declare r jsonb; c0 int; begin
   r := public.jr_album_claim_set(8);
   assert r->>'reason' = 'not_done', 'set 8 is now the Intramuros set';
   r := public.jr_album_claim_set(100);
-  assert r->>'reason' = 'not_done', 'whole album (48 cards)';
-  r := public.jr_album_claim_set(12);
-  assert r->>'reason' = 'unknown_item', 'no route 12';
+  assert r->>'reason' = 'not_done', 'whole album (52 cards)';
+  r := public.jr_album_claim_set(13);
+  assert r->>'reason' = 'unknown_item', 'no route 13';
   -- the new routes: Intramuros cards 32..35, Bicol up to 47
   perform pg_temp.run('al-8', 8, 1000, 33);
   r := public.jr_album_claim_run('al-8');
@@ -52,14 +52,23 @@ do $$ declare r jsonb; c0 int; begin
   perform pg_temp.run('al-9', 11, 1000, 47);
   r := public.jr_album_claim_run('al-9');
   assert (r->>'ok')::boolean and (r->>'card')::int = 47, 'Bicol Express on Bicol: ' || r::text;
-  perform pg_temp.run('al-10', 11, 1000, 48);
+  perform pg_temp.run('al-10', 11, 1000, 48); -- a Nayon card on a Bicol run
   r := public.jr_album_claim_run('al-10');
-  assert r->>'reason' = 'card', 'no card 48';
+  assert r->>'reason' = 'card', 'card 48 is Nayon''s, not Bicol''s';
   perform pg_temp.run('al-11', 9, 1000, 33);
   r := public.jr_album_claim_run('al-11');
   assert r->>'reason' = 'card', 'an Intramuros card from an Ilocos run is refused';
   begin perform * from public.jr_album; assert false, 'no direct reads';
   exception when insufficient_privilege then null; end;
-  raise notice 'ok  album: route-checked postcards (12 routes), duplicates pay, sets once, whole album = set 100';
+  -- Sa Aming Nayon (env 12): cards 48..51; nothing past 51
+  perform pg_temp.run('al-12', 12, 1000, 51);
+  r := public.jr_album_claim_run('al-12');
+  assert (r->>'ok')::boolean and (r->>'card')::int = 51, 'Kubong Hintayan on Nayon: ' || r::text;
+  perform pg_temp.run('al-13', 12, 1000, 52);
+  r := public.jr_album_claim_run('al-13');
+  assert r->>'reason' = 'card', 'no card 52';
+  r := public.jr_album_claim_set(12);
+  assert r->>'reason' = 'not_done', 'the Nayon set is a real set (1 of 4 cards)';
+  raise notice 'ok  album: route-checked postcards (13 routes), duplicates pay, sets once, whole album = set 100';
 end $$;
 reset role;

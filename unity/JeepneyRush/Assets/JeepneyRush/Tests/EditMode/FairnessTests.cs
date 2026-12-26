@@ -270,9 +270,9 @@ namespace JeepneyRush.Tests
             if (Environments.Humps(env)) Assert.Greater(Count(HazardKind.SpeedHump), 0, "no speed humps in 4 km");
             else
             {
-                // concrete mountain zigzag: mud and fallen rocks, no humps
+                // concrete mountain zigzag / the barrio dirt road: mud and fallen rocks, no humps
                 Assert.AreEqual(0, Count(HazardKind.SpeedHump));
-                Assert.Greater(Count(HazardKind.MudPatch), 3, "mud patches on the mountain road");
+                Assert.Greater(Count(HazardKind.MudPatch), env == EnvironmentKind.Nayon ? 0 : 3, "mud patches on the mountain road");
                 Assert.Greater(Count(HazardKind.Rocks), 0, "fallen rocks");
             }
             // Turbo pickups are stored (BoostBank) and can't be USED near a stop, station or intersection,
@@ -281,7 +281,7 @@ namespace JeepneyRush.Tests
             Assert.That(world.Gems, Is.InRange(1, RoadGems.MaxPerRun), "road gems in 4 km");
             // gas stations: regular, never closer than the tank allows, never on top of a PARA stop
             Assert.GreaterOrEqual(world.Stations.Count, 2, "too few gas stations in 4 km"); // first ~0.7 km, then every 1.4–1.9 km
-            if (Environments.Intersections(env)) Assert.GreaterOrEqual(world.Crossings.Count, env == EnvironmentKind.Edsa ? 2 : env == EnvironmentKind.Baguio ? 3 : 4, "too few intersections in 4 km");
+            if (Environments.Intersections(env)) Assert.GreaterOrEqual(world.Crossings.Count, env == EnvironmentKind.Edsa || env == EnvironmentKind.Baguio ? 2 : 4, "too few intersections in 4 km"); // Baguio: town crossroads only, none on the highway stretches
             else Assert.AreEqual(0, world.Crossings.Count, "no crossroads on the mountain cliff road");
             var cfg = new BalanceConfig();
             for (int i = 0; i < world.Stations.Count; i++)

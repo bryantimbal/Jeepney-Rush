@@ -116,6 +116,13 @@ namespace JeepneyRush.Logic.Geometry
             yield return ("gas_station_2lane", PropBuilder.GasStation(1.8f, 3.6f, 14f));
             yield return ("ev_pad_2lane", PropBuilder.GasPad(1.8f, 3.6f, 14f, true));
             yield return ("ev_marker", PropBuilder.GasMarker(true));
+            // Sa Aming Nayon: every scenery design, the bamboo shed, the pickup spot and the bottled-gas store
+            for (int v = 0; v < RouteSections.Variants(EnvironmentKind.Nayon); v++)
+                if (RouteSections.Canonical(EnvironmentKind.Nayon, v) == v) yield return ("chunk_nayon_" + v, SceneryProvinces.ChunkVariant(EnvironmentKind.Nayon, v));
+            yield return ("shed_bamboo", SceneryNayon.BambooShed());
+            yield return ("stopspot_2lane", SceneryNayon.StopSpot(3.1f, 16f));
+            yield return ("bottlegas_store", SceneryNayon.BottleGasStore(1.8f, 14f));
+            yield return ("bottlegas_spot", SceneryNayon.BottleGasSpot(1.8f, 3.1f, 14f));
             yield return ("mud_patch", VehicleBuilder.MudPatch(1));
             yield return ("rocks", VehicleBuilder.Rocks(2));
             foreach (PowerUpKind k in System.Enum.GetValues(typeof(PowerUpKind))) yield return ("pu_" + k, PropBuilder.PowerUp(k));

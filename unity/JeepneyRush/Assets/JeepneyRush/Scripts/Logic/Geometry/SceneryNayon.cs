@@ -1,0 +1,380 @@
+using System;
+
+namespace JeepneyRush.Logic.Geometry
+{
+    /// <summary>
+    /// Sa Aming Nayon (far-flung barrio, farm-to-market road): scenery slices for the barrio, the
+    /// farmland and the river spillway, plus the route's own stop and fuel props: a bamboo waiting
+    /// shed instead of the steel shed, a rustic stop marking instead of the painted box, and a
+    /// sari-sari store selling bottled gasoline instead of a gas station. No modern station, no
+    /// painted lines. Nothing stands on the lanes (|x| &gt; road half width) except the spillway's
+    /// slab and the water running over it, which lie flat on the road.
+    /// </summary>
+    public static class SceneryNayon
+    {
+        private const float L = SceneryBuilder.ChunkLength;
+        private const float R = SceneryBuilder.RoadHalfWidth;
+        private const float SY = SceneryBuilder.SidewalkHeight;
+        private const float BL = SceneryBuilder.SidewalkOuter;
+        private static readonly float[] Sides = { -1f, 1f };
+        private static readonly string[] Leaves = { "#3F7A34", "#4F8F3A", "#2F6A2C" };
+        private const string Bamboo = "#B8A05A", BambooDark = "#8F7A3E", Thatch = "#9C7A44";
+
+        // ------------------------------------------------------------------ vegetation
+        private static void Mango(MeshBuilder b, GameRandom rng, float x, float z, float s)
+        {
+            b.Cylinder("paint", "#5C4632", 0.28f * s, 0.4f * s, 3f * s, 7, x, 1.5f * s, z);
+            for (int k = 0; k < 6; k++)
+                b.Sphere("paint", Leaves[k % 3], 1.6f * s, x + rng.Range(-1.4f, 1.4f) * s, (3.8f + rng.Range(0f, 1.5f)) * s, z + rng.Range(-1.4f, 1.4f) * s, 7, 1.2f, 0.85f, 1.1f);
+        }
+
+        private static void Banana(MeshBuilder b, GameRandom rng, float x, float z)
+        {
+            b.Cylinder("paint", "#7D8A4A", 0.14f, 0.2f, 2.2f, 6, x, SY + 1.1f, z);
+            for (int k = 0; k < 6; k++)
+            {
+                float a = k / 6f * (float)(Math.PI * 2) + rng.Range(0f, 0.6f);
+                b.Push(new V3(x, SY + 2.2f, z), new Rot(0, a, 0));
+                b.Box("paint", k % 2 == 0 ? "#79B24A" : "#5C8A3A", 0.7f, 0.04f, 2.1f, 0, 0.1f, 0.95f, new Rot(-0.25f, 0, 0));
+                b.Pop();
+            }
+        }
+
+        private static void BambooClump(MeshBuilder b, GameRandom rng, float x, float z)
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                float h = rng.Range(7f, 10.5f), lean = rng.Range(-0.25f, 0.25f);
+                float bx = x + rng.Range(-0.7f, 0.7f), bz = z + rng.Range(-0.7f, 0.7f);
+                b.Cylinder("paint", "#8FAE4A", 0.06f, 0.09f, h, 5, bx, h / 2, bz, new Rot(rng.Range(-0.15f, 0.15f), 0, lean));
+                b.Sphere("paint", "#7FB54A", 0.9f, bx - (float)Math.Sin(lean) * h * 0.5f, h * 0.95f, bz, 6, 1.1f, 1.8f, 1.1f);
+            }
+        }
+
+        private static void Shrub(MeshBuilder b, GameRandom rng, float x, float z) =>
+            b.Sphere("paint", Leaves[rng.Int(0, 2)], rng.Range(0.6f, 1.1f), x, SY + 0.3f, z, 6, 1.3f, 0.8f, 1.2f);
+
+        /// <summary>A tree, palm, banana or bamboo clump somewhere along a side.</summary>
+        private static void Greenery(MeshBuilder b, GameRandom rng, float side, float xMin, float xMax, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float x = side * rng.Range(xMin, xMax), z = rng.Range(-L / 2 + 1, L / 2 - 1), pick = (float)rng.Next();
+                if (pick < 0.3f) Mango(b, rng, x + side * 2f, z, rng.Range(0.9f, 1.3f));
+                else if (pick < 0.55f) SceneryProvinces.CoconutTree(b, rng, x, SY, z, rng.Range(6.5f, 9.5f));
+                else if (pick < 0.78f) Banana(b, rng, x, z);
+                else BambooClump(b, rng, x + side * 1.5f, z);
+            }
+        }
+
+        // ------------------------------------------------------------------ barrio houses
+        /// <summary>A small hollow-block house with a rusty GI roof, a clothes line in front.</summary>
+        private static void HollowBlockHouse(MeshBuilder b, GameRandom rng, float x, float z, float side)
+        {
+            string wall = rng.Pick(new[] { "#E9D8A6", "#A8DADC", "#F1C6B8", "#D8E2C6" });
+            b.Box("paint", wall, 3.6f, 2.8f, 4.4f, x, SY + 1.4f, z);
+            b.Box("glass", "#2B3440", 0.05f, 1.0f, 1.0f, x - side * 1.81f, SY + 1.6f, z - 1.1f);
+            b.Box("nightglow", "#FFD58A", 0.06f, 0.8f, 0.8f, x - side * 1.82f, SY + 1.6f, z - 1.1f);
+            b.Box("paint", "#7A4A2A", 0.05f, 2.0f, 0.9f, x - side * 1.81f, SY + 1.0f, z + 1.0f);
+            string roof = rng.Pick(new[] { "#8A8F95", "#9C5B33", "#7D8590" });
+            foreach (float s in Sides) b.Box("paint", roof, 2.3f, 0.06f, 4.9f, x + s * 1.0f, SY + 3.3f, z, new Rot(0, 0, -s * 0.38f));
+            if (rng.Chance(0.6))
+            {
+                // sampayan: a clothes line with laundry between two posts
+                float cx = x - side * 2.6f;
+                foreach (float e in new[] { -2f, 2f }) b.Box("paint", "#6B5034", 0.08f, 2f, 0.08f, cx, SY + 1f, z + e);
+                string[] cols = { "#E63946", "#F4F1DE", "#457B9D", "#FFB703", "#2A9D8F" };
+                for (int i = 0; i < 5; i++) b.Box("paint", cols[i], 0.04f, 0.6f, 0.55f, cx, SY + 1.6f, z - 1.4f + i * 0.7f);
+            }
+        }
+
+        private static void BambooFence(MeshBuilder b, float x, float z0, float z1)
+        {
+            for (float z = z0; z < z1; z += 1.2f) b.Cylinder("paint", "#A9C46A", 0.04f, 0.04f, 1f, 5, x, SY + 0.5f, z);
+            foreach (float y in new[] { 0.4f, 0.8f }) b.Box("paint", "#A9C46A", 0.05f, 0.05f, z1 - z0, x, SY + y, (z0 + z1) / 2);
+        }
+
+        /// <summary>
+        /// Barrio: nipa huts on stilts and hollow-block houses among mango, banana, bamboo and coconut,
+        /// bamboo fences, chickens, a basketball hoop. Landmark: the barrio chapel (kapilya) with its bell.
+        /// </summary>
+        public static void Barrio(MeshBuilder b, GameRandom rng, int design, bool landmark)
+        {
+            foreach (float side in Sides)
+            {
+                bool chapelHere = landmark && side > 0;
+                float z = -L / 2 + rng.Range(2f, 6f);
+                while (z < L / 2 - 6f)
+                {
+                    if (chapelHere && Math.Abs(z) < 12f) { z += 8f; continue; }
+                    if (rng.Chance(0.55)) SceneryProvinces.BahayKubo(b, side * rng.Range(BL + 2.5f, BL + 6f), z + 2f, rng.Range(-0.3f, 0.3f) + (side > 0 ? (float)Math.PI : 0f));
+                    else HollowBlockHouse(b, rng, side * rng.Range(BL + 3f, BL + 6f), z + 2.2f, side);
+                    z += rng.Range(11f, 16f);
+                }
+                Greenery(b, rng, side, BL + 9f, BL + 20f, 3);
+                Greenery(b, rng, side, R + 1.2f, BL - 0.5f, 1);
+                if (rng.Chance(0.5)) BambooFence(b, side * (BL - 0.4f), rng.Range(-L / 2, -4f), rng.Range(4f, L / 2));
+                if (rng.Chance(0.6)) Shrub(b, rng, side * rng.Range(R + 0.6f, R + 2f), rng.Range(-L / 2, L / 2));
+                SceneryCities.Pedestrians(b, rng, side, R + 0.8f, BL - 0.8f, rng.Int(0, 2));
+            }
+            if (design == 1 || design == 3)
+            {
+                // the barrio's dirt basketball court
+                float cs = design == 1 ? -1f : 1f;
+                b.Box("paint", "#B79A6E", 8f, 0.04f, 12f, cs * (BL + 6f), SY + 0.02f, 4f);
+                SceneryProvinces.BasketballHoop(b, cs * (BL + 6f), 9.5f, cs);
+            }
+            if (design == 2) SceneryProvinces.SariSari(b, rng, -(R + 3.4f), rng.Range(-10f, 10f), -1f);
+            SceneryProvinces.PowerPole(b, rng, rng.Chance(0.5) ? -1f : 1f);
+            if (rng.Chance(0.45)) VendorBuilder.Random(b, rng, EnvironmentKind.Nayon, rng.Chance(0.5) ? -1f : 1f, SY, rng.Range(-L / 2 + 4, L / 2 - 4));
+            Hills(b, rng);
+            if (landmark)
+            {
+                // kapilya: a small whitewashed chapel with a GI roof, a cross and a bell on a frame
+                float cx = BL + 6f, cz = 0f;
+                b.Box("paint", "#F4F1E8", 6f, 4.2f, 9f, cx, SY + 2.1f, cz);
+                foreach (float s in Sides) b.Box("paint", "#8A8F95", 3.6f, 0.07f, 9.6f, cx + s * 1.6f, SY + 4.9f, cz, new Rot(0, 0, -s * 0.5f));
+                b.Box("paint", "#F4F1E8", 0.3f, 1.6f, 4f, cx - 3f, SY + 4.7f, cz);                                     // gable front
+                b.Box("paint", "#5A3A22", 0.06f, 2.4f, 1.6f, cx - 3.02f, SY + 1.2f, cz);                               // door
+                b.Box("paint", "#C9A227", 0.12f, 1.2f, 0.14f, cx - 3.05f, SY + 6.1f, cz);                              // cross
+                b.Box("paint", "#C9A227", 0.12f, 0.14f, 0.7f, cx - 3.05f, SY + 6.3f, cz);
+                foreach (float e in new[] { -0.8f, 0.8f }) b.Box("paint", "#6B5034", 0.14f, 3.4f, 0.14f, cx - 4.6f, SY + 1.7f, cz + 6f + e);
+                b.Box("paint", "#6B5034", 0.14f, 0.14f, 1.8f, cx - 4.6f, SY + 3.4f, cz + 6f);
+                b.Cylinder("paint", "#8C6A2E", 0.15f, 0.35f, 0.5f, 10, cx - 4.6f, SY + 2.95f, cz + 6f);           // the bell
+            }
+        }
+
+        // ------------------------------------------------------------------ farmland
+        /// <summary>
+        /// Bukid: rice paddies and corn on both sides with dikes, a carabao and a farmer, nipa huts
+        /// far apart, a cut bank with loose stones. Landmark: palay drying on mats and a kiskisan (rice mill).
+        /// </summary>
+        public static void Bukid(MeshBuilder b, GameRandom rng, int design, bool landmark)
+        {
+            foreach (float side in Sides)
+            {
+                bool corn = (design + (side > 0 ? 1 : 0)) % 3 == 0;
+                for (float pz = -L / 2; pz < L / 2; pz += 10f)
+                    for (float px = BL + 1f; px < BL + 40f; px += 9.5f)
+                    {
+                        if (corn)
+                        {
+                            b.Box("paint", "#8C6B45", 9f, 0.1f, 9.6f, side * (px + 4.5f), 0.06f, pz + 5f);
+                            for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++)
+                                b.Box("paint", r % 2 == 0 ? "#7FA83A" : "#6E9630", 0.25f, 1.6f, 0.25f, side * (px + 1.2f + c * 2.1f), 0.85f, pz + 1.2f + r * 2.4f);
+                        }
+                        else
+                        {
+                            string col = rng.Pick(new[] { "#7CB518", "#5C9E1F", "#9ACD32", "#6FA8A0" });
+                            b.Box(col == "#6FA8A0" ? "water" : "paint", col, 9f, 0.1f, 9.6f, side * (px + 4.5f), 0.06f, pz + 5f);
+                            if (col != "#6FA8A0") for (int r = 0; r < 6; r++) b.Box("paint", Palette.Shade(col, 0.8f), 8.4f, 0.18f, 0.12f, side * (px + 4.5f), 0.18f, pz + 1f + r * 1.5f);
+                        }
+                        b.Box("paint", "#7A6A4A", 0.4f, 0.25f, 9.8f, side * (px + 9.2f), 0.13f, pz + 5f); // dike
+                    }
+                Greenery(b, rng, side, R + 1.2f, BL - 0.5f, rng.Int(0, 2));
+                if (rng.Chance(0.5)) Greenery(b, rng, side, BL + 30f, BL + 45f, 2);
+                // loose stones on the shoulder
+                for (int i = 0; i < 5; i++) b.Sphere("paint", rng.Pick(new[] { "#8C8378", "#6E675E", "#A39A8C" }), rng.Range(0.15f, 0.4f), side * rng.Range(R + 0.4f, BL - 0.4f), SY + 0.05f, rng.Range(-L / 2, L / 2), 5, 1.2f, 0.6f, 1f);
+            }
+            float hutSide = design % 2 == 0 ? 1f : -1f;
+            if (!landmark) SceneryProvinces.BahayKubo(b, hutSide * (BL + rng.Range(8f, 14f)), rng.Range(-10f, 10f), rng.Range(0f, 6.28f));
+            if (design != 2) SceneryProvinces.Carabao(b, -hutSide * (BL + rng.Range(6f, 16f)), rng.Range(-12f, 12f), rng.Range(0f, 6.28f));
+            if (design == 1)
+            {
+                // a farmer under a salakot with a plough behind the carabao
+                b.Push(new V3(-hutSide * (BL + 9f), SY, 4f), new Rot(0, rng.Range(0f, 6.28f), 0));
+                PropBuilder.AddPerson(b, 3, false);
+                b.Cylinder("paint", "#C9A66B", 0f, 0.42f, 0.25f, 10, 0, 1.95f, 0);
+                b.Pop();
+            }
+            if (design == 3)
+            {
+                // a cut bank on one side: a low earth wall with roots and stones
+                float cs = -hutSide;
+                b.Box("paint", "#8A6A44", 2f, 2.4f, L, cs * (BL + 1f), SY + 1.2f, 0);
+                b.Box("paint", "#5E8C3A", 2.2f, 0.4f, L, cs * (BL + 1.1f), SY + 2.5f, 0);
+            }
+            Hills(b, rng);
+            if (landmark)
+            {
+                // palay drying on mats by the road, sacks of rice and the barrio's kiskisan (rice mill)
+                float s = 1f;
+                for (int i = 0; i < 3; i++) b.Box("paint", "#E3C46A", 3f, 0.04f, 4f, s * (R + 2.2f), SY + 0.03f, -12f + i * 4.6f);
+                for (int i = 0; i < 4; i++) b.Sphere("paint", "#D9CFB4", 0.3f, s * (R + 4.2f), SY + 0.3f, -2f + i * 0.7f, 6, 1f, 1.2f, 0.9f);
+                float mx = BL + 7f;
+                b.Box("paint", "#9AA0A6", 6f, 4.2f, 8f, mx, SY + 2.1f, 6f);
+                foreach (float side in Sides) b.Box("paint", "#7D8590", 3.5f, 0.07f, 8.6f, mx + side * 1.6f, SY + 4.8f, 6f, new Rot(0, 0, -side * 0.42f));
+                b.Box("paint", "#2B2B2B", 0.06f, 2.6f, 2.6f, mx - 3.02f, SY + 1.3f, 6f);
+                b.Cylinder("paint", "#6E6E72", 0.22f, 0.22f, 3.4f, 8, mx + 1.5f, SY + 6f, 8f);                      // the mill's chimney
+                b.Box("paint", "#C8102E", 0.06f, 0.6f, 3.4f, mx - 3.04f, SY + 3.4f, 6f);                          // KISKISAN board
+            }
+        }
+
+        // ------------------------------------------------------------------ river spillway
+        /// <summary>
+        /// The river spillway: a wide shallow river with gravel bars and the road crossing on a low
+        /// concrete slab with water running over it, red-white depth posts on both edges, white water
+        /// tumbling off the downstream side, a carabao bathing. 2 slices long (RouteSections.SpillwayLength).
+        /// </summary>
+        public static void Spillway(MeshBuilder b, GameRandom rng)
+        {
+            foreach (float side in Sides)
+            {
+                b.Box("paint", "#9C8F78", 90f, 0.1f, L + 0.2f, side * (R + 45f), -0.9f, 0);                       // river bed
+                b.Box("water", "#4F8F8A", 90f, 0.06f, L + 0.2f, side * (R + 45f), -0.45f, 0);                     // the river
+                for (int i = 0; i < 7; i++)
+                    b.Sphere("paint", rng.Pick(new[] { "#8C8378", "#6E675E", "#A39A8C" }), rng.Range(0.4f, 1.3f), side * rng.Range(R + 3f, R + 40f), -0.45f, rng.Range(-L / 2, L / 2), 6, 1.2f, 0.5f, 1f);
+                for (int i = 0; i < 2; i++) b.Box("paint", "#B2A68E", rng.Range(5f, 10f), 0.2f, rng.Range(6f, 14f), side * rng.Range(R + 10f, R + 35f), -0.4f, rng.Range(-L / 2 + 6, L / 2 - 6)); // gravel bars
+                // the slab's sides drop into the river
+                b.Box("paint", "#A9A398", 0.4f, 0.9f, L + 0.2f, side * (R + 0.2f), -0.42f, 0);
+                // depth posts along both edges
+                for (float pz = -L / 2 + 2f; pz < L / 2; pz += 4.5f)
+                {
+                    b.Cylinder("paint", "#FFFFFF", 0.09f, 0.09f, 1.1f, 6, side * (R - 0.25f), 0.55f, pz);
+                    b.Cylinder("paint", "#E63946", 0.095f, 0.095f, 0.3f, 6, side * (R - 0.25f), 0.85f, pz);
+                }
+            }
+            // the slab and the water film running across it (flat on the road)
+            b.Box("paint", "#B8B2A6", R * 2f, 0.03f, L + 0.2f, 0, 0.015f, 0);
+            b.Box("water", "#9CCFCA", R * 2f - 0.5f, 0.02f, L + 0.2f, 0, 0.045f, 0);
+            // ripples: the river running across the slab (left to right, downstream)
+            for (int i = 0; i < 26; i++)
+                b.Box("paint", i % 3 == 0 ? "#F2FBFA" : "#CDEBE7", rng.Range(0.8f, 2.6f), 0.012f, rng.Range(0.06f, 0.12f), rng.Range(-R + 0.6f, R - 0.6f), 0.06f, rng.Range(-L / 2 + 0.5f, L / 2 - 0.5f), new Rot(0, rng.Range(-0.25f, 0.25f), 0));
+            for (int i = 0; i < 18; i++) b.Box("glow", "#F2FBFA", rng.Range(0.3f, 0.7f), 0.03f, rng.Range(1.5f, 4f), R + rng.Range(0.3f, 1.4f), -0.2f, rng.Range(-L / 2, L / 2)); // white water downstream
+            if (rng.Chance(0.6)) SceneryProvinces.Carabao(b, -(R + rng.Range(9f, 16f)), rng.Range(-10f, 10f), rng.Range(0f, 6.28f));
+            // "SPILLWAY · DAHAN-DAHAN" sign on the right, facing the jeepney
+            float x = R + 1.6f, sz = -L / 2 + 3f;
+            foreach (float e in new[] { -1.0f, 1.0f }) b.Box("paint", "#9EA1A6", 0.1f, 4.2f, 0.1f, x + e, 1.6f, sz);
+            b.Box("paint", "#2B2B2B", 2.4f, 1.5f, 0.08f, x, 3.1f, sz + 0.05f);
+            b.Quad("tex:spillway_sign", new V3(x - 1.15f, 2.4f, sz), new V3(x + 1.15f, 2.4f, sz), new V3(x + 1.15f, 3.8f, sz), new V3(x - 1.15f, 3.8f, sz), new V3(0, 0, -1), new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+        }
+
+        private static void Hills(MeshBuilder b, GameRandom rng)
+        {
+            foreach (float side in Sides)
+                for (int i = 0; i < 2; i++)
+                    SceneryProvinces.Mountain(b, side * rng.Range(60, 95), rng.Range(-L / 2, L / 2), rng.Range(18, 34), rng.Range(18, 28), rng.Pick(new[] { "#5F8F5A", "#6C9A6B", "#4F7F4A" }));
+        }
+
+        // ------------------------------------------------------------------ the route's stop and fuel props
+        /// <summary>
+        /// Bamboo waiting shed with a nipa roof and a hand-painted SAKAYAN board (replaces the steel
+        /// shed). Same footprint and orientation as <see cref="PropBuilder.WaitingShed"/>: local +x faces the road.
+        /// </summary>
+        public static MeshData BambooShed()
+        {
+            var b = new MeshBuilder();
+            foreach (float z in new[] { -2.1f, 2.1f }) foreach (float x in new[] { -1.0f, 1.0f }) b.Cylinder("paint", Bamboo, 0.07f, 0.08f, 2.6f, 6, x, 1.3f, z);
+            b.Box("paint", BambooDark, 0.55f, 0.07f, 4f, -0.55f, 0.5f, 0);                                    // bench
+            b.Box("paint", BambooDark, 0.06f, 0.4f, 4f, -0.9f, 0.85f, 0);                                     // backrest
+            foreach (float s in new[] { -1f, 1f }) b.Box("paint", Thatch, 1.5f, 0.2f, 5.2f, s * 0.68f, 2.95f, 0, new Rot(0, 0, -s * 0.55f)); // nipa roof
+            b.Box("paint", "#7A5C30", 0.2f, 0.16f, 5.3f, 0, 3.38f, 0);                                         // ridge
+            b.Box("paint", "#B8A98A", 2.2f, 0.06f, 4.6f, 0, 0.03f, 0);                                        // packed earth floor
+            // the board under the eaves, facing the road (+x)
+            b.Box("paint", "#5A3E22", 0.06f, 0.7f, 2.2f, 1.08f, 2.3f, 0);
+            b.Quad("tex:nayon_sakayan", new V3(1.12f, 1.98f, 1.05f), new V3(1.12f, 1.98f, -1.05f), new V3(1.12f, 2.62f, -1.05f), new V3(1.12f, 2.62f, 1.05f), new V3(1, 0, 0),
+                new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+            // sacks of rice and a lantern for the night
+            for (int i = 0; i < 2; i++) b.Sphere("paint", "#D9CFB4", 0.28f, 0.4f, 0.28f, -1.5f + i * 0.6f, 6, 1f, 1.2f, 0.9f);
+            b.Box("nightglow", "#FFD27A", 0.18f, 0.24f, 0.18f, 0.6f, 2.45f, 1.9f);
+            return b.Data;
+        }
+
+        /// <summary>
+        /// The pickup spot on the dirt road (instead of the painted SAKAYAN box): a faint packed-earth
+        /// patch you can still read from far away, white stones along both edges, and bamboo poles with
+        /// red cloth and a small lantern at its four corners. Centred at the origin like PropBuilder.ParaZone.
+        /// </summary>
+        public static MeshData StopSpot(float width, float length)
+        {
+            var b = new MeshBuilder();
+            float hw = width / 2, hl = length / 2;
+            int rows = Math.Max(1, (int)Math.Ceiling(length));
+            for (int i = 0; i < rows; i++)
+            {
+                float z0 = -hl + length * i / rows, z1 = -hl + length * (i + 1) / rows;
+                b.QuadColor("bubble", "#FFD100", new V3(-hw, 0.004f, z0), new V3(hw, 0.004f, z0), new V3(hw, 0.004f, z1), new V3(-hw, 0.004f, z1), V3.Up);
+            }
+            for (float z = -hl + 0.4f; z <= hl - 0.3f; z += 1.1f)
+                foreach (float sx in new[] { -1f, 1f }) b.Sphere("paint", "#F2EFE6", 0.13f, sx * (hw + 0.1f), 0.04f, z, 5, 1.2f, 0.55f, 1f);
+            foreach (float sz in new[] { -1f, 1f })
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    float px = sx * (hw + 0.22f), pz = sz * (hl + 0.1f);
+                    b.Cylinder("paint", Bamboo, 0.05f, 0.06f, 1.6f, 6, px, 0.8f, pz);
+                    b.Box("paint", "#E63946", 0.03f, 0.35f, 0.5f, px, 1.45f, pz - 0.28f);
+                    b.Box("glow", "#FFC94A", 0.12f, 0.16f, 0.12f, px, 1.7f, pz);
+                }
+            return b.Data;
+        }
+
+        /// <summary>
+        /// The fuel stop in the barrio: a sari-sari store selling gasoline in bottles from a wooden
+        /// rack at the roadside (instead of the gas station). Same frame as PropBuilder.GasStation.
+        /// </summary>
+        public static MeshData BottleGasStore(float laneX, float padLength)
+        {
+            var b = new MeshBuilder();
+            float hz = padLength / 2f;
+            // the store, set back on the right
+            float sx = R + 4.6f;
+            b.Box("paint", "#F1E3C3", 3.4f, 2.7f, 4.6f, sx, SY + 1.35f, 0);
+            b.Box("paint", "#2B2B2B", 0.06f, 0.9f, 2.6f, sx - 1.72f, SY + 1.55f, 0);                          // the store's window grille
+            for (int i = 0; i < 3; i++) b.Box("paint", new[] { "#FFD166", "#EF476F", "#06D6A0" }[i], 0.08f, 0.16f, 2.2f, sx - 1.76f, SY + 1.25f + i * 0.3f, 0); // goods
+            foreach (float s in new[] { -1f, 1f }) b.Box("paint", "#9AA0A6", 2f, 0.06f, 5.2f, sx + s * 0.9f, SY + 3.05f, 0, new Rot(0, 0, -s * 0.35f));
+            b.Box("paint", "#6B5034", 1.6f, 0.07f, 5f, sx - 2.4f, SY + 2.45f, 0, new Rot(0, 0, 0.2f));           // awning over the front
+            b.Box("paint", "#1B1B1B", 0.05f, 0.7f, 3.4f, sx - 1.74f, SY + 2.55f, 0);
+            b.Quad("tex:nayon_store", new V3(sx - 1.78f, 2.25f + SY, 1.65f), new V3(sx - 1.78f, 2.25f + SY, -1.65f), new V3(sx - 1.78f, 2.85f + SY, -1.65f), new V3(sx - 1.78f, 2.85f + SY, 1.65f), new V3(-1, 0, 0),
+                new V2(1, 0), new V2(0, 0), new V2(0, 1), new V2(1, 1));
+            b.Box("nightglow", "#FFE3A0", 0.2f, 0.25f, 0.2f, sx - 2.4f, SY + 2.2f, 1.6f);                     // bulb
+            // the bottle rack at the roadside, facing the jeepney
+            float rx = R + 1.3f;
+            b.Box("paint", "#7A5230", 0.6f, 0.9f, 1.8f, rx, SY + 0.45f, -1.2f);
+            for (int i = 0; i < 7; i++)
+            {
+                float bz = -1.95f + i * 0.25f;
+                b.Cylinder("glass", i % 2 == 0 ? "#E0A01C" : "#D98A10", 0.07f, 0.09f, 0.42f, 8, rx, SY + 1.12f, bz);
+                b.Cylinder("paint", "#E63946", 0.03f, 0.04f, 0.1f, 6, rx, SY + 1.38f, bz);
+            }
+            b.Cylinder("paint", "#6B5034", 0.04f, 0.04f, 2.2f, 6, rx + 0.2f, SY + 1.1f, -2.4f);
+            b.Box("paint", "#3A2A1A", 1.0f, 0.52f, 0.05f, rx + 0.2f, SY + 2.0f, -2.43f);
+            b.Quad("tex:nayon_gasolina", new V3(rx + 0.68f, SY + 1.76f, -2.46f), new V3(rx - 0.28f, SY + 1.76f, -2.46f), new V3(rx - 0.28f, SY + 2.24f, -2.46f), new V3(rx + 0.68f, SY + 2.24f, -2.46f), new V3(0, 0, -1),
+                new V2(1, 0), new V2(0, 0), new V2(0, 1), new V2(1, 1));
+            // a drum of gasoline and a funnel, a bench where the vendor sits
+            b.Cylinder("paint", "#2E5E8C", 0.32f, 0.32f, 0.9f, 10, rx + 0.5f, SY + 0.45f, 1.4f);
+            b.Box("paint", "#8F7A3E", 0.4f, 0.06f, 1.8f, rx + 1.6f, SY + 0.45f, 2.6f);
+            // bamboo fence along the curb before and after the store
+            BambooFence(b, R + 0.5f, -hz, -3f);
+            BambooFence(b, R + 0.5f, 3.5f, hz);
+            return b.Data;
+        }
+
+        /// <summary>
+        /// The fuel stop's spot in the curb lane (instead of the painted orange pad): an amber patch
+        /// that reads from far away, white stones on both edges and bamboo poles with orange flags at
+        /// both ends. Same frame as PropBuilder.GasPad.
+        /// </summary>
+        public static MeshData BottleGasSpot(float laneX, float laneWidth, float padLength)
+        {
+            var b = new MeshBuilder();
+            float hw = (laneWidth - 0.3f) / 2f, hz = padLength / 2f;
+            int rows = Math.Max(1, (int)Math.Ceiling(padLength - 0.3f));
+            float fl = padLength - 0.3f;
+            for (int i = 0; i < rows; i++)
+            {
+                float z0 = -fl / 2f + fl * i / rows, z1 = -fl / 2f + fl * (i + 1) / rows;
+                b.QuadColor("bubble", "#FF8C1A", new V3(laneX - hw, 0.005f, z0), new V3(laneX + hw, 0.005f, z0), new V3(laneX + hw, 0.005f, z1), new V3(laneX - hw, 0.005f, z1), V3.Up);
+            }
+            for (float z = -hz + 0.4f; z <= hz - 0.3f; z += 1.2f)
+                foreach (float sx in new[] { -1f, 1f }) b.Sphere("paint", "#F2EFE6", 0.13f, laneX + sx * (hw + 0.1f), 0.04f, z, 5, 1.2f, 0.55f, 1f);
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                float px = laneX + hw + 0.25f, pz = sz * (hz + 0.1f);
+                b.Cylinder("paint", Bamboo, 0.05f, 0.06f, 1.8f, 6, px, 0.9f, pz);
+                b.Box("paint", "#FF8C1A", 0.03f, 0.4f, 0.6f, px, 1.6f, pz - 0.33f);
+                b.Box("glow", "#FFC94A", 0.12f, 0.16f, 0.12f, px, 1.9f, pz);
+            }
+            return b.Data;
+        }
+    }
+}

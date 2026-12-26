@@ -129,6 +129,8 @@ namespace JeepneyRush.Logic
               "Bicol na tayo! Huwag hihinto sa lahar channel, at bumili ng pili para sa amo."),
             S("c5s5", 4, "Ilocos Road Trip", EnvironmentKind.Ilocos, "CRISOLOGO", "BANGUI", 5200, 240, ShiftGoal.CleanDistance, 2200,
               "Vigan hanggang Bangui. Bawal busina sa Vigan, madulas sa buhangin, malakas ang hangin sa dulo."),
+            S("c3s6", 2, "Sa Aming Nayon", EnvironmentKind.Nayon, "SITIO MALIGAYA", "KISKISAN", 3000, 110, ShiftGoal.Passengers, 12,
+              "Malayong baryo, lubak-lubak na daan. Dahan-dahan sa spillway, at hintayin ang kalabaw."),
         };
 
         private static CareerShift S(string id, int ch, string title, EnvironmentKind env, string from, string to, int len, int boundary, ShiftGoal goal, int target, string intro) =>

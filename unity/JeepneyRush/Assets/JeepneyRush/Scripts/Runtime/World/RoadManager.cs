@@ -50,10 +50,10 @@ namespace JeepneyRush
             float centre = RoadLength / 2f - RoadNear; // spans z = -RoadNear .. RoadLength - RoadNear
             float roadW = SceneryBuilder.RoadHalfWidth * 2;
             bool paved = Environments.Paved(env);
-            _road = MaterialLibrary.Surface(!paved ? "road_dirt" : Environments.RoadTexture(env), new Vector2(1, RoadLength / RoadTexMetres));
+            _road = MaterialLibrary.Surface(Environments.RoadTexture(env), new Vector2(1, RoadLength / RoadTexMetres));
             if (_road.HasProperty("_Smoothness")) _roadDry = _road.GetFloat("_Smoothness");
             float swW = SceneryBuilder.SidewalkOuter - SceneryBuilder.RoadHalfWidth;
-            string ground = env == EnvironmentKind.Provincial || env == EnvironmentKind.Baguio || env == EnvironmentKind.Bicol ? "grass" : env == EnvironmentKind.Beach ? "sand" : env == EnvironmentKind.Mountain ? "dirt" : "sidewalk";
+            string ground = env == EnvironmentKind.Provincial || env == EnvironmentKind.Baguio || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon ? "grass" : env == EnvironmentKind.Beach ? "sand" : env == EnvironmentKind.Mountain ? "dirt" : "sidewalk";
             _sidewalk = MaterialLibrary.Surface(ground, new Vector2(swW / 2f, RoadLength / 2f));
             _curb = MaterialLibrary.Surface(!paved ? "curb_dirt" : MountainCity.Has(env) || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Intramuros ? "curb_concrete" : "curb", new Vector2(RoadLength / 4f, 1));
 
@@ -69,7 +69,7 @@ namespace JeepneyRush
             }
             var groundColor = env == EnvironmentKind.Provincial ? new Color(0.42f, 0.6f, 0.3f) : env == EnvironmentKind.Beach ? new Color(0.91f, 0.85f, 0.65f)
                 : env == EnvironmentKind.Mountain ? new Color(0.3f, 0.42f, 0.26f) : env == EnvironmentKind.Baguio ? new Color(0.28f, 0.42f, 0.3f)
-                : env == EnvironmentKind.Cebu ? new Color(0.45f, 0.44f, 0.42f) : env == EnvironmentKind.Bicol ? new Color(0.4f, 0.58f, 0.3f)
+                : env == EnvironmentKind.Cebu ? new Color(0.45f, 0.44f, 0.42f) : env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon ? new Color(0.4f, 0.58f, 0.3f)
                 : env == EnvironmentKind.Ilocos ? new Color(0.78f, 0.7f, 0.52f) : new Color(0.42f, 0.42f, 0.44f);
             var groundMat = MaterialLibrary.Lit(Texture2D.whiteTexture, groundColor, 0, 0.1f);
             if (Environments.CliffRoad(env)) CliffGround(groundMat, centre);

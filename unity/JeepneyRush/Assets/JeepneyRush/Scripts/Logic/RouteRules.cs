@@ -74,6 +74,24 @@ namespace JeepneyRush.Logic
         /// <summary>Score for crossing a channel without stopping.</summary>
         public const int LaharCleanScore = 120;
 
+        // ------------------------------------------------------------------ river spillway (Sa Aming Nayon)
+        /// <summary>
+        /// Driving onto the wet slab faster than this share of the run's cruising speed sends up a
+        /// wall of water: the engine gets soaked (a short loss of speed, never steering) and the riders
+        /// complain. Slower than that is a careful crossing (good for the driver rating).
+        /// </summary>
+        public const float SpillwaySafeShare = 0.62f, SpillwayFloodedShare = 0.45f;
+        /// <summary>After heavy rain (wetness at or above <see cref="SpillwayFloodFrom"/>) the river runs deeper over the slab: cross even slower.</summary>
+        public static bool SpillwayFlooded(float wet) => wet >= SpillwayFloodFrom;
+        public static bool SpillwayTooFast(float speed, float cruise, bool flooded = false) =>
+            speed > Math.Max(3f, cruise * (flooded ? SpillwayFloodedShare : SpillwaySafeShare));
+        /// <summary>Speed kept after a splash (less in a flooded crossing), and how long the soaked engine stays weak (s).</summary>
+        public const float SpillwaySplashKeep = 0.8f, SpillwayFloodKeep = 0.65f, SpillwaySoakSeconds = 1.6f;
+        public const float SpillwayFloodFrom = 0.45f;
+        /// <summary>Wet farm roads turn to mud: brakes grip this much less at full wetness (Nayon only).</summary>
+        public const float MudBrakeLoss = 0.3f;
+        public static float MudBrakeGrip(EnvironmentKind env, float wet) => env == EnvironmentKind.Nayon ? 1f - MudBrakeLoss * Math.Max(0f, Math.Min(1f, wet)) : 1f;
+
         // ------------------------------------------------------------------ crowds (Quiapo)
         /// <summary>A crowd waiting on the road steps clear once the jeepney waits this long close by.</summary>
         public const float CrowdWaitSeconds = 0.9f, CrowdWaitSpeed = 1.6f, CrowdNear = 4f, CrowdFar = 26f;
@@ -114,6 +132,8 @@ namespace JeepneyRush.Logic
                 case RouteSection.Bangui: return "CHICHACORN";
                 case RouteSection.Quiapo: return "SAMPAGUITA";
                 case RouteSection.Albay: return ((int)Math.Floor(w / 500f)) % 2 == 0 ? "PILI" : "BICOL EXPRESS";
+                case RouteSection.Barrio: return "SUMAN";
+                case RouteSection.Bukid: return "BUKO";
                 default: return "";
             }
         }
@@ -126,7 +146,8 @@ namespace JeepneyRush.Logic
         /// <summary>Stall colour (sign board) per item.</summary>
         public static string Color(string item) =>
             item == "HOPIA" ? "#C8102E" : item == "EMPANADA" ? "#E07A1F" : item == "PILI" ? "#8C5A2B" : item == "BICOL EXPRESS" ? "#B3261E" : item == "SAMPAGUITA" ? "#2E7D4F"
-            : item == "BAGNET" ? "#9C4A1A" : item == "CHICHACORN" ? "#D9A21B" : item == Mask ? "#2B6CB0" : "#7A4E2D";
+            : item == "BAGNET" ? "#9C4A1A" : item == "CHICHACORN" ? "#D9A21B" : item == Mask ? "#2B6CB0"
+            : item == "SUMAN" ? "#4E7D3A" : item == "BUKO" ? "#6B8E23" : "#7A4E2D";
     }
 
     /// <summary>A planned PABILI stall on the right curb.</summary>

@@ -7,14 +7,16 @@ namespace JeepneyRush.Logic
     /// besides the best-distance requirement every route has, each needs either "No Ads" or
     /// <see cref="AdsNeeded"/> rewarded ads watched for that route. Ads count up and the unlock is
     /// for good (the server keeps the count, so it survives reinstalls and new phones).
-    /// The original eight routes stay free.
+    /// The original eight routes, and every route added after the four premium ones (Sa Aming
+    /// Nayon), stay free.
     /// </summary>
     public static class RoutePass
     {
         public const int AdsNeeded = 3;
 
-        /// <summary>Premium routes: everything after the original eight (the daily challenge set).</summary>
-        public static bool Premium(EnvironmentKind env) => (int)env >= Environments.DailyRoutes && (int)env < Environments.All.Length;
+        /// <summary>Premium routes: the four after the original eight (Intramuros .. Bicol). The server checks the same range.</summary>
+        public const int PremiumFrom = Environments.DailyRoutes, PremiumTo = (int)EnvironmentKind.Bicol;
+        public static bool Premium(EnvironmentKind env) => (int)env >= PremiumFrom && (int)env <= PremiumTo;
 
         public static int Watched(SaveData d, EnvironmentKind env)
         {

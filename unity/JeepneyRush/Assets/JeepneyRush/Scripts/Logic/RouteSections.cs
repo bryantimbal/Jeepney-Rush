@@ -3,7 +3,9 @@ using System;
 namespace JeepneyRush.Logic
 {
     /// <summary>The part of a multi-part route the jeepney is on (the newer routes change along the way).</summary>
-    public enum RouteSection { None, Intramuros, Binondo, Vigan, Paoay, Bangui, Quiapo, Divisoria, Albay, Lahar }
+    public enum RouteSection { None, Intramuros, Binondo, Vigan, Paoay, Bangui, Quiapo, Divisoria, Albay, Lahar,
+        /// <summary>Sa Aming Nayon: the barrio, the farmland between barrios, the river spillway.</summary>
+        Barrio, Bukid, Spillway }
 
     /// <summary>
     /// Sections of the newer routes, as a repeating pattern of world distance:
@@ -11,6 +13,8 @@ namespace JeepneyRush.Logic
     ///   Ilocos: Vigan's heritage streets, the Paoay sand dunes, the Bangui windmill coast.
     ///   Quiapo &amp; Divisoria: the church plaza crowds, then the market streets.
     ///   Bicol: Albay farmland under Mayon, crossed every so often by a lahar channel.
+    ///   Sa Aming Nayon: barrio houses, then farmland (mud after rain), crossed now and then by a
+    ///   low concrete spillway with the river running over it.
     /// Borders sit exactly on the edges of the 40 m scenery slices: a run lays its first slice
     /// centred 10 m behind the start, so slice edges are at w = 40k − 30. The scenery of a slice
     /// therefore always matches the rules of the road under it.
@@ -21,14 +25,16 @@ namespace JeepneyRush.Logic
         public const float GridShift = 30f;
 
         public static bool Has(EnvironmentKind env) =>
-            env == EnvironmentKind.Intramuros || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Quiapo || env == EnvironmentKind.Bicol;
+            env == EnvironmentKind.Intramuros || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Quiapo || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon;
 
         private static readonly (RouteSection s, float len)[] IntramurosParts = { (RouteSection.Intramuros, 800f), (RouteSection.Binondo, 800f) };
         private static readonly (RouteSection s, float len)[] IlocosParts = { (RouteSection.Vigan, 1000f), (RouteSection.Paoay, 1200f), (RouteSection.Bangui, 1120f) };
         private static readonly (RouteSection s, float len)[] QuiapoParts = { (RouteSection.Quiapo, 640f), (RouteSection.Divisoria, 760f) };
+        private static readonly (RouteSection s, float len)[] NayonParts = { (RouteSection.Barrio, 640f), (RouteSection.Bukid, 800f) };
 
         private static (RouteSection s, float len)[] Parts(EnvironmentKind env) =>
-            env == EnvironmentKind.Intramuros ? IntramurosParts : env == EnvironmentKind.Ilocos ? IlocosParts : env == EnvironmentKind.Quiapo ? QuiapoParts : null;
+            env == EnvironmentKind.Intramuros ? IntramurosParts : env == EnvironmentKind.Ilocos ? IlocosParts : env == EnvironmentKind.Quiapo ? QuiapoParts
+            : env == EnvironmentKind.Nayon ? NayonParts : null;
 
         private static float Mod(float a, float m) { float r = a % m; return r < 0 ? r + m : r; }
 
@@ -36,6 +42,7 @@ namespace JeepneyRush.Logic
         public static RouteSection At(EnvironmentKind env, float w)
         {
             if (env == EnvironmentKind.Bicol) return IsLahar(env, w) ? RouteSection.Lahar : RouteSection.Albay;
+            if (IsSpillway(env, w)) return RouteSection.Spillway;
             var parts = Parts(env);
             if (parts == null) return RouteSection.None;
             float period = 0; foreach (var p in parts) period += p.len;
@@ -67,6 +74,9 @@ namespace JeepneyRush.Logic
                 case RouteSection.Divisoria: return "DIVISORIA";
                 case RouteSection.Albay: return "ALBAY";
                 case RouteSection.Lahar: return "LAHAR CHANNEL";
+                case RouteSection.Barrio: return "BARYO";
+                case RouteSection.Bukid: return "BUKID";
+                case RouteSection.Spillway: return "SPILLWAY";
                 default: return "";
             }
         }
@@ -85,6 +95,9 @@ namespace JeepneyRush.Logic
                 case RouteSection.Divisoria: return "MAKIPOT · KARITON SA UNAHAN";
                 case RouteSection.Albay: return "TANAW ANG MAYON";
                 case RouteSection.Lahar: return "TULOY-TULOY · BAWAL HUMINTO";
+                case RouteSection.Barrio: return "MAY MANOK AT ASO · DAHAN-DAHAN";
+                case RouteSection.Bukid: return "LUBAK AT PUTIK · INGAT SA KALABAW";
+                case RouteSection.Spillway: return "TAWID-ILOG · DAHAN-DAHAN";
                 default: return "";
             }
         }
@@ -110,6 +123,46 @@ namespace JeepneyRush.Logic
             return LaharFirst + k * LaharPeriod;
         }
 
+        // ------------------------------------------------------------------ river spillways (Sa Aming Nayon)
+        /// <summary>
+        /// The first spillway starts here; then one every <see cref="SpillwayPeriod"/> m, each
+        /// <see cref="SpillwayLength"/> m long (two slices, on the slice grid like the lahar channels).
+        /// </summary>
+        public const float SpillwayFirst = 930f, SpillwayPeriod = 1040f, SpillwayLength = 80f;
+        /// <summary>The slab with water over it (drive slowly across) keeps this far inside the river at both ends.</summary>
+        public const float SpillwayMargin = 14f;
+
+        public static bool IsSpillway(EnvironmentKind env, float w) =>
+            env == EnvironmentKind.Nayon && w >= SpillwayFirst && Mod(w - SpillwayFirst, SpillwayPeriod) < SpillwayLength;
+
+        /// <summary>On the wet slab itself (the water runs over the road here).</summary>
+        public static bool OnSpillway(EnvironmentKind env, float w) =>
+            IsSpillway(env, w) && Mod(w - SpillwayFirst, SpillwayPeriod) >= SpillwayMargin && Mod(w - SpillwayFirst, SpillwayPeriod) < SpillwayLength - SpillwayMargin;
+
+        /// <summary>Start of the next spillway at or after <paramref name="w"/>.</summary>
+        public static float NextSpillway(float w)
+        {
+            if (w <= SpillwayFirst) return SpillwayFirst;
+            float k = (float)Math.Ceiling((w - SpillwayFirst) / SpillwayPeriod);
+            return SpillwayFirst + k * SpillwayPeriod;
+        }
+
+        /// <summary>
+        /// Does [<paramref name="from"/>, <paramref name="to"/>] touch a river crossing (a lahar channel
+        /// or a spillway)? No PARA stop or gas stop is planned there: you may not stop in a lahar
+        /// channel, and the water would cover the stop box on a spillway.
+        /// </summary>
+        public static bool TouchesCrossing(EnvironmentKind env, float from, float to)
+        {
+            if (env != EnvironmentKind.Bicol && env != EnvironmentKind.Nayon) return false;
+            for (float w = from; ; w += 5f)
+            {
+                float x = Math.Min(w, to);
+                if (IsLahar(env, x) || IsSpillway(env, x)) return true;
+                if (x >= to) return false;
+            }
+        }
+
         // ------------------------------------------------------------------ scenery variants
         /// <summary>The route's sections in scenery-pool order.</summary>
         public static RouteSection[] Sections(EnvironmentKind env)
@@ -120,6 +173,7 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Ilocos: return new[] { RouteSection.Vigan, RouteSection.Paoay, RouteSection.Bangui };
                 case EnvironmentKind.Quiapo: return new[] { RouteSection.Quiapo, RouteSection.Divisoria };
                 case EnvironmentKind.Bicol: return new[] { RouteSection.Albay, RouteSection.Lahar };
+                case EnvironmentKind.Nayon: return new[] { RouteSection.Barrio, RouteSection.Bukid, RouteSection.Spillway };
                 default: return new RouteSection[0];
             }
         }
@@ -128,9 +182,9 @@ namespace JeepneyRush.Logic
         /// Scenery segments kept per section: enough to fill the whole view (8 slices are active
         /// at once) without ever borrowing a slice of another section. A lahar channel is 2 slices.
         /// </summary>
-        public static int Pool(RouteSection s) => s == RouteSection.Lahar ? 3 : 8;
+        public static int Pool(RouteSection s) => s == RouteSection.Lahar || s == RouteSection.Spillway ? 3 : 8;
         /// <summary>Distinct scenery meshes per section (the pool repeats them).</summary>
-        public static int Unique(RouteSection s) => s == RouteSection.Lahar ? 1 : s == RouteSection.Paoay || s == RouteSection.Bangui ? 4 : 5;
+        public static int Unique(RouteSection s) => s == RouteSection.Lahar || s == RouteSection.Spillway ? 1 : s == RouteSection.Paoay || s == RouteSection.Bangui || s == RouteSection.Bukid ? 4 : 5;
 
         public static int Variants(EnvironmentKind env)
         {
@@ -168,7 +222,7 @@ namespace JeepneyRush.Logic
         public static bool Landmark(EnvironmentKind env, int v)
         {
             var s = VariantSection(env, v, out _);
-            return s != RouteSection.Lahar && Design(env, v) == Unique(s) - 1;
+            return s != RouteSection.Lahar && s != RouteSection.Spillway && Design(env, v) == Unique(s) - 1;
         }
     }
 }

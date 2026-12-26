@@ -333,7 +333,8 @@ namespace JeepneyRush.Logic
             int lane = _cfg.laneCount - 1;
             float half = _cfg.stationZoneLength / 2;
             int guard = 0;
-            while ((Overlaps(lane, at - half - 30, at + half + 12) || NearKind(ZoneKind.Stop, at - half - StationStopGap, at + half + StationStopGap)) && guard++ < 20) at += 40f;
+            while ((Overlaps(lane, at - half - 30, at + half + 12) || NearKind(ZoneKind.Stop, at - half - StationStopGap, at + half + StationStopGap)
+                    || RouteSections.TouchesCrossing(_env, at - half - 20, at + half + 10)) && guard++ < 20) at += 40f;
             NextStationAt = at;
             var st = new GasStation { Id = ++_stationIds, At = at, Lane = lane };
             _pendingStations.Add(st);
@@ -349,7 +350,8 @@ namespace JeepneyRush.Logic
                 int lane = side < 0 ? 0 : _cfg.laneCount - 1;
                 int g = 0;
                 while ((Overlaps(lane, _nextStopAt - _cfg.stopZoneLength / 2 - 30, _nextStopAt + _cfg.stopZoneLength / 2 + 12)
-                        || NearKind(ZoneKind.Station, _nextStopAt - _cfg.stopZoneLength / 2 - StationStopGap, _nextStopAt + _cfg.stopZoneLength / 2 + StationStopGap)) && g++ < 20) _nextStopAt += 40f;
+                        || NearKind(ZoneKind.Station, _nextStopAt - _cfg.stopZoneLength / 2 - StationStopGap, _nextStopAt + _cfg.stopZoneLength / 2 + StationStopGap)
+                        || RouteSections.TouchesCrossing(_env, _nextStopAt - _cfg.stopZoneLength / 2 - 20, _nextStopAt + _cfg.stopZoneLength / 2 + 10)) && g++ < 20) _nextStopAt += 40f;
                 var stop = _route.Plan(_nextStopAt, side, lane, Math.Max(1, _rng.Int(1, 4) + ExtraWaiting));
                 // Baguio: the first stop on each highway stretch with the drop on your side is a
                 // viewpoint lay-by (MINES VIEW): tourists wait there, stopping is optional
@@ -561,6 +563,16 @@ namespace JeepneyRush.Logic
                     kind = HazardKind.Rocks;
                     if (_routeRng.Chance(0.3)) lane2 = (lane + 1) % _cfg.laneCount;
                     break;
+                case RouteSection.Bukid:
+                    // farm road: mud holes (more after rain), the odd rockfall from the cut bank
+                    if (roll > 0.38f + 0.3f * _wetness(w)) return;
+                    kind = roll < 0.1f ? HazardKind.Rocks : HazardKind.MudPatch;
+                    if (kind == HazardKind.MudPatch && _routeRng.Chance(0.35)) lane2 = (lane + 1) % _cfg.laneCount;
+                    break;
+                case RouteSection.Barrio:
+                    if (roll > 0.22f) return;
+                    kind = HazardKind.Pothole; // lubak
+                    break;
                 default: return;
             }
             var def = HazardCatalog.Get(kind);
@@ -586,6 +598,9 @@ namespace JeepneyRush.Logic
 
         private static readonly HazardKind[] OncomingKinds =
             { HazardKind.Motorcycle, HazardKind.Motorcycle, HazardKind.Sedan, HazardKind.Truck, HazardKind.Bus, HazardKind.Tricycle, HazardKind.Suv };
+        /// <summary>Sa Aming Nayon: motorbikes, tricycles and the odd cargo truck; never a bus or a car.</summary>
+        private static readonly HazardKind[] NayonOncoming =
+            { HazardKind.Motorcycle, HazardKind.Motorcycle, HazardKind.Motorcycle, HazardKind.Tricycle, HazardKind.Tricycle, HazardKind.Truck };
 
         private float _extraChance => Environments.ExtraTrafficChance(_env);
 
@@ -615,7 +630,8 @@ namespace JeepneyRush.Logic
         private void TryOncoming(float z, float distance, float speed)
         {
             if (!_oncomingRng.Chance(OncomingChance)) return;
-            var k = OncomingKinds[_oncomingRng.Int(0, OncomingKinds.Length - 1)];
+            var kinds = _env == EnvironmentKind.Nayon ? NayonOncoming : OncomingKinds;
+            var k = kinds[_oncomingRng.Int(0, kinds.Length - 1)];
             if (BlindBend != null)
             {
                 // never pops out right around a blind hairpin: not placed there, and not meeting the jeepney there
@@ -637,7 +653,7 @@ namespace JeepneyRush.Logic
         {
             bool early = at < 300;
             bool humps = at >= _cfg.humpMinDistance && Environments.Humps(_env) && MountainCity.IsTown(_env, at); // no humps on the zigzag mountain road or Baguio's highway
-            bool mountain = _env == EnvironmentKind.Mountain;
+            bool mountain = _env == EnvironmentKind.Mountain, nayon = _env == EnvironmentKind.Nayon;
             float k = _density * DensityScale;
             float wet = _wetness(at);
             float jam = _rowJam;
@@ -654,9 +670,9 @@ namespace JeepneyRush.Logic
                 (Pattern.Double, (early ? 0.2f : 0.6f + 2.2f * d) * k * two),
                 (Pattern.HumpRow, humps ? 0.45f + 0.5f * d : 0f),
                 (Pattern.Flood, wet > 0.25f ? 1.0f + 2.0f * wet : 0f),
-                (Pattern.Mud, mountain ? 1.6f + 1.4f * wet : 0f),
+                (Pattern.Mud, mountain ? 1.6f + 1.4f * wet : nayon ? 0.9f + 1.8f * wet : 0f),
                 (Pattern.Convoy, (early ? 0.3f : 0.9f + 0.5f * d) * k),
-                (Pattern.Roadwork, mountain ? 0.35f : 0.7f),
+                (Pattern.Roadwork, mountain ? 0.35f : nayon ? 0.15f : 0.7f),
                 (Pattern.Parked, 0.8f * k),
                 (Pattern.Weaver, (early ? 0f : 0.4f + 0.9f * d) * k * two),
             });
@@ -682,7 +698,13 @@ namespace JeepneyRush.Logic
             (HazardKind.Bus, _traffic[4] * (0.6f + d)), (HazardKind.Truck, _traffic[5] * (0.6f + d * 0.8f)),
         });
 
-        private HazardKind RandomStatic() => _env == EnvironmentKind.Mountain
+        private HazardKind RandomStatic() => _env == EnvironmentKind.Nayon
+            ? _rng.Weighted(new (HazardKind, float)[]
+            {
+                // rocks and lubak on the dirt road; road works are rare out here
+                (HazardKind.Rocks, 2.0f), (HazardKind.Pothole, 2.8f), (HazardKind.ConstructionSign, 0.3f),
+            })
+            : _env == EnvironmentKind.Mountain
             ? _rng.Weighted(new (HazardKind, float)[]
             {
                 // landslide rocks and deep potholes; the odd road-works sign
@@ -736,7 +758,7 @@ namespace JeepneyRush.Logic
                     Stat(HazardKind.MudPatch, lane);
                     if (_rng.Chance(0.45)) Stat(HazardKind.MudPatch, Other(lane), -_rng.Range(3, 10));
                     break;
-                case Pattern.Convoy: Veh(_env == EnvironmentKind.Mountain || !_rng.Chance(0.55) ? HazardKind.Truck : HazardKind.Bus, lane); break;
+                case Pattern.Convoy: Veh(_env == EnvironmentKind.Mountain || _env == EnvironmentKind.Nayon || !_rng.Chance(0.55) ? HazardKind.Truck : HazardKind.Bus, lane); break; // no buses on the barrio road
                 case Pattern.Roadwork:
                     // a cone line leading to a road block
                     Stat(HazardKind.Roadblock, lane, -6f);
@@ -745,7 +767,7 @@ namespace JeepneyRush.Logic
                     Stat(HazardKind.Cone, lane, 6.4f);
                     break;
                 case Pattern.Parked:
-                    Stat(_rng.Chance(0.5) ? HazardKind.ParkedSedan : HazardKind.ParkedJeepney, _rng.Chance(0.5) ? 0 : lanes - 1);
+                    Stat(_rng.Chance(0.5) && _env != EnvironmentKind.Nayon ? HazardKind.ParkedSedan : HazardKind.ParkedJeepney, _rng.Chance(0.5) ? 0 : lanes - 1);
                     break;
                 case Pattern.Jam:
                 {

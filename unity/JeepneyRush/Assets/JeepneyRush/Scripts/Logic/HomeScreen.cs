@@ -44,6 +44,7 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Ilocos: return ("VIGAN", "BANGUI");
                 case EnvironmentKind.Quiapo: return ("QUIAPO", "DIVISORIA");
                 case EnvironmentKind.Bicol: return ("LEGAZPI", "DARAGA");
+                case EnvironmentKind.Nayon: return ("SITIO MALIGAYA", "BAYAN");
                 default: return ("TERMINAL", "BAYAN");
             }
         }

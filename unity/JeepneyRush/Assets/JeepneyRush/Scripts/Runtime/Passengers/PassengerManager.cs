@@ -51,8 +51,9 @@ namespace JeepneyRush
             _cfg = cfg;
             _player = playerBody;
             // the stop's width follows the lane width (wider lanes on the two-lane mountain road)
-            _stopPool = StopPool + "@" + cfg.laneSpacing.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-            if (!Services.Pools.Has(_stopPool)) Services.Pools.Register(_stopPool, () => PassengerStopView.Create(cfg.laneSpacing - 0.5f, cfg.stopZoneLength), 3);
+            bool barrio = Env == EnvironmentKind.Nayon; // bamboo waiting sheds on the barrio road (set Env before Init)
+            _stopPool = StopPool + "@" + cfg.laneSpacing.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + (barrio ? "_barrio" : "");
+            if (!Services.Pools.Has(_stopPool)) Services.Pools.Register(_stopPool, () => PassengerStopView.Create(cfg.laneSpacing - 0.5f, cfg.stopZoneLength, barrio), 3);
             for (int i = 0; i < PropBuilder.PersonVariants; i++)
             {
                 int v = i;

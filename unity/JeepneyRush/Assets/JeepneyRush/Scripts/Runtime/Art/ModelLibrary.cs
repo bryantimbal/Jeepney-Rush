@@ -107,6 +107,10 @@ namespace JeepneyRush
         /// <summary>Passenger personality (lola, estudyante, tindera…), standing or seated.</summary>
         public static Model Rider(RiderKind k, bool seated) => Get("rider_" + k + (seated ? "_seated" : ""), () => RiderBuilder.Rider(k, seated));
         public static Model Shed() => Get("shed", PropBuilder.WaitingShed);
+        /// <summary>Sa Aming Nayon: the bamboo waiting shed.</summary>
+        public static Model BambooShed() => Get("shed_bamboo", SceneryNayon.BambooShed);
+        /// <summary>Sa Aming Nayon: the pickup spot on the dirt road (instead of the painted box).</summary>
+        public static Model StopSpot(float w, float l) => Get($"stopspot{w}x{l}", () => SceneryNayon.StopSpot(w, l));
         public static Model StopSign(int nameIndex) => Get("stopsign" + nameIndex, () => PropBuilder.StopSign(nameIndex));
         public static Model StopArrow(bool drop) => Get(drop ? "arrow_drop" : "arrow_pick", () => PropBuilder.StopArrow(drop ? Accessibility.Drop : Accessibility.Pickup));
         public static Model StopArrowCb(bool drop) => Get(drop ? "arrow_drop_cb" : "arrow_pick_cb", () => PropBuilder.StopArrowCb(drop));

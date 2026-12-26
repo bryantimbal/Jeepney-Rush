@@ -45,7 +45,7 @@ namespace JeepneyRush.Tests
         [Test]
         public void FourNewRoutesWithTwelveStopsEach()
         {
-            Assert.AreEqual(12, Environments.All.Length);
+            Assert.AreEqual(13, Environments.All.Length); // + Sa Aming Nayon (NayonTests)
             Assert.AreEqual(8, Environments.DailyRoutes, "the daily challenge keeps to the routes every app version has");
             foreach (var env in Routes)
             {
@@ -362,8 +362,8 @@ namespace JeepneyRush.Tests
         [Test]
         public void AlbumHasFortyEightCardsAndTheWholeAlbumMovedToSet100()
         {
-            Assert.AreEqual(12, Album.Routes);
-            Assert.AreEqual(48, Album.Count);
+            Assert.AreEqual(13, Album.Routes);
+            Assert.AreEqual(52, Album.Count);
             Assert.AreEqual(100, Album.WholeAlbumSet);
             Assert.Greater(Album.WholeAlbumSet, Album.Routes);
             var d = new SaveData();

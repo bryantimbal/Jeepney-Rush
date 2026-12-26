@@ -311,6 +311,31 @@ const textures = await page.evaluate(() => {
     x.fillStyle = '#e0b21a'; x.fillRect(px(-5.3) - 4, 0, 8, H); x.fillRect(px(5.3) - 4, 0, 8, H);
     save('road_highway', c);
   }
+  // -------------------------------------------------- Sa Aming Nayon: unpaved farm-to-market road, packed earth and gravel, no paint.
+  // Two lanes one each way (x = -1.8 / +1.8): two worn wheel ruts per lane, grass on the crown and the edges, loose stones; 12 m per tile
+  {
+    const W = 512, H = 512, roadW = 11.2;
+    const [c, x] = cv(W, H);
+    const px = (m) => W / 2 + (m / roadW) * W;
+    x.fillStyle = '#a2815a'; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 9000; i++) { const v = Math.random(); x.fillStyle = `rgba(${120 + v * 80},${95 + v * 60},${62 + v * 42},0.75)`; const s = 1 + Math.random() * 3.5; x.fillRect(Math.random() * W, Math.random() * H, s, s); }
+    // wheel ruts: darker, smoother bands where the tyres run
+    for (const lx of [-1.8, 1.8]) for (const off of [-0.8, 0.8]) {
+      const cxr = px(lx + off), g = x.createLinearGradient(cxr - 16, 0, cxr + 16, 0);
+      g.addColorStop(0, 'rgba(112,84,54,0)'); g.addColorStop(0.5, 'rgba(112,84,54,0.7)'); g.addColorStop(1, 'rgba(112,84,54,0)'); x.fillStyle = g; x.fillRect(cxr - 16, 0, 32, H);
+    }
+    // gravel and stones (wrap-safe: kept away from the top and bottom edges)
+    for (let i = 0; i < 260; i++) { const r = 1.5 + Math.random() * Math.random() * 7, sx = px((Math.random() - 0.5) * 9.6), sy = 10 + Math.random() * (H - 20), v = Math.random();
+      x.fillStyle = `rgb(${130 + v * 60},${124 + v * 56},${114 + v * 50})`; x.beginPath(); x.ellipse(sx, sy, r, r * 0.75, Math.random() * 3, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(60,45,30,0.35)'; x.beginPath(); x.ellipse(sx + r * 0.3, sy + r * 0.4, r, r * 0.5, 0, 0, Math.PI * 2); x.fill(); }
+    // potholes ("lubak") with a little water
+    for (let i = 0; i < 4; i++) { const hx = px((Math.random() - 0.5) * 6.4), hy = 40 + Math.random() * (H - 80); x.fillStyle = 'rgba(78,58,38,0.8)'; x.beginPath(); x.ellipse(hx, hy, 12 + Math.random() * 10, 7 + Math.random() * 6, Math.random(), 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(120,130,125,0.45)'; x.beginPath(); x.ellipse(hx - 2, hy - 1, 6, 3, 0, 0, Math.PI * 2); x.fill(); }
+    // grass on the crown between the lanes and along both edges
+    const tuft = (cx0, spread, n) => { for (let i = 0; i < n; i++) { const v = Math.random(); x.fillStyle = `rgba(${78 + v * 50},${120 + v * 50},${44 + v * 26},0.8)`; x.fillRect(cx0 + (Math.random() - 0.5) * spread, Math.random() * H, 2 + Math.random() * 3, 5 + Math.random() * 12); } };
+    tuft(px(0), 22, 260); tuft(px(-4.9), 70, 900); tuft(px(4.9), 70, 900);
+    x.fillStyle = 'rgba(86,120,52,0.5)'; x.fillRect(0, 0, px(-5.0), H); x.fillRect(px(5.0), 0, W - px(5.0), H);
+    save('road_nayon', c);
+  }
   // -------------------------------------------------- Intramuros: cobblestone, two lanes the same way (3.6 m lanes at x = -1.8 / +1.8),
   // a dashed white centre line, worn granite setts, stone gutters; 12 m per tile
   {
@@ -436,12 +461,14 @@ const textures = await page.evaluate(() => {
       'FORT SANTIAGO', 'CATHEDRAL', 'SAN AGUSTIN', 'PLAZA ROMA', 'PUERTA REAL', 'LETRAN', 'BINONDO CHURCH', 'ONGPIN', 'ESCOLTA', 'JONES BRIDGE', 'CHINATOWN', 'SALAZAR',
       'CRISOLOGO', 'PLAZA SALCEDO', 'BANTAY', 'SAN JUAN', 'LAOAG', 'PAOAY CHURCH', 'SAND DUNES', 'BATAC', 'BURGOS', 'BANGUI', 'PAGUDPUD', 'KAPURPURAWAN',
       'QUIAPO CHURCH', 'PLAZA MIRANDA', 'CARRIEDO', 'HIDALGO', 'ARLEGUI', 'QUINTA', 'TUTUBAN', '168 MALL', 'ILAYA', 'TABORA', 'RECTO AVE', 'SOLER',
-      'LEGAZPI', 'DARAGA', 'CAGSAWA', 'CAMALIG', 'GUINOBATAN', 'LIGAO', 'TABACO', 'STO. DOMINGO', 'SAN ROQUE', 'LIGNON HILL', 'EMBARCADERO', 'BICOL UNIV'];
-    const CW = 256, CH = 128; const [c, x] = cv(CW * 4, CH * 38);
+      'LEGAZPI', 'DARAGA', 'CAGSAWA', 'CAMALIG', 'GUINOBATAN', 'LIGAO', 'TABACO', 'STO. DOMINGO', 'SAN ROQUE', 'LIGNON HILL', 'EMBARCADERO', 'BICOL UNIV',
+      'SITIO MALIGAYA', 'KAPILYA', 'BRGY. HALL', 'PUROK 3', 'BUKID', 'SPILLWAY', 'TINDAHAN', 'ESKWELAHAN', 'KISKISAN', 'HEALTH CENTER', 'SITIO BATO', 'CROSSING'];
+    const CW = 256, CH = 128; const [c, x] = cv(CW * 4, CH * 41);
     names.forEach((n, i) => {
       const ox = (i % 4) * CW, oy = Math.floor(i / 4) * CH;
       x.fillStyle = i < 20 ? '#0b6e4f' : i < 32 ? '#7a4e2d' : i < 44 ? '#0077b6' : i < 56 ? '#3f3326' : i < 68 ? '#1d3fa0' : i < 80 ? '#b5651d' : i < 92 ? '#1f5c45' : i < 104 ? '#9b1d64'
-        : i < 116 ? '#6b4423' : i < 128 ? '#8a3b12' : i < 140 ? '#5a189a' : '#2d6a4f'; x.fillRect(ox, oy, CW, CH); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(ox + 6, oy + 6, CW - 12, CH - 12);
+        : i < 116 ? '#6b4423' : i < 128 ? '#8a3b12' : i < 140 ? '#5a189a' : i < 152 ? '#2d6a4f' : '#7a5230'; x.fillRect(ox, oy, CW, CH);
+      if (i >= 152) { x.fillStyle = 'rgba(0,0,0,0.13)'; for (let k = 0; k < 5; k++) x.fillRect(ox, oy + 14 + k * 24, CW, 3); } // hand-painted plank board x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(ox + 6, oy + 6, CW - 12, CH - 12);
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#ffd100'; fit(x, 'SAKAYAN', 0, 0, CW - 30, 24, (z) => `900 ${z}px ${B}`); x.fillText('SAKAYAN', ox + CW / 2, oy + CH * 0.27);
       x.fillStyle = '#fff'; fit(x, n, 0, 0, CW - 30, 52, (z) => `${z}px ${D}`); x.fillText(n, ox + CW / 2, oy + CH * 0.65);
@@ -452,7 +479,7 @@ const textures = await page.evaluate(() => {
       const [c1, x1] = cv(CW, CH);
       x1.drawImage(c, (i % 4) * CW, Math.floor(i / 4) * CH, CW, CH, 0, 0, CW, CH);
       const route = i < 20 ? 'mnl' : i < 32 ? 'prov' : i < 44 ? 'beach' : i < 56 ? 'mtn' : i < 68 ? 'edsa' : i < 80 ? 'cebu' : i < 92 ? 'bgo' : i < 104 ? 'fiesta'
-        : i < 116 ? 'intra' : i < 128 ? 'ilocos' : i < 140 ? 'quiapo' : 'bicol';
+        : i < 116 ? 'intra' : i < 128 ? 'ilocos' : i < 140 ? 'quiapo' : i < 152 ? 'bicol' : 'nayon';
       const slug = ('stop_' + route + '_' + n.toLowerCase().replace(/[^a-z0-9]/g, '_')).replace(/__/g, '_').replace(/_+$/, '');
       save(slug, c1);
     });
@@ -1159,6 +1186,31 @@ const textures = await page.evaluate(() => {
       x.fillStyle = '#7cb518'; x.fillRect(0, 135, w, 30); x.fillStyle = '#6e9e8c'; for (let i = 0; i < 5; i++) x.fillRect(i * 74, 140, 66, 6);
       x.fillStyle = '#7d6e5d'; x.fillRect(300, 80, 26, 60); x.fillStyle = '#2b2d42'; x.fillRect(306, 92, 14, 14);
       road(x, w, h, '#45474e', 165); });
+    icon('ui_route_nayon', 360, 200, (x, w, h) => { sky(x, w, h, '#7ec4f0', '#e6f4f8');
+      x.fillStyle = '#5f8f4a'; x.beginPath(); x.moveTo(0, 120); x.quadraticCurveTo(90, 70, 180, 110); x.quadraticCurveTo(270, 60, 360, 105); x.lineTo(360, 160); x.lineTo(0, 160); x.fill();
+      x.fillStyle = '#86b84a'; x.fillRect(0, 130, w, 35); x.fillStyle = '#6fa13c'; for (let i = 0; i < 9; i++) x.fillRect(i * 42, 136, 34, 5);
+      // nipa hut
+      x.fillStyle = '#6b5034'; for (const hx of [40, 92]) x.fillRect(hx, 112, 5, 26); x.fillStyle = '#c9a66b'; x.fillRect(36, 90, 64, 26); x.fillStyle = '#8a6a3a'; x.beginPath(); x.moveTo(28, 92); x.lineTo(68, 62); x.lineTo(108, 92); x.fill();
+      // palm
+      x.strokeStyle = '#7a6248'; x.lineWidth = 6; x.beginPath(); x.moveTo(300, 150); x.quadraticCurveTo(292, 100, 306, 54); x.stroke(); x.fillStyle = '#4f8f3a'; for (let k = 0; k < 7; k++) { x.save(); x.translate(306, 54); x.rotate(k * 0.9); x.beginPath(); x.ellipse(22, 0, 24, 6, 0, 0, Math.PI * 2); x.fill(); x.restore(); }
+      // carabao
+      x.fillStyle = '#4a4a52'; x.beginPath(); x.ellipse(200, 132, 30, 14, 0, 0, Math.PI * 2); x.fill(); x.fillRect(176, 138, 6, 16); x.fillRect(218, 138, 6, 16); x.beginPath(); x.ellipse(232, 124, 11, 9, 0, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = '#d9d2c4'; x.lineWidth = 4; x.beginPath(); x.arc(232, 112, 12, Math.PI * 1.05, Math.PI * 1.95); x.stroke();
+      // dirt road
+      x.fillStyle = '#7aa940'; x.fillRect(0, 160, w, h - 160);
+      x.fillStyle = '#a2815a'; x.beginPath(); x.moveTo(0, h); x.lineTo(130, 160); x.lineTo(230, 160); x.lineTo(w, h); x.fill(); x.fillStyle = '#86b84a'; x.fillRect(176, 166, 8, 34); });
+    // Sa Aming Nayon: the bamboo waiting shed's hand-painted board, the sari-sari store, bottled gasoline, the spillway warning
+    icon('nayon_sakayan', 512, 160, (x, w, h) => { x.fillStyle = '#7a5230'; x.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(0, i * 27 + 10, w, 3); }
+      x.strokeStyle = '#fff6d8'; x.lineWidth = 4; x.strokeRect(10, 10, w - 20, h - 20); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff6d8'; fit(x, 'SAKAYAN', 0, 0, w - 60, 96, (z) => `900 ${z}px ${B}`); x.fillText('SAKAYAN', w / 2, h / 2 + 4); });
+    icon('nayon_store', 512, 128, (x, w, h) => { x.fillStyle = '#e63946'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, 8); x.fillRect(0, h - 8, w, 8);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; fit(x, 'SARI-SARI STORE', 0, 0, w - 40, 64, (z) => `900 ${z}px ${B}`); x.fillText('SARI-SARI STORE', w / 2, h / 2 + 3); });
+    icon('nayon_gasolina', 256, 128, (x, w, h) => { x.fillStyle = '#fff6d8'; x.fillRect(0, 0, w, h); x.strokeStyle = '#c8102e'; x.lineWidth = 6; x.strokeRect(6, 6, w - 12, h - 12);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#c8102e'; fit(x, 'GASOLINA', 0, 0, w - 30, 52, (z) => `900 ${z}px ${B}`); x.fillText('GASOLINA', w / 2, 50);
+      x.fillStyle = '#3a2a1a'; fit(x, 'SA BOTE · ₱80/L', 0, 0, w - 30, 26, (z) => `800 ${z}px ${B}`); x.fillText('SA BOTE · ₱80/L', w / 2, 96); });
+    icon('spillway_sign', 512, 312, (x, w, h) => { x.fillStyle = '#ffc400'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1b1b1b'; x.lineWidth = 14; x.strokeRect(10, 10, w - 20, h - 20);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1b1b'; fit(x, 'BABALA · SPILLWAY', 0, 0, 440, 36, (z) => `900 ${z}px ${B}`); x.fillText('BABALA · SPILLWAY', w / 2, 56);
+      outlined(x, 'DAHAN-DAHAN', w / 2, 130, 460, 66, '#1b1b1b', '#ffc400', 2);
+      x.fillStyle = '#0b6e99'; x.beginPath(); x.roundRect(50, 190, w - 100, 86, 14); x.fill(); x.fillStyle = '#ffffff'; fit(x, 'BAWAL KAPAG BAHA', 0, 0, w - 140, 50, (z) => `${z}px ${D}`); x.fillText('BAWAL KAPAG BAHA', w / 2, 234); });
     // PABILI signs (stall boards facing the jeepney) and the floating marker
     const pabili = (key, item, bg, fg) => icon('pabili_' + key, 512, 192, (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, 10); x.fillRect(0, h - 10, w, 10);
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffe9a8'; fit(x, 'PABILI · TINDAHAN', 0, 0, 460, 34, (z) => `900 ${z}px ${B}`); x.fillText('PABILI · TINDAHAN', w / 2, 42);
@@ -1172,6 +1224,8 @@ const textures = await page.evaluate(() => {
     pabili('bagnet', 'BAGNET', '#9c4a1a', '#ffe08a');
     pabili('chichacorn', 'CHICHACORN', '#d9a21b', '#ffffff');
     pabili('face_mask', 'FACE MASK', '#2b6cb0', '#ffffff');
+    pabili('suman', 'SUMAN', '#4e7d3a', '#ffe08a');
+    pabili('buko', 'BUKO JUICE', '#6b8e23', '#ffffff');
     // the floating marker: teal board, bayong + PABILI! (SAKAYAN / PARA stay yellow arrows)
     icon('pabili_marker', 512, 208, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#0f9d8a'; x.beginPath(); x.roundRect(10, 10, w - 20, h - 20, 26); x.fill();
       x.setLineDash([18, 12]); x.strokeStyle = '#ffd166'; x.lineWidth = 6; x.beginPath(); x.roundRect(24, 24, w - 48, h - 48, 18); x.stroke(); x.setLineDash([]);

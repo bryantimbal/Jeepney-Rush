@@ -10,7 +10,7 @@ namespace JeepneyRush.Tests
         [Test]
         public void NewRoutesExistWithTheirOwnStops()
         {
-            Assert.AreEqual(12, Environments.All.Length);
+            Assert.AreEqual(13, Environments.All.Length);
             foreach (var env in new[] { EnvironmentKind.Edsa, EnvironmentKind.Cebu, EnvironmentKind.Baguio, EnvironmentKind.Fiesta })
             {
                 var stops = StopNames.ForEnvironment(env);

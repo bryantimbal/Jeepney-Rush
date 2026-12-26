@@ -34,6 +34,7 @@ namespace JeepneyRush.Logic.Geometry
                 case EnvironmentKind.Mountain: return new[] { VendorKind.Fruit, VendorKind.Balut, VendorKind.BananaCue };
                 case EnvironmentKind.Provincial: return new[] { VendorKind.BananaCue, VendorKind.Balut, VendorKind.Fruit, VendorKind.Sorbetes };
                 case EnvironmentKind.Bicol: return new[] { VendorKind.BananaCue, VendorKind.Fruit, VendorKind.Fruit, VendorKind.Balut };
+                case EnvironmentKind.Nayon: return new[] { VendorKind.Fruit, VendorKind.BananaCue, VendorKind.Fruit, VendorKind.Balut };
                 case EnvironmentKind.Ilocos: return new[] { VendorKind.Fruit, VendorKind.BananaCue, VendorKind.Sorbetes, VendorKind.Balut };
                 default: return new[] { VendorKind.Fishball, VendorKind.Fishball, VendorKind.Sorbetes, VendorKind.Balut, VendorKind.BananaCue, VendorKind.Fruit };
             }

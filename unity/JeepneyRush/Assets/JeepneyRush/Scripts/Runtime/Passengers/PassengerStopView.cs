@@ -47,12 +47,13 @@ namespace JeepneyRush
             return holder;
         }
 
-        public static GameObject Create(float zoneWidth, float zoneLength)
+        /// <param name="barrio">Sa Aming Nayon: a bamboo waiting shed and a rustic pickup spot instead of the steel shed and the painted box.</param>
+        public static GameObject Create(float zoneWidth, float zoneLength, bool barrio = false)
         {
             var root = new GameObject("PassengerStop");
             var v = root.AddComponent<PassengerStopView>();
-            v.Shed = ModelLibrary.Instantiate(ModelLibrary.Shed(), "Shed", root.transform).transform;
-            v.Zone = ModelLibrary.Instantiate(ModelLibrary.Zone(zoneWidth, zoneLength), "Zone", root.transform, castShadows: false).transform;
+            v.Shed = ModelLibrary.Instantiate(barrio ? ModelLibrary.BambooShed() : ModelLibrary.Shed(), "Shed", root.transform).transform;
+            v.Zone = ModelLibrary.Instantiate(barrio ? ModelLibrary.StopSpot(zoneWidth, zoneLength) : ModelLibrary.Zone(zoneWidth, zoneLength), "Zone", root.transform, castShadows: false).transform;
             v.Zone.gameObject.AddComponent<RoadDecal>().Root = root.transform; // the paint follows hills and bends
             v.Arrow = Marker("Arrow", false, root.transform, out v._arrowStd, out v._arrowCb);
             v.DropArrow = Marker("DropArrow", true, root.transform, out v._dropStd, out v._dropCb);

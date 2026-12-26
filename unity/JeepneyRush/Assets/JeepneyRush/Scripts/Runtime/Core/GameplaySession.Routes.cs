@@ -37,6 +37,9 @@ namespace JeepneyRush
         private float _ashSlowT;
         private bool _inAsh, _ashSpoiled;
         private int _ashHits, _ashSurvived;
+        // Sa Aming Nayon: the spillway crossing (splash once per crossing, soaked engine), dust on the dry dirt road
+        private bool _onSpill, _spillSplashed;
+        private float _spillSoakT, _spillSprayT, _dustT;
 
         private void SetupRoutes()
         {
@@ -49,6 +52,8 @@ namespace JeepneyRush
             _ashSlowT = 0f;
             _inAsh = _ashSpoiled = false;
             _ashHits = _ashSurvived = 0;
+            _onSpill = _spillSplashed = false;
+            _spillSoakT = _spillSprayT = _dustT = 0f;
             _ash = AshfallBanks.Has(_env) ? new AshfallBanks(_seed, _env) : null;
             _weather.Ash = 0f;
             Services.UI.SetAshHaze(0f);
@@ -133,6 +138,7 @@ namespace JeepneyRush
             if (_windShownT > 0f) _windShownT -= dt;
 
             TickLahar(dt, w, v);
+            TickNayon(dt, w, v, baseV, wet);
             TickAsh(dt, w);
             TickCrowds(dt, v);
             TickPabili(dt, v);
@@ -198,6 +204,54 @@ namespace JeepneyRush
                 Services.UI.Float($"LIGTAS SA LAHAR CHANNEL +{RouteRules.LaharCleanScore}", UIManager.FloatKind.Good);
             }
             _inLahar = inside;
+        }
+
+        // ---------------------------------------------------------------- Sa Aming Nayon
+        /// <summary>
+        /// The barrio road: mud after rain (weaker brakes), dust behind the jeepney when it's dry, and
+        /// the river spillway: cross the wet slab slowly (good for the rating); too fast throws up a
+        /// wall of water that soaks the engine (speed only, never steering) and upsets the riders.
+        /// </summary>
+        private void TickNayon(float dt, float w, float v, float baseV, float wet)
+        {
+            if (_env != EnvironmentKind.Nayon) return;
+            bool playing = Services.Game.State == GameState.Playing;
+            _brakeGrip *= RouteRules.MudBrakeGrip(_env, wet);
+            var at = _player.transform.position;
+            if (wet < 0.2f && v > 4f && (_dustT -= dt) <= 0f) { _dustT = 0.22f; _fx.Dust(at + new Vector3(0, 0.1f, -2.2f)); }
+
+            if (_spillSoakT > 0f) { _routeSpeed *= 1f - (1f - RouteRules.SpillwaySplashKeep) * Mathf.Clamp01(_spillSoakT / RouteRules.SpillwaySoakSeconds); _spillSoakT -= dt; }
+            bool on = RouteSections.OnSpillway(_env, w);
+            bool flooded = RouteRules.SpillwayFlooded(wet);
+            if (on && !_onSpill)
+            {
+                _spillSplashed = false;
+                if (playing && flooded) Services.UI.Float("MALALIM ANG TUBIG · DAHAN-DAHAN!", UIManager.FloatKind.Info);
+            }
+            if (on)
+            {
+                if ((_spillSprayT -= dt) <= 0f && v > 1f) { _spillSprayT = 0.12f; _fx.Spray(at, _speed); }
+                if (!_spillSplashed && playing && RouteRules.SpillwayTooFast(v, baseV, flooded))
+                {
+                    _spillSplashed = true;
+                    _speed *= flooded ? RouteRules.SpillwayFloodKeep : RouteRules.SpillwaySplashKeep;
+                    _spillSoakT = RouteRules.SpillwaySoakSeconds;
+                    _fx.Splash(at, _speed, true);
+                    _camera.AddShake(0.16f);
+                    Services.Audio.Play(Logic.Audio.Sfx.Splash, 1f);
+                    Haptics.Pulse(20);
+                    Rate(RatingEvent.HumpFast);
+                    Services.UI.Float("SPLASH! NABASA ANG MAKINA · DAHAN-DAHAN SA SPILLWAY", UIManager.FloatKind.Bad);
+                    if (HasRiders) Services.UI.Say(_rng.Chance(0.5) ? "KUYA, BASA KAMI!" : "DAHAN-DAHAN, MALALIM DIYAN!", _passengers.RiderHead(), true);
+                }
+            }
+            else if (_onSpill && !_spillSplashed && playing)
+            {
+                Rate(RatingEvent.Smooth);
+                Services.UI.Float("MAINGAT NA TAWID!", UIManager.FloatKind.Good);
+                if (HasRiders && _rng.Chance(0.5)) Services.UI.Say("GALING, KUYA! HINDI KAMI NABASA.", _passengers.RiderHead());
+            }
+            _onSpill = on;
         }
 
         // ---------------------------------------------------------------- Mayon ashfall
@@ -372,6 +426,12 @@ namespace JeepneyRush
             if (RouteSections.InChannel(_env, w)) { line = "LAHAR CHANNEL · BAWAL HUMINTO · TULOY LANG"; return true; }
             float lahar = RouteSections.NextLahar(w) - RouteSections.ChannelMargin - w;
             if (_env == EnvironmentKind.Bicol && lahar > 0f && lahar < 90f) { line = $"LAHAR CHANNEL {Mathf.CeilToInt(lahar)} m · HUWAG HIHINTO"; return true; }
+            if (_env == EnvironmentKind.Nayon)
+            {
+                if (RouteSections.OnSpillway(_env, w)) { line = "SPILLWAY · DAHAN-DAHAN SA TUBIG"; return true; }
+                float spill = RouteSections.NextSpillway(w) + RouteSections.SpillwayMargin - w;
+                if (spill > 0f && spill < 100f) { line = $"SPILLWAY {Mathf.CeilToInt(spill)} m · MAG-MENOR"; return true; }
+            }
             foreach (var o in _obstacles.Active)
                 if (o.Kind == HazardKind.Crowd && !o.Hit && o.transform.localPosition.z > 0f && o.transform.localPosition.z < 45f)
                 { line = "TUMATAWID! HINTO · HUWAG BUSINA"; return true; }

@@ -19,9 +19,10 @@ namespace JeepneyRush.Tests
                 if (env != EnvironmentKind.Mountain)
                 {
                     Assert.IsFalse(Environments.CliffRoad(env), env.ToString());
-                    Assert.IsTrue(Environments.Humps(env), env.ToString());
+                    // Sa Aming Nayon's dirt road has no humps and no traffic lights either (NayonTests)
+                    Assert.AreEqual(env != EnvironmentKind.Nayon, Environments.Humps(env), env.ToString());
                     if (env != EnvironmentKind.Baguio) Assert.AreEqual(0f, Environments.UphillDrag(env), env.ToString()); // Baguio climbs too
-                    Assert.IsTrue(Environments.Intersections(env), env.ToString());
+                    Assert.AreEqual(env != EnvironmentKind.Nayon, Environments.Intersections(env), env.ToString());
                 }
         }
 

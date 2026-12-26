@@ -65,6 +65,7 @@ namespace JeepneyRush
                 : env == JeepneyRush.Logic.EnvironmentKind.Baguio ? new Color(0.8f, 0.84f, 0.86f)     // Baguio fog
                 : env == JeepneyRush.Logic.EnvironmentKind.Edsa ? new Color(0.93f, 0.84f, 0.76f)      // smoggy city haze
                 : env == JeepneyRush.Logic.EnvironmentKind.Bicol ? new Color(0.76f, 0.88f, 0.95f)     // clear sky over Mayon
+                : env == JeepneyRush.Logic.EnvironmentKind.Nayon ? new Color(0.84f, 0.9f, 0.86f)      // green countryside haze
                 : env == JeepneyRush.Logic.EnvironmentKind.Ilocos ? new Color(0.86f, 0.9f, 0.92f)     // salt haze from the West Philippine Sea
                 : env == JeepneyRush.Logic.EnvironmentKind.Intramuros ? new Color(0.95f, 0.88f, 0.78f)
                 : Fog;

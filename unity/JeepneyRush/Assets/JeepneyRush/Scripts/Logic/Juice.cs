@@ -85,7 +85,7 @@ namespace JeepneyRush.Logic
     {
         /// <summary>Busy city stops nearly always have a barker; quiet mountain stops rarely.</summary>
         public static float Chance(EnvironmentKind env) =>
-            env == EnvironmentKind.Mountain ? 0.3f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Beach ? 0.5f : 0.8f;
+            env == EnvironmentKind.Mountain || env == EnvironmentKind.Nayon ? 0.3f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Beach ? 0.5f : 0.8f;
         /// <summary>Starts calling when the stop is this close ahead (m).</summary>
         public const float CallRange = 55f;
         public const float CallEvery = 2.4f;
