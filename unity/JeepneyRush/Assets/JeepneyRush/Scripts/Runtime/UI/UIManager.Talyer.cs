@@ -22,19 +22,21 @@ namespace JeepneyRush
         private void BuildTalyerPage(VisualElement card)
         {
             _talyerPage = UiKit.Box();
-            for (int row = 0; row < 2; row++)
+            const int perRow = 3;
+            for (int row = 0; row * perRow < Customization.Slots.Length; row++)
             {
                 var r = UiKit.Box();
                 r.style.flexDirection = FlexDirection.Row;
                 r.style.marginTop = 6;
-                for (int k = 0; k < 4; k++)
+                for (int k = 0; k < perRow; k++)
                 {
-                    int i = row * 4 + k;
+                    int i = row * perRow + k;
+                    if (i >= Customization.Slots.Length) { var pad = UiKit.Box(); pad.style.flexGrow = 1; pad.style.flexBasis = 0; r.Add(pad); continue; }
                     var slot = Customization.Slots[i];
                     var b = UiKit.Button(Customization.SlotName(slot), () => { _talyerSlot = slot; RefreshTalyer(); }, Color.white, UiKit.Ink, 24, 70);
                     b.style.flexGrow = 1;
                     b.style.flexBasis = 0;
-                    b.style.marginRight = k < 3 ? 6 : 0;
+                    b.style.marginRight = k < perRow - 1 ? 6 : 0;
                     b.style.marginTop = b.style.marginBottom = 0;
                     _talyerSlotBtns[i] = b;
                     r.Add(b);
@@ -45,7 +47,9 @@ namespace JeepneyRush
             _talyerHint.style.whiteSpace = WhiteSpace.Normal;
             _talyerHint.style.marginTop = 6;
             _talyerPage.Add(_talyerHint);
-            var scroll = UiKit.Scroll(430);
+            _talyerText = BuildTalyerText();
+            _talyerPage.Add(_talyerText);
+            var scroll = UiKit.Scroll(400);
             _talyerList = UiKit.Stack();
             scroll.Add(_talyerList);
             _talyerPage.Add(scroll);
@@ -63,6 +67,13 @@ namespace JeepneyRush
                 _talyerSlotBtns[i].style.color = on ? Color.white : UiKit.Ink;
             }
             _talyerList.Clear();
+            _talyerText.style.display = _talyerSlot == CustomSlot.Livery && d.Owns(j.Id) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_talyerSlot == CustomSlot.Livery && d.Owns(j.Id))
+            {
+                var look0 = Customization.LookFor(d, j.Id);
+                _talyerName.SetValueWithoutNotify(look0?.name ?? "");
+                _talyerPlate.SetValueWithoutNotify(look0?.plate ?? "");
+            }
             if (!d.Owns(j.Id))
             {
                 _talyerHint.text = $"Buy the {j.DisplayName} first, then fix it up here in the talyer.";
@@ -71,6 +82,8 @@ namespace JeepneyRush
             bool modern = j.Style == JeepneyStyle.Modern;
             _talyerHint.text = _talyerSlot == CustomSlot.Ornament && modern
                 ? "Modern jeepneys have no long hood – ornaments show on classic jeepneys only."
+                : _talyerSlot == CustomSlot.Livery
+                ? "Ipinta ang pangalan mo sa gilid at ang sarili mong plaka – LIBRE! Tapos pumili ng disenyo sa gilid ng jeep."
                 : $"{j.DisplayName}: bought items work on every jeepney (switch jeepney in the JEEPNEYS tab). Cosmetic lang – walang epekto sa stats.";
             var look = Customization.LookFor(d, j.Id);
             var equipped = Customization.Equipped(d, look, _talyerSlot);
@@ -127,6 +140,65 @@ namespace JeepneyRush
             return row;
         }
 
+        private VisualElement _talyerText;
+        private TextField _talyerName, _talyerPlate;
+
+        /// <summary>LIVERY tab: the operator's name and plate number (free), painted on the jeepney.</summary>
+        private VisualElement BuildTalyerText()
+        {
+            var box = UiKit.Box();
+            box.style.flexDirection = FlexDirection.Row;
+            box.style.alignItems = Align.FlexEnd;
+            box.style.marginTop = 4;
+            var nameCol = UiKit.Box(); nameCol.style.flexGrow = 3; nameCol.style.flexBasis = 0; nameCol.style.marginRight = 8;
+            var plateCol = UiKit.Box(); plateCol.style.flexGrow = 2; plateCol.style.flexBasis = 0; plateCol.style.marginRight = 8;
+            _talyerName = AddField(nameCol, "PANGALAN SA GILID");
+            _talyerName.maxLength = CustomText.NameMax;
+            _talyerPlate = AddField(plateCol, "PLAKA");
+            _talyerPlate.maxLength = CustomText.PlateMax;
+            // live preview on the turntable while typing (the model is rebuilt only when the cleaned text changes)
+            _talyerName.RegisterValueChangedCallback(_ => PreviewTalyerText());
+            _talyerPlate.RegisterValueChangedCallback(_ => PreviewTalyerText());
+            var save = UiKit.Button("I-PINTA", SaveTalyerText, UiKit.Hex("#F77F00"), Color.white, 30, 96);
+            save.style.width = 190;
+            save.style.marginBottom = 14;
+            box.Add(nameCol); box.Add(plateCol); box.Add(save);
+            return box;
+        }
+
+        private void PreviewTalyerText()
+        {
+            var d = Services.Save.Data;
+            var j = JeepneyCatalog.All[_garageIndex];
+            if (!d.Owns(j.Id)) return;
+            var look = Customization.Effective(d, j.Id).Copy();
+            look.name = CustomText.CleanName(_talyerName.value);
+            look.plate = CustomText.CleanPlate(_talyerPlate.value);
+            Services.Game.Menu?.ShowLivery(j.Id, look);
+        }
+
+        private void SaveTalyerText()
+        {
+            var d = Services.Save.Data;
+            var j = JeepneyCatalog.All[_garageIndex];
+            if (!d.Owns(j.Id)) return;
+            Services.Audio.Click();
+            string name = CustomText.CleanName(_talyerName.value), plate = CustomText.CleanPlate(_talyerPlate.value);
+            bool refused = (!string.IsNullOrWhiteSpace(_talyerName.value) && name.Length == 0 && CustomText.IsRude(_talyerName.value))
+                        || (!string.IsNullOrWhiteSpace(_talyerPlate.value) && plate.Length == 0 && CustomText.IsRude(_talyerPlate.value));
+            Customization.SetText(d, j.Id, name, plate);
+            Services.Save.Save();
+            _talyerName.SetValueWithoutNotify(name);
+            _talyerPlate.SetValueWithoutNotify(plate);
+            Services.Game.Menu?.ShowLivery(j.Id);
+            if (refused) Float("Bawal ang bastos na salita – pumili ng iba.", FloatKind.Bad);
+            else
+            {
+                Services.Audio.Play(Logic.Audio.Sfx.Purchase);
+                Float(name.Length + plate.Length == 0 ? "Tinanggal ang pintura" : "BAGONG PINTURA!", FloatKind.Good);
+            }
+        }
+
         private void TalyerTap(JeepneyLivery j, CosmeticItem item)
         {
             var d = Services.Save.Data;
@@ -142,7 +214,7 @@ namespace JeepneyRush
             }
             // not owned: preview it on the turntable, then buy
             var preview = Customization.LookFor(d, j.Id);
-            var tryLook = new JeepneyLook { jeepney = j.Id, paint = preview.paint, windshield = preview.windshield, rear = preview.rear, sign = preview.sign, horn = preview.horn, mudflap = preview.mudflap, ornament = preview.ornament, lights = preview.lights };
+            var tryLook = preview.Copy();
             tryLook.Set(item.Slot, item.Id);
             Services.Game.Menu?.ShowLivery(j.Id, tryLook);
             if (item.Earned)

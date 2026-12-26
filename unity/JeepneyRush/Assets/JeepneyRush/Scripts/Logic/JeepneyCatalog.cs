@@ -56,12 +56,16 @@ namespace JeepneyRush.Logic
         public float SpeedBonus;     // m/s added to max speed
         public float HandlingBonus;  // seconds removed from lane-change time
 
-        public string SideTexture => $"jeepney_side_{Id}";
+        public string SideTexture => SideTextureOverride ?? $"jeepney_side_{Id}";
         public string RearTexture => $"jeepney_rear_{Id}";
         public string SignTexture => SignTextureOverride ?? $"jeepney_sign_{Id}";
 
         // ---- customization (set on a copy by Customization.Apply; the catalog entries keep the defaults)
         public string SignTextureOverride;
+        /// <summary>Talyer livery: artwork on both side panels instead of the jeepney's own (null = the jeepney's art).</summary>
+        public string SideTextureOverride;
+        /// <summary>Talyer custom text: the operator's name painted along both sides, and the plate number (empty = none / the stock plate).</summary>
+        public string OwnerName = "", CustomPlate = "";
         public OrnamentKind Ornament = OrnamentKind.Horses;
         public LightsKind ExtraLights = LightsKind.None;
         public string ExtraLightColor = "#FFF4C2";

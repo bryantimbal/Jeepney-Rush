@@ -477,6 +477,7 @@ namespace JeepneyRush
         private VisualElement _speedo, _needle;
         private Label _odo;
         private Button _viewBtn;
+        private Label _viewLabel;
         private float _speedTarget, _speedShown;
 
         private const float SpeedoSize = 175f;
@@ -567,9 +568,41 @@ namespace JeepneyRush
             if (_speedo != null) _speedo.style.display = DisplayStyle.None;
             if (_speedPill != null) _speedPill.style.display = driver ? DisplayStyle.None : DisplayStyle.Flex;
             _driverView = driver;
-            if (_viewBtn != null) _viewBtn.text = driver ? "VIEW: DRIVER" : "VIEW: LIKOD";
+            if (_viewLabel != null) _viewLabel.text = driver ? "LIKOD" : "DRIVER"; // the view a tap switches to
             // keep the road visible: pedals slightly see-through from the driver's seat
             ApplyControlOpacity();
+        }
+
+        /// <summary>
+        /// One-time nudge during an early run: "Subukan ang DRIVER VIEW!" and the camera button pulses for a few
+        /// seconds (no panel over the road). Marked seen at once so it never repeats.
+        /// </summary>
+        public void ShowViewTip()
+        {
+            var d = Services.Save?.Data;
+            if (d == null || _viewBtn == null || d.seenTips.Contains(Logic.Discoverability.ViewTipId)) return;
+            d.seenTips.Add(Logic.Discoverability.ViewTipId);
+            Services.Save.Save();
+            Float("Subukan ang DRIVER VIEW! ↗ Pindutin ang camera", FloatKind.Info);
+            float t0 = Time.realtimeSinceStartup;
+            var yellow = UiKit.Yellow;
+            var baseCol = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.85f);
+            IVisualElementScheduledItem pulse = null;
+            pulse = _viewBtn.schedule.Execute(() =>
+            {
+                float t = Time.realtimeSinceStartup - t0;
+                if (t > 6f || _driverView)
+                {
+                    _viewBtn.style.scale = new Scale(Vector3.one);
+                    _viewBtn.style.backgroundColor = baseCol;
+                    pulse?.Pause();
+                    return;
+                }
+                float w = 0.5f + 0.5f * Mathf.Sin(t * 7f);
+                float k = ReduceMotion ? 1f : 1f + 0.14f * w;
+                _viewBtn.style.scale = new Scale(new Vector3(k, k, 1));
+                _viewBtn.style.backgroundColor = Color.Lerp(baseCol, yellow, w * 0.7f);
+            }).Every(33);
         }
 
         private readonly System.Collections.Generic.List<VisualElement> _pedalButtons = new System.Collections.Generic.List<VisualElement>();

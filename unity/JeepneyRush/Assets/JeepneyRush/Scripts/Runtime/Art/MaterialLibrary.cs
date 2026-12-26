@@ -139,7 +139,9 @@ namespace JeepneyRush
                 default:
                     if (key.StartsWith("utexa:")) // self-lit texture with see-through parts (gauge needle, rounded labels)
                     {
-                        m = Unlit(LoadTexture(key.Substring(6)), Color.white, true);
+                        // "utexa:name#part": its own material (own alpha/offset) on the same texture
+                        string n = key.Substring(6); int hash = n.IndexOf('#'); if (hash >= 0) n = n.Substring(0, hash);
+                        m = Unlit(LoadTexture(n), Color.white, true);
                     }
                     else if (key.StartsWith("utex:")) // self-lit texture (billboards, LED signs): bright day and night
                     {

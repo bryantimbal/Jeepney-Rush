@@ -224,6 +224,101 @@ namespace JeepneyRush
             _streakText.text = streakLive ? $"PASADA STREAK · {d.streakCount} ARAW" : "";
             Show(_streakChip, streakLive);
             if (_barkerText != null && string.IsNullOrEmpty(_barkerText.text)) NextBarkerLine();
+            // something new is affordable in the talyer: badge on the GARAGE card (a tap opens the talyer)
+            bool badge = Discoverability.TalyerBadge(d);
+            Show(_talyerBadge, badge);
+            if (Discoverability.PointToTalyer(d))
+            {
+                d.seenTips.Add(Discoverability.TalyerPointId);
+                Services.Save.Save();
+                Float("May mabibili ka na sa TALYER! Pindutin ang GARAGE ↓", FloatKind.Info);
+                if (!ReduceMotion && _talyerBadge != null)
+                {
+                    float t0 = Time.realtimeSinceStartup;
+                    IVisualElementScheduledItem wob = null;
+                    wob = _talyerBadge.schedule.Execute(() =>
+                    {
+                        float t = Time.realtimeSinceStartup - t0;
+                        float k = t > 5f ? 1f : 1f + 0.25f * Mathf.Abs(Mathf.Sin(t * 6f));
+                        _talyerBadge.style.scale = new Scale(new Vector3(k, k, 1));
+                        if (t > 5f) wob?.Pause();
+                    }).Every(33);
+                }
+            }
+            _homeTips = Discoverability.HomeTips(d);
+            NextHomeTip();
+        }
+
+        // ------------------------------------------------------------------ discoverability
+        private VisualElement _talyerBadge, _tipStrip;
+        private Label _tipStripText;
+        private List<(string text, Discoverability.TipAction action)> _homeTips;
+        private int _homeTipIndex;
+        private Discoverability.TipAction _homeTipAction;
+
+        /// <summary>A tappable "TIP" pill above the jeepney picker, rotating through features not tried yet.</summary>
+        private VisualElement HomeTipStrip()
+        {
+            _tipStrip = UiKit.Box();
+            _tipStrip.pickingMode = PickingMode.Position;
+            _tipStrip.AddToClassList(InteractiveClass);
+            _tipStrip.style.flexDirection = FlexDirection.Row;
+            _tipStrip.style.alignItems = Align.Center;
+            _tipStrip.style.alignSelf = Align.Center;
+            _tipStrip.style.maxWidth = 880;
+            _tipStrip.style.marginBottom = 12;
+            _tipStrip.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.85f);
+            UiKit.Border(_tipStrip.style, 4, UiKit.Yellow, 26);
+            UiKit.Pad(_tipStrip.style, 8, 18);
+            var tag = UiKit.Text("TIP", 26, UiKit.Ink);
+            tag.style.backgroundColor = UiKit.Yellow;
+            UiKit.Border(tag.style, 0, UiKit.Yellow, 12);
+            UiKit.Pad(tag.style, 2, 12);
+            tag.style.marginRight = 12;
+            tag.style.flexShrink = 0;
+            _tipStrip.Add(tag);
+            _tipStripText = UiKit.Text("", 26, Color.white, false);
+            _tipStripText.style.whiteSpace = WhiteSpace.Normal;
+            _tipStripText.style.flexShrink = 1;
+            _tipStripText.style.unityTextAlign = TextAnchor.MiddleLeft;
+            _tipStrip.Add(_tipStripText);
+            _tipStrip.RegisterCallback<ClickEvent>(_ => { Services.Audio.Click(); DoTipAction(_homeTipAction); });
+            _tipStrip.schedule.Execute(NextHomeTip).Every(7000);
+            Show(_tipStrip, false);
+            return _tipStrip;
+        }
+
+        private void NextHomeTip()
+        {
+            if (_tipStrip == null) return;
+            if (_homeTips == null || _homeTips.Count == 0) { Show(_tipStrip, false); return; }
+            var (text, action) = Discoverability.Pick(_homeTips, _homeTipIndex++);
+            _tipStripText.text = text;
+            _homeTipAction = action;
+            if (_tipStrip.style.display != DisplayStyle.Flex) { Show(_tipStrip, true); UiKit.PopIn(_tipStrip, 200); }
+        }
+
+        private void DoTipAction(Discoverability.TipAction a)
+        {
+            switch (a)
+            {
+                case Discoverability.TipAction.Talyer: OpenTalyer(); break;
+                case Discoverability.TipAction.Routes: OpenRoutes(); break;
+                case Discoverability.TipAction.Barangay: OpenBarangay(); break;
+                case Discoverability.TipAction.Career: OpenCareer(); break;
+                case Discoverability.TipAction.DriverView:
+                    Float("Sa daan: pindutin ang camera button sa kanan para sa DRIVER VIEW", FloatKind.Info);
+                    break;
+            }
+        }
+
+        /// <summary>Garage straight to the TALYER tab (from the badge or a tip).</summary>
+        private void OpenTalyer()
+        {
+            OpenGarage();
+            _garageTalyer = true;
+            _garageUpgrades = false;
+            RefreshGarage();
         }
 
         /// <summary>A small red NEW tag in the corner of a card.</summary>

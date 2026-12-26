@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace JeepneyRush.Logic
 {
     /// <summary>What a cosmetic item changes.</summary>
-    public enum CustomSlot { Paint, Windshield, RearSticker, Sign, Horn, Mudflap, Ornament, Lights }
+    public enum CustomSlot { Paint, Windshield, RearSticker, Sign, Horn, Mudflap, Ornament, Lights, Livery } // appended only
 
     public enum HornKind { Classic, TootToot, Musical, AirHorn, Cucaracha, Jingle }
     public enum OrnamentKind { Horses, FiveHorses, GoldHorses, Eagle, Carabao, None, Parol }
@@ -49,7 +49,9 @@ namespace JeepneyRush.Logic
     public class JeepneyLook
     {
         public string jeepney;
-        public string paint = "", windshield = "", rear = "", sign = "", horn = "", mudflap = "", ornament = "", lights = "";
+        public string paint = "", windshield = "", rear = "", sign = "", horn = "", mudflap = "", ornament = "", lights = "", livery = "";
+        /// <summary>Custom text (free): the operator's name on the sides and the plate number. Cleaned by <see cref="CustomText"/>.</summary>
+        public string name = "", plate = "";
 
         public string Get(CustomSlot s)
         {
@@ -62,6 +64,7 @@ namespace JeepneyRush.Logic
                 case CustomSlot.Horn: return horn;
                 case CustomSlot.Mudflap: return mudflap;
                 case CustomSlot.Ornament: return ornament;
+                case CustomSlot.Livery: return livery;
                 default: return lights;
             }
         }
@@ -78,13 +81,17 @@ namespace JeepneyRush.Logic
                 case CustomSlot.Horn: horn = id; break;
                 case CustomSlot.Mudflap: mudflap = id; break;
                 case CustomSlot.Ornament: ornament = id; break;
+                case CustomSlot.Livery: livery = id; break;
                 default: lights = id; break;
             }
         }
 
         /// <summary>Key of the model this look builds (the horn doesn't change the model).</summary>
-        public string ModelKey => $"{paint}|{windshield}|{rear}|{sign}|{mudflap}|{ornament}|{lights}";
-        public bool IsStockModel => ModelKey == "||||||";
+        public string ModelKey => $"{paint}|{windshield}|{rear}|{sign}|{mudflap}|{ornament}|{lights}|{livery}|{CustomText.CleanName(name)}|{CustomText.CleanPlate(plate)}";
+        public bool IsStockModel => ModelKey == "|||||||||";
+
+        /// <summary>A copy (the talyer previews an item on a copy before it is bought).</summary>
+        public JeepneyLook Copy() => (JeepneyLook)MemberwiseClone();
     }
 
     public static class Customization
@@ -102,6 +109,7 @@ namespace JeepneyRush.Logic
                 case CustomSlot.Horn: return "BUSINA";
                 case CustomSlot.Mudflap: return "MUDFLAP";
                 case CustomSlot.Ornament: return "PALAMUTI";
+                case CustomSlot.Livery: return "LIVERY";
                 default: return "ILAW";
             }
         }
@@ -174,6 +182,17 @@ namespace JeepneyRush.Logic
             new CosmeticItem { Id = "lights_markers", Slot = CustomSlot.Lights, Name = "Side Marker Lights", Price = 600, Lights = LightsKind.SideMarkers, LightColor = "#FFB000" },
             new CosmeticItem { Id = "lights_neon_blue", Slot = CustomSlot.Lights, Name = "Neon Underglow (asul)", Price = 1200, Lights = LightsKind.Underglow, LightColor = "#2EC4FF" },
             new CosmeticItem { Id = "lights_neon_pink", Slot = CustomSlot.Lights, Name = "Neon Underglow (pink)", Price = 1200, Lights = LightsKind.Underglow, LightColor = "#FF3FA4" },
+            // ---- livery: airbrushed artwork on both side panels (the jeepney's own art is the stock livery)
+            Tex("liv_stock", CustomSlot.Livery, "Orihinal (stock)", 0, null),
+            Tex("liv_sunburst", CustomSlot.Livery, "Sunburst", 500, "liv_sunburst"),
+            Tex("liv_alon", CustomSlot.Livery, "Alon (dagat)", 500, "liv_alon"),
+            Tex("liv_bulaklak", CustomSlot.Livery, "Bulaklak", 600, "liv_bulaklak"),
+            Tex("liv_apoy", CustomSlot.Livery, "Apoy (flames)", 700, "liv_apoy"),
+            Tex("liv_pinoy", CustomSlot.Livery, "Pinoy Pride", 700, "liv_pinoy"),
+            Tex("liv_kabayo", CustomSlot.Livery, "Chrome Kabayo", 800, "liv_kabayo"),
+            Tex("liv_karera", CustomSlot.Livery, "Karera (patok)", 900, "liv_karera"),
+            Tex("liv_mural", CustomSlot.Livery, "Mural ng Probinsya", 1200, "liv_mural"),
+            Tex("liv_ginto", CustomSlot.Livery, "Gintong Palamuti", 0, "liv_ginto", 2),
         };
 
         public static CosmeticItem Get(string id)
@@ -245,7 +264,20 @@ namespace JeepneyRush.Logic
                 var c = Equipped(d, look, s);
                 e.Set(s, c == null || c.IsStock ? "" : c.Id);
             }
+            e.name = CustomText.CleanName(look.name);
+            e.plate = CustomText.CleanPlate(look.plate);
             return e;
+        }
+
+        /// <summary>Saves the operator name and plate for a jeepney (cleaned; empty clears them). Free.</summary>
+        public static void SetText(SaveData d, string jeepney, string name, string plate)
+        {
+            if (d == null) return;
+            d.looks ??= new List<JeepneyLook>();
+            var look = d.looks.Find(l => l != null && l.jeepney == jeepney);
+            if (look == null) { look = new JeepneyLook { jeepney = jeepney }; d.looks.Add(look); }
+            look.name = CustomText.CleanName(name);
+            look.plate = CustomText.CleanPlate(plate);
         }
 
         /// <summary>Copy of the livery with the look's paint / sign / mudflap applied (for the model builder).</summary>
@@ -268,6 +300,10 @@ namespace JeepneyRush.Logic
             if (orn != null) c.Ornament = orn.Ornament;
             var lights = Get(look?.lights);
             if (lights != null) { c.ExtraLights = lights.Lights; if (lights.LightColor != null) c.ExtraLightColor = lights.LightColor; }
+            var livery = Get(look?.livery);
+            if (livery?.Texture != null && livery.Slot == CustomSlot.Livery) c.SideTextureOverride = livery.Texture;
+            c.OwnerName = CustomText.CleanName(look?.name);
+            c.CustomPlate = CustomText.CleanPlate(look?.plate);
             return c;
         }
 

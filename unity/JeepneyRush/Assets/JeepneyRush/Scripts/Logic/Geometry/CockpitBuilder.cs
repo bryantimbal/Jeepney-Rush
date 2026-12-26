@@ -129,23 +129,61 @@ namespace JeepneyRush.Logic.Geometry
         /// <summary>Wiper sweep: 0° = parked flat along the bottom (pointing right), up to this angle.</summary>
         public const float WiperSweepDeg = 112f;
 
+        /// <summary>Wiped sectors per wiper: each is one fan slice of the blade's sweep with its own drop material.</summary>
+        public const int WipeSectors = 10;
+        /// <summary>The blade runs from this far along the arm to <see cref="BladeOuter"/> (fractions of <see cref="WiperLength"/>).</summary>
+        public const float BladeInner = 0.31f, BladeOuter = 0.95f;
+
+        /// <summary>Material key for the drops on one windshield half (0 = driver's side) in one wiped sector, or the never-wiped rest (sector = <see cref="WipeSectors"/>).</summary>
+        public static string DropKey(int half, int sector) => (half == 0 ? "utexa:windshield_drops_a#" : "utexa:windshield_drops_b#") + sector;
+
         /// <summary>
-        /// Raindrops on the inside view of the windshield: one quad per half (split screen), each with its
-        /// own drop texture so the halves differ. Material alpha is driven at runtime (rain, wipers).
+        /// Which part of the glass a point belongs to: the wiper sector whose blade sweeps over it (0..WipeSectors-1),
+        /// or <see cref="WipeSectors"/> where no blade reaches (near the pivot, the far corners, the top).
+        /// </summary>
+        public static int WipeSector(CockpitLayout lay, bool left, float x, float y)
+        {
+            var p = WiperPivot(lay, left);
+            float dx = x - p.X, dy = y - p.Y;
+            float r = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (r < WiperLength * BladeInner || r > WiperLength * BladeOuter) return WipeSectors;
+            float ang = (float)(Math.Atan2(dy, dx) * 180.0 / Math.PI);
+            if (ang < -2f || ang > WiperSweepDeg + 2f) return WipeSectors;
+            int i = (int)Math.Floor(Math.Max(0f, ang) / WiperSweepDeg * WipeSectors);
+            return Math.Min(WipeSectors - 1, i);
+        }
+
+        /// <summary>Centre angle (degrees) of a wiped sector: the blade clears it when it passes this angle.</summary>
+        public static float SectorAngle(int sector) => (sector + 0.5f) * WiperSweepDeg / WipeSectors;
+
+        /// <summary>
+        /// Raindrops on the inside view of the windshield. Each half (split screen) is a grid of small cells, each
+        /// cell drawn with the drop material of the wiper sector it lies in, so the blades clear the glass slice by
+        /// slice as they sweep and the drops gather again behind them; the corners no blade reaches stay wet.
+        /// Material alpha is driven at runtime (rain, wipers).
         /// </summary>
         public static MeshData WindshieldDrops(JeepneyLivery L)
         {
             var b = new MeshBuilder();
             var lay = Layout(L);
             float z = lay.Windshield - 0.03f, y0 = JeepneyBuilder.BeltY + 0.02f, y1 = JeepneyBuilder.RoofY - 0.03f;
-            float tile = 0.55f; // metres per texture repeat
-            void Half(string key, float x0, float x1)
+            float tile = 0.55f; // metres per texture repeat (the same on every cell, so the drops line up across cells)
+            const int cols = 22, rows = 16;
+            void Half(int half, float x0, float x1)
             {
-                b.Quad(key, new V3(x0, y0, z), new V3(x1, y0, z), new V3(x1, y1, z), new V3(x0, y1, z), new V3(0, 0, -1),
-                    new V2(0, 0), new V2((x1 - x0) / tile, 0), new V2((x1 - x0) / tile, (y1 - y0) / tile), new V2(0, (y1 - y0) / tile));
+                float cw = (x1 - x0) / cols, ch = (y1 - y0) / rows;
+                for (int i = 0; i < cols; i++)
+                    for (int j = 0; j < rows; j++)
+                    {
+                        float ax = x0 + i * cw, bx = ax + cw, ay = y0 + j * ch, by = ay + ch;
+                        int sector = WipeSector(lay, half == 0, (ax + bx) / 2f, (ay + by) / 2f);
+                        V2 Uv(float x, float y) => new V2((x - x0) / tile, (y - y0) / tile);
+                        b.Quad(DropKey(half, sector), new V3(ax, ay, z), new V3(bx, ay, z), new V3(bx, by, z), new V3(ax, by, z), new V3(0, 0, -1),
+                            Uv(ax, ay), Uv(bx, ay), Uv(bx, by), Uv(ax, by));
+                    }
             }
-            Half("utexa:windshield_drops_a", -0.95f, -0.015f);
-            Half("utexa:windshield_drops_b", 0.015f, 0.95f);
+            Half(0, -0.95f, -0.015f);
+            Half(1, 0.015f, 0.95f);
             return b.Data;
         }
 

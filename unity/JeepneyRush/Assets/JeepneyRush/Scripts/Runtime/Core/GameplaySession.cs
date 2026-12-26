@@ -136,6 +136,7 @@ namespace JeepneyRush
         private LifeManager _life;
         private float _hill = 1f;
         private bool _climbWarned;
+        private bool _viewTipDone;
         private float _speed, _runTime, _dyingTime, _cleanDistance, _bestClean, _turboFx, _wetDistance;
         private int _smoothHumps, _hits;
         private bool _gasWas;
@@ -726,6 +727,7 @@ namespace JeepneyRush
 
             if (state == GameState.Playing && !_dying) GraphicsQuality.Tick(Time.unscaledDeltaTime);
             _runTime += dt;
+            if (!_viewTipDone && Discoverability.ShowViewTip(Services.Save.Data, _runTime, Services.Save.Data.driverView, _walkOn)) { _viewTipDone = true; Services.UI.ShowViewTip(); }
             if (state == GameState.Starting && _runTime > 1.2f) Services.Game.SetState(GameState.Playing);
 
             // ---- controls – speed: difficulty curve × gas/brake × crash slow-down × turbo
@@ -2000,7 +2002,7 @@ namespace JeepneyRush
 
         private void ApplyView(bool driver, bool save)
         {
-            if (save) { Services.Save.Data.driverView = driver; Services.Save.Save(); }
+            if (save) { Services.Save.Data.driverView = driver; if (driver) Services.Save.Data.triedDriverView = true; Services.Save.Save(); }
             _player.SetDriverView(driver);
             _camera.DriverView = driver;
             _camera.DriverAnchor = _player.Body;

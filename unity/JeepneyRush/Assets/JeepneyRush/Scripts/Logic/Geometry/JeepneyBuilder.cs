@@ -46,6 +46,40 @@ namespace JeepneyRush.Logic.Geometry
             new V3(-TrackHalf, WheelRadius, RearAxleZ), new V3(TrackHalf, WheelRadius, RearAxleZ),
         };
 
+        /// <summary>Lettering colours for the operator's name: gold with a dark outline (sign-painter style).</summary>
+        public const string NameFill = "#FCD116", NameOutline = "#1B1033";
+        public const float NameHeight = 0.17f, NameY = BeltY - 0.15f;
+
+        /// <summary>
+        /// The talyer's custom text: the operator's name along the top of both side panels (reading front
+        /// to back on each side), and the plate number on a plate over the stock one at the rear (and on the
+        /// front bumper of classic jeepneys).
+        /// </summary>
+        private static void CustomLettering(MeshBuilder b, JeepneyLivery L, bool modern, float bodyMidZ, float bodyLen)
+        {
+            if (!string.IsNullOrEmpty(L.OwnerName))
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    // seen from the side the front is on the viewer's left (left side) or right (right side):
+                    // the text always reads from the front of the jeepney backwards on the left, forwards on the right
+                    var right = sx < 0 ? new V3(0, 0, -1) : new V3(0, 0, 1);
+                    StrokeFont.Draw(b, L.OwnerName, new V3(sx * 1.0f, NameY, bodyMidZ), right, new V3(0, 1, 0), new V3(sx, 0, 0), NameHeight, bodyLen - 0.4f, NameFill, NameOutline);
+                }
+            if (string.IsNullOrEmpty(L.CustomPlate)) return;
+            void Plate(V3 c, V3 right, V3 normal, float w, float h)
+            {
+                V3 up = new V3(0, 1, 0), lift = normal * 0.006f;
+                V3 hw = right * (w / 2f), hh = up * (h / 2f);
+                b.QuadColor("paint", "#0A7B3E", c - hw - hh + lift, c + hw - hh + lift, c + hw + hh + lift, c - hw + hh + lift, normal);       // green rim
+                V3 iw = right * (w / 2f - 0.02f), ih = up * (h / 2f - 0.02f), lift2 = normal * 0.009f;
+                b.QuadColor("paint", "#FFFFFF", c - iw - ih + lift2, c + iw - ih + lift2, c + iw + ih + lift2, c - iw + ih + lift2, normal);
+                StrokeFont.Draw(b, L.CustomPlate, c + normal * 0.004f, right, up, normal, h * 0.6f, w - 0.07f, "#0A7B3E", "#FFFFFF");
+            }
+            // rear: over the painted stock plate on the left rear panel (seen from behind, +X is on the viewer's right)
+            Plate(new V3(-0.64f, 0.94f, BodyRearZ), new V3(1, 0, 0), new V3(0, 0, -1), 0.44f, 0.16f);
+            if (!modern) Plate(new V3(0, 0.52f, 3.41f), new V3(-1, 0, 0), new V3(0, 0, 1), 0.44f, 0.15f); // front bumper
+        }
+
         public static MeshData Build(JeepneyLivery L, Palette palette = null)
         {
             var b = new MeshBuilder(palette);
@@ -286,6 +320,8 @@ namespace JeepneyRush.Logic.Geometry
             ExtraLights(b, L, modern);
             if (L.Fiesta) Banderitas(b, L);
             if (L.SoundSystem) PatokKit(b, L);
+            // talyer custom text last (painted over everything on the panels)
+            CustomLettering(b, L, modern, (BodyFrontZ + BodyRearZ) / 2, BodyFrontZ - BodyRearZ);
             return b.Data;
         }
 

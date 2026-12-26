@@ -149,6 +149,8 @@ namespace JeepneyRush.Logic
         public bool walkthroughReplay;
         /// <summary>Feature tips already shown (Logic/FeatureTips ids).</summary>
         public List<string> seenTips = new List<string>();
+        /// <summary>The player has switched to the DRIVER (first-person) view at least once (Logic/Discoverability).</summary>
+        public bool triedDriverView;
         /// <summary>Day number (LoginStreak.DayNumber) of the last review ask (-1 = never).</summary>
         public int reviewAskDay = -1;
         public bool colourBlind, largeText, bigButtons, reduceMotion, batterySaver;
@@ -236,6 +238,7 @@ namespace JeepneyRush.Logic
             d.fleetSince ??= new List<long>();
             d.albumCards ??= new List<int>();
             d.seenTips ??= new List<string>();
+            if (d.driverView) d.triedDriverView = true;
             d.albumSets ??= new List<int>();
             RoutePass.Resize(d);
             if (!d.albumSetsV2)

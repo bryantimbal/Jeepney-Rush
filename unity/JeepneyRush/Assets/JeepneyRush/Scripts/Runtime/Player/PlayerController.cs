@@ -46,7 +46,10 @@ namespace JeepneyRush
         private float _gaugeKmh, _gaugeShown;
         // rain on the windshield + wipers (driver view)
         private Transform _wiperL, _wiperR;
-        private float _wet, _wipePhase, _dropsL, _dropsR, _dropSlide;
+        private float _wet, _wipePhase, _dropSlide, _lastAngle;
+        // drop alpha per windshield half × wiper sector (the last one is the glass no blade reaches)
+        private readonly float[,] _drops = new float[2, CockpitBuilder.WipeSectors + 1];
+        private GameObject _rainGlass;
         private bool _wipersOn;
         public bool DriverView { get; private set; }
         private CockpitLayout _layout;
@@ -150,7 +153,7 @@ namespace JeepneyRush
             gauge.localPosition = new Vector3(gp.X, gp.Y, gp.Z);
             gauge.localRotation = Quaternion.Euler(CockpitBuilder.GaugeTiltDeg, 0, 0);
             _needleT = ModelLibrary.Instantiate(ModelLibrary.Get("dash_needle", CockpitBuilder.GaugeNeedle), "Needle", gauge, castShadows: false).transform;
-            ModelLibrary.Instantiate(ModelLibrary.Get("windshield_drops_" + (_layout.Modern ? "modern" : "classic"), () => CockpitBuilder.WindshieldDrops(livery)), "WindshieldRain", _cockpit.transform, castShadows: false);
+            _rainGlass = ModelLibrary.Instantiate(ModelLibrary.Get("windshield_drops_" + (_layout.Modern ? "modern" : "classic"), () => CockpitBuilder.WindshieldDrops(livery)), "WindshieldRain", _cockpit.transform, castShadows: false);
             _wiperL = AddWiper(true);
             _wiperR = AddWiper(false);
             var mp = _layout.MirrorPos;
@@ -174,10 +177,8 @@ namespace JeepneyRush
 
         private void UpdateRainAndWipers(float dt)
         {
-            // drops gather on the glass (faster in a storm) and slowly creep down
+            // drops gather on the glass (faster in a storm) and dry off when the rain stops
             float rate = _wet < 0.05f ? -0.6f : 0.25f + 1.1f * _wet;
-            _dropsL = Mathf.Clamp(_dropsL + rate * dt, 0f, 0.95f);
-            _dropsR = Mathf.Clamp(_dropsR + rate * dt * 0.93f, 0f, 0.95f);
             // wipers: on in rain, faster in a typhoon, park at rest when it stops
             _wipersOn = _wet > 0.08f || (_wipersOn && _wipePhase % 1f > 0.02f && _wipePhase % 1f < 0.98f);
             float period = _wet > 0.7f ? 0.95f : 1.7f;
@@ -190,19 +191,44 @@ namespace JeepneyRush
             // seen from the driver's seat a positive Z rotation is counter-clockwise: up and over to the left
             if (_wiperL != null) _wiperL.localRotation = Quaternion.Euler(0, 0, angle);
             if (_wiperR != null) _wiperR.localRotation = Quaternion.Euler(0, 0, angle);
-            // the blades clear the glass as they pass the top of the stroke
-            if (_wipersOn && before < 0.5f && k >= 0.5f)
+            // the blade clears each slice of glass as it sweeps over it (both ways); drops gather again behind it
+            float lo = Mathf.Min(_lastAngle, angle) - 1f, hi = Mathf.Max(_lastAngle, angle) + 1f;
+            float peak = 0f;
+            for (int h = 0; h < 2; h++)
             {
-                _dropsL = 0.05f; _dropsR = 0.08f;
-                if (DriverView && SignalSound && Services.Audio != null) Services.Audio.Play(Logic.Audio.Sfx.Wiper, 0.35f, Random.Range(0.95f, 1.05f));
+                float hr = rate * (h == 0 ? 1f : 0.93f);
+                for (int i = 0; i <= CockpitBuilder.WipeSectors; i++)
+                {
+                    float a = Mathf.Clamp(_drops[h, i] + hr * dt * (i < CockpitBuilder.WipeSectors ? 0.8f : 1f), 0f, 0.95f);
+                    if (i < CockpitBuilder.WipeSectors && _wipersOn)
+                    {
+                        float c = CockpitBuilder.SectorAngle(i);
+                        if (c >= lo && c <= hi) a = 0f;
+                    }
+                    _drops[h, i] = a;
+                    peak = Mathf.Max(peak, a);
+                }
             }
+            _lastAngle = angle;
+            if (_wipersOn && (before < 0.5f && k >= 0.5f || k < before) && DriverView && SignalSound && Services.Audio != null)
+                Services.Audio.Play(Logic.Audio.Sfx.Wiper, 0.35f, Random.Range(0.95f, 1.05f)); // thunk at each end of the stroke
             _dropSlide += dt * (0.015f + 0.03f * _wet);
+            // nothing on the glass (or not in the driver's seat): skip the drop draw calls entirely
+            bool show = peak > 0.004f && DriverView;
+            if (_rainGlass != null && _rainGlass.activeSelf != show) _rainGlass.SetActive(show);
+            if (!show) return;
             // unlit drops would glow at night: dim them with the darkness
             float light = Mathf.Lerp(1f, 0.38f, MaterialLibrary.Night);
-            MaterialLibrary.SetTint("utexa:windshield_drops_a", new Color(light, light, light, _dropsL));
-            MaterialLibrary.SetTint("utexa:windshield_drops_b", new Color(light, light, light, _dropsR));
-            MaterialLibrary.SetOffset("utexa:windshield_drops_a", new Vector2(0, _dropSlide));
-            MaterialLibrary.SetOffset("utexa:windshield_drops_b", new Vector2(0.37f, _dropSlide * 1.13f));
+            for (int h = 0; h < 2; h++)
+            {
+                var off = h == 0 ? new Vector2(0, _dropSlide) : new Vector2(0.37f, _dropSlide * 1.13f);
+                for (int i = 0; i <= CockpitBuilder.WipeSectors; i++)
+                {
+                    string key = CockpitBuilder.DropKey(h, i);
+                    MaterialLibrary.SetTint(key, new Color(light, light, light, _drops[h, i]));
+                    MaterialLibrary.SetOffset(key, off);
+                }
+            }
         }
 
         /// <summary>Driver's-seat view on/off: cockpit visible, windshield see-through from inside.</summary>

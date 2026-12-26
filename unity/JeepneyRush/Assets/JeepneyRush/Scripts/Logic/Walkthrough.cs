@@ -138,7 +138,7 @@ namespace JeepneyRush.Logic
         {
             ("career", "CAREER", "Kumpletuhin ang mga shift para sa bituin at bagong lisensya. Bayaran ang BOUNDARY bago matapos ang shift!"),
             ("garage", "GARAHE", "Bumili ng bagong jeep at i-upgrade ang makina. Ang mga modernong jeep ay may espesyal na perk."),
-            ("talyer", "TALYER", "Pintura, sticker, busina at palamuti: gawing kakaiba ang jeep mo. Para lang sa jeep na naka-select."),
+            ("talyer", "TALYER", "Livery, pintura, sticker, busina at palamuti. Sa LIVERY, ipinta ang pangalan mo at sariling plaka – libre!"),
             ("modes", "GAME MODES", "Rush Hour: maraming pasahero. Night Shift: gabi buong biyahe. Ghost Race: talunin ang multo ng ibang tsuper."),
             ("fleet", "OPERATOR", "Ang mga jeep na hindi mo minamaneho ay pwedeng mamasada para sa iyo. Kolektahin ang kita pagbalik mo!"),
             ("league", "LEAGUE", "Bawat linggo, 30 tsuper ang naglalaban. Ang top ay aakyat sa susunod na liga."),

@@ -355,6 +355,91 @@ const textures = await page.evaluate(() => {
     flow('river_flow', '#3f7f7a', 'rgba(36,92,88,0.35)', 'rgba(190,230,224,A)', 'rgba(250,255,255,0.8)');
     flow('spillway_flow', '#8fbab3', 'rgba(150,140,120,0.25)', 'rgba(235,250,248,A)', 'rgba(255,255,255,0.9)');
   }
+  // -------------------------------------------------- TALYER liveries: airbrushed artwork for both side panels (1024 × 256,
+  // the front of the jeepney is on the left). The top band (y ≈ 15–75) stays calm: the operator's name is painted there.
+  {
+    const liv = (key, draw) => { const [c, x] = cv(1024, 256); draw(x); gloss(x, 1024, 256); save('liv_' + key, c); };
+    const band = (x, y, h, col) => { x.fillStyle = col; x.fillRect(0, y, 1024, h); };
+    liv('sunburst', (x) => {
+      x.fillStyle = '#FFF3D6'; x.fillRect(0, 0, 1024, 256);
+      const cols = ['#E63946', '#F77F00', '#FCBF49', '#C8102E', '#FFB703'];
+      for (let i = 0; i < 16; i++) { x.fillStyle = cols[i % cols.length]; x.beginPath(); x.moveTo(512, 300); const a0 = Math.PI + i * (Math.PI / 16), a1 = a0 + Math.PI / 32; x.lineTo(512 + Math.cos(a0) * 900, 300 + Math.sin(a0) * 900); x.lineTo(512 + Math.cos(a1) * 900, 300 + Math.sin(a1) * 900); x.fill(); }
+      x.fillStyle = 'rgba(255,243,214,0.9)'; x.fillRect(0, 0, 1024, 82);
+      sun(x, 512, 236, 60, '#FCD116');
+      band(x, 82, 8, '#7B1E3A'); band(x, 226, 10, '#7B1E3A'); band(x, 240, 6, '#FCD116');
+    });
+    liv('alon', (x) => {
+      const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#E8F7FA'); g.addColorStop(0.35, '#7FD1E6'); g.addColorStop(1, '#0B4F6C'); x.fillStyle = g; x.fillRect(0, 0, 1024, 256);
+      for (let k = 0; k < 5; k++) { const y0 = 110 + k * 30; x.fillStyle = ['#2EC4B6', '#118AB2', '#0B6E99', '#08506F', '#063A52'][k]; x.beginPath(); x.moveTo(0, 256); for (let px = 0; px <= 1024; px += 16) x.lineTo(px, y0 + Math.sin(px / 70 + k * 1.3) * 12); x.lineTo(1024, 256); x.fill();
+        x.strokeStyle = 'rgba(255,255,255,0.8)'; x.lineWidth = 4; x.beginPath(); for (let px = 0; px <= 1024; px += 16) x.lineTo(px, y0 + Math.sin(px / 70 + k * 1.3) * 12); x.stroke(); }
+      for (const [cx, cy] of [[140, 90], [880, 96]]) { x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(cx - 30, cy); x.quadraticCurveTo(cx, cy - 28, cx + 30, cy); x.quadraticCurveTo(cx, cy - 12, cx - 30, cy); x.fill(); } // gulls
+    });
+    liv('bulaklak', (x) => {
+      x.fillStyle = '#FFF0F5'; x.fillRect(0, 0, 1024, 256);
+      // a garland of gumamela (hibiscus) and sampaguita along the lower body, leaves between
+      x.strokeStyle = '#2D6A4F'; x.lineWidth = 8; x.beginPath(); for (let px = -20; px <= 1044; px += 10) x.lineTo(px, 170 + Math.sin(px / 60) * 26); x.stroke();
+      for (let k = 0; k < 18; k++) { const px = k * 60 + 10, py = 170 + Math.sin(px / 60) * 26;
+        x.fillStyle = '#3F8F4A'; x.beginPath(); x.ellipse(px + 22, py - 18, 20, 9, -0.6, 0, Math.PI * 2); x.fill();
+        if (k % 2 === 0) { x.fillStyle = k % 4 === 0 ? '#E63946' : '#FF6FA0'; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; x.beginPath(); x.ellipse(px + Math.cos(a) * 16, py + Math.sin(a) * 16, 17, 11, a, 0, Math.PI * 2); x.fill(); } x.fillStyle = '#FFD23F'; x.fillRect(px - 2, py - 22, 4, 22); }
+        else flower(x, px, py, 22); }
+      band(x, 228, 10, '#B5179E'); band(x, 242, 6, '#2D6A4F');
+    });
+    liv('apoy', (x) => {
+      x.fillStyle = '#121214'; x.fillRect(0, 0, 1024, 256);
+      // flames licking back from the front (left), yellow core to red tips
+      for (const [col, sc] of [['#C1121F', 1], ['#F77F00', 0.78], ['#FFD23F', 0.55]]) {
+        x.fillStyle = col; x.beginPath(); x.moveTo(0, 250 - 200 * sc);
+        for (let k = 0; k < 7; k++) { const tx = 120 + k * 120 * sc + 60, ty = 150 + (k % 2) * 40 - 60 * sc; x.quadraticCurveTo(tx - 50, 250 - 160 * sc, tx + 40 * sc + 70, ty); x.quadraticCurveTo(tx, 230 - 60 * sc, tx + 10, 240); }
+        x.lineTo(0, 256); x.fill(); }
+      x.strokeStyle = '#E6EBF2'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 92); x.lineTo(1024, 92); x.stroke();
+      band(x, 236, 8, '#C9CED6');
+    });
+    liv('pinoy', (x) => {
+      x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, 1024, 256);
+      x.fillStyle = '#0038A8'; x.beginPath(); x.moveTo(0, 96); x.bezierCurveTo(300, 60, 650, 150, 1024, 100); x.lineTo(1024, 170); x.bezierCurveTo(650, 220, 300, 130, 0, 166); x.fill();
+      x.fillStyle = '#CE1126'; x.beginPath(); x.moveTo(0, 166); x.bezierCurveTo(300, 130, 650, 220, 1024, 170); x.lineTo(1024, 256); x.lineTo(0, 256); x.fill();
+      x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(0, 80); x.lineTo(250, 168); x.lineTo(0, 256); x.fill();
+      sun(x, 86, 168, 30, '#FCD116'); star(x, 22, 102, 13, '#FCD116'); star(x, 22, 236, 13, '#FCD116'); star(x, 214, 168, 13, '#FCD116');
+      for (let k = 0; k < 8; k++) star(x, 380 + k * 80, 196 + Math.sin(k) * 10, 9, '#FCD116');
+    });
+    liv('kabayo', (x) => {
+      const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#1B263B'); g.addColorStop(1, '#0D1B2A'); x.fillStyle = g; x.fillRect(0, 0, 1024, 256);
+      // galloping chrome horses (the classic hood horses, painted big) between chrome speed lines
+      const horse = (cx, cy, s) => { x.save(); x.translate(cx, cy); x.scale(s, s); const cg = x.createLinearGradient(0, -60, 0, 60); cg.addColorStop(0, '#FFFFFF'); cg.addColorStop(0.5, '#AEB8C4'); cg.addColorStop(1, '#E6EBF2'); x.fillStyle = cg;
+        x.beginPath(); x.moveTo(-70, 0); x.quadraticCurveTo(-60, -30, -20, -28); x.lineTo(20, -30); x.quadraticCurveTo(40, -60, 70, -64); x.lineTo(84, -54); x.lineTo(62, -40); x.quadraticCurveTo(56, -20, 50, -6); x.lineTo(76, 30); x.lineTo(64, 34); x.lineTo(36, 4); x.lineTo(-10, 6); x.lineTo(-40, 40); x.lineTo(-52, 36); x.lineTo(-34, 4); x.quadraticCurveTo(-70, 20, -92, 8); x.quadraticCurveTo(-80, 4, -70, 0); x.fill(); x.restore(); };
+      x.strokeStyle = '#C9CED6'; x.lineWidth = 4; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(0, 196 + k * 12); x.lineTo(1024, 186 + k * 12); x.stroke(); }
+      horse(260, 150, 1.0); horse(520, 150, 1.05); horse(780, 150, 1.0);
+      band(x, 90, 4, '#C9A227');
+    });
+    liv('karera', (x) => {
+      x.fillStyle = '#F4F4F0'; x.fillRect(0, 0, 1024, 256);
+      x.fillStyle = '#E63946'; x.beginPath(); x.moveTo(0, 230); x.lineTo(1024, 100); x.lineTo(1024, 160); x.lineTo(0, 256); x.fill();
+      x.fillStyle = '#1D3557'; x.beginPath(); x.moveTo(0, 190); x.lineTo(1024, 80); x.lineTo(1024, 96); x.lineTo(0, 210); x.fill();
+      for (let k = 0; k < 64; k++) { x.fillStyle = (k + (k >> 4)) % 2 ? '#111111' : '#FFFFFF'; x.fillRect(16 + (k % 16) * 20, 100 + (k >> 4) * 20, 20, 20); }
+      x.fillStyle = '#111111'; x.beginPath(); x.arc(860, 170, 46, 0, Math.PI * 2); x.fill(); x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(860, 170, 38, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#111111'; x.font = `900 46px ${B}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('77', 860, 172);
+    });
+    liv('mural', (x) => {
+      // a Sarao-style painted landscape in a scroll frame: sunset, Mayon, rice terraces, a nipa hut and a carabao
+      const sky = x.createLinearGradient(0, 0, 0, 200); sky.addColorStop(0, '#FFB4A2'); sky.addColorStop(0.5, '#FFD6A5'); sky.addColorStop(1, '#FDFFB6'); x.fillStyle = sky; x.fillRect(0, 0, 1024, 256);
+      x.fillStyle = '#FF7B54'; x.beginPath(); x.arc(760, 120, 44, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#6C757D'; x.beginPath(); x.moveTo(380, 190); x.lineTo(540, 70); x.quadraticCurveTo(550, 64, 560, 70); x.lineTo(720, 190); x.fill(); // Mayon
+      x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(520, 86); x.lineTo(540, 70); x.quadraticCurveTo(550, 64, 560, 70); x.lineTo(580, 86); x.lineTo(565, 82); x.lineTo(550, 90); x.lineTo(535, 82); x.fill();
+      for (let k = 0; k < 6; k++) { x.fillStyle = k % 2 ? '#52B788' : '#74C69D'; x.beginPath(); x.moveTo(0, 150 + k * 18); for (let px = 0; px <= 1024; px += 32) x.lineTo(px, 150 + k * 18 + Math.sin(px / 120 + k) * 10); x.lineTo(1024, 256); x.lineTo(0, 256); x.fill(); }
+      x.fillStyle = '#8B5A2B'; x.fillRect(170, 150, 60, 36); x.fillStyle = '#C9A66B'; x.beginPath(); x.moveTo(160, 152); x.lineTo(200, 118); x.lineTo(240, 152); x.fill(); // nipa hut
+      x.fillStyle = '#4A4A4F'; x.beginPath(); x.ellipse(330, 196, 30, 14, 0, 0, Math.PI * 2); x.fill(); x.fillRect(352, 180, 18, 14); x.fillRect(310, 204, 6, 14); x.fillRect(344, 204, 6, 14); // carabao
+      x.strokeStyle = '#7A4E2D'; x.lineWidth = 14; x.strokeRect(7, 7, 1010, 242); x.strokeStyle = '#C9A227'; x.lineWidth = 4; x.strokeRect(16, 16, 992, 224);
+    });
+    liv('ginto', (x) => {
+      x.fillStyle = '#1A1A1A'; x.fillRect(0, 0, 1024, 256);
+      const gg = x.createLinearGradient(0, 0, 0, 256); gg.addColorStop(0, '#FFF3B0'); gg.addColorStop(0.5, '#FFD700'); gg.addColorStop(1, '#B8860B');
+      x.strokeStyle = gg; x.lineWidth = 5;
+      for (let k = 0; k < 14; k++) { const cx = 40 + k * 73; x.beginPath(); x.arc(cx, 170, 26, Math.PI, 0); x.stroke(); x.beginPath(); x.arc(cx, 170, 12, 0, Math.PI); x.stroke(); } // scrollwork
+      x.lineWidth = 6; x.strokeRect(10, 100, 1004, 140); x.lineWidth = 2; x.strokeRect(20, 108, 984, 124);
+      for (const cx of [140, 512, 884]) { x.fillStyle = gg; x.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 14 : 34; x.lineTo(cx + Math.cos(a) * r, 170 + Math.sin(a) * r); } x.fill(); }
+      x.fillStyle = gg; x.fillRect(0, 88, 1024, 5);
+    });
+  }
   // -------------------------------------------------- Intramuros: cobblestone, two lanes the same way (3.6 m lanes at x = -1.8 / +1.8),
   // a dashed white centre line, worn granite setts, stone gutters; 12 m per tile
   {
@@ -637,6 +722,18 @@ const textures = await page.evaluate(() => {
     icon('ui_person', 128, 128, (x) => { x.fillStyle = '#ffd23f'; x.strokeStyle = '#1b1033'; x.lineWidth = 8; x.beginPath(); x.arc(64, 36, 22, 0, Math.PI * 2); x.fill(); x.stroke(); x.beginPath(); x.roundRect(30, 64, 68, 56, 22); x.fill(); x.stroke(); });
     icon('ui_pause', 128, 128, (x) => { x.fillStyle = '#1b1033'; x.beginPath(); x.roundRect(34, 26, 22, 76, 6); x.roundRect(72, 26, 22, 76, 6); x.fill(); });
     icon('ui_camera', 128, 128, (x) => { x.fillStyle = '#1b1033'; x.beginPath(); x.roundRect(14, 38, 100, 70, 14); x.fill(); x.beginPath(); x.roundRect(42, 24, 44, 22, 6); x.fill(); x.fillStyle = '#ffffff'; x.beginPath(); x.arc(64, 73, 24, 0, Math.PI * 2); x.fill(); x.fillStyle = '#1b1033'; x.beginPath(); x.arc(64, 73, 15, 0, Math.PI * 2); x.fill(); x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(98, 52, 6, 0, Math.PI * 2); x.fill(); });
+    // camera VIEW switch (HUD): a video camera with a swap arrow around it (white on the dark HUD button)
+    icon('ui_view', 128, 128, (x) => {
+      x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(22, 46, 60, 40, 9); x.fill();
+      x.beginPath(); x.moveTo(82, 58); x.lineTo(104, 46); x.lineTo(104, 86); x.lineTo(82, 74); x.fill();
+      x.fillStyle = '#1b1033'; x.beginPath(); x.arc(46, 66, 9, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = '#ffd23f'; x.lineWidth = 9; x.lineCap = 'round';
+      x.beginPath(); x.arc(64, 66, 54, Math.PI * 1.08, Math.PI * 1.62); x.stroke();
+      x.beginPath(); x.arc(64, 66, 54, Math.PI * 0.08, Math.PI * 0.62); x.stroke();
+      const head = (ax, ay, ang) => { x.save(); x.translate(ax, ay); x.rotate(ang); x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(12, 0); x.lineTo(-8, -11); x.lineTo(-8, 11); x.fill(); x.restore(); };
+      head(64 + 54 * Math.cos(Math.PI * 1.62), 66 + 54 * Math.sin(Math.PI * 1.62), Math.PI * 1.62 + Math.PI / 2);
+      head(64 + 54 * Math.cos(Math.PI * 0.62), 66 + 54 * Math.sin(Math.PI * 0.62), Math.PI * 0.62 + Math.PI / 2);
+    });
     icon('ui_horn', 128, 128, (x) => { x.fillStyle = '#ffd23f'; x.strokeStyle = '#1b1033'; x.lineWidth = 8; x.lineJoin = 'round'; x.beginPath(); x.moveTo(18, 52); x.lineTo(46, 52); x.lineTo(100, 22); x.lineTo(100, 106); x.lineTo(46, 76); x.lineTo(18, 76); x.closePath(); x.fill(); x.stroke(); x.strokeStyle = '#1b1033'; x.lineWidth = 7; x.beginPath(); x.arc(100, 64, 18, -0.9, 0.9); x.stroke(); });
     const arrow = (x, dir) => { x.save(); x.translate(64, 64); x.scale(dir, 1); x.fillStyle = '#ffd23f'; x.strokeStyle = '#1b1033'; x.lineWidth = 10; x.lineJoin = 'round'; x.beginPath(); x.moveTo(-40, 0); x.lineTo(10, -42); x.lineTo(10, -16); x.lineTo(42, -16); x.lineTo(42, 16); x.lineTo(10, 16); x.lineTo(10, 42); x.closePath(); x.stroke(); x.fill(); x.restore(); };
     icon('ui_arrow_left', 128, 128, (x) => arrow(x, 1));

@@ -39,7 +39,7 @@ function mat(key) {
   if (key === 'bubble' || key === 'water') return mats[key] = new THREE.MeshBasicMaterial({ visible: false });
   if (['paint', 'chrome', 'gold'].includes(key)) return mats[key] = new THREE.MeshStandardMaterial({ map: palTex, roughness: key === 'paint' ? 0.45 : 0.2, metalness: key === 'paint' ? 0.1 : 0.55 });
   if (key === 'glow') return mats[key] = new THREE.MeshBasicMaterial({ map: palTex });
-  const ua = key.startsWith('utexa:'), u = ua || key.startsWith('utex:'), [name, tint] = key.slice(ua ? 6 : u ? 5 : 4).split('|');
+  const ua = key.startsWith('utexa:'), u = ua || key.startsWith('utex:'), [name, tint] = key.slice(ua ? 6 : u ? 5 : 4).split('#')[0].split('|');
   const m = u ? new THREE.MeshBasicMaterial({ transparent: ua }) : new THREE.MeshStandardMaterial({ color: tint || '#fff', roughness: 0.6 });
   tex(name === 'mirror_view_0' ? 'mirror_view_6' : name).then(t => { if (!name.startsWith('jeepney') && !name.startsWith('stop_') && !name.endsWith('_sign')) t.wrapS = t.wrapT = THREE.RepeatWrapping; m.map = t; m.needsUpdate = true; });
   return mats[key] = m;

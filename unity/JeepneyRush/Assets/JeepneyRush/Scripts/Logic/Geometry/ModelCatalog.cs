@@ -6,9 +6,10 @@ namespace JeepneyRush.Logic.Geometry
     /// <summary>Registry of every procedural model (used by the previewer and tests).</summary>
     public static class ModelCatalog
     {
-        private static MeshData CustomJeepney(string id, string paint, string ws, string rear, string sign, string mud, string orn, string lights)
+        private static MeshData CustomJeepney(string id, string paint, string ws, string rear, string sign, string mud, string orn, string lights,
+            string livery = "", string name = "", string plate = "")
         {
-            var look = new JeepneyLook { jeepney = id, paint = paint, windshield = ws, rear = rear, sign = sign, mudflap = mud, ornament = orn, lights = lights };
+            var look = new JeepneyLook { jeepney = id, paint = paint, windshield = ws, rear = rear, sign = sign, mudflap = mud, ornament = orn, lights = lights, livery = livery, name = name, plate = plate };
             var full = JeepneyBuilder.Build(Customization.Apply(JeepneyCatalog.Get(id), look));
             foreach (var wp in JeepneyBuilder.WheelPositions) MeshOps.Append(full, JeepneyBuilder.BuildWheel(), wp);
             return full;
@@ -35,6 +36,10 @@ namespace JeepneyRush.Logic.Geometry
             yield return ("person", PropBuilder.Person(1));
             yield return ("person_seated", PropBuilder.Person(2, true));
             // talyer customization: every item at least once, on a classic and a modern jeepney
+            // liveries + custom text (operator name on both sides, plate front and rear)
+            foreach (var liv in new[] { "sunburst", "alon", "bulaklak", "apoy", "pinoy", "kabayo", "karera", "mural", "ginto" })
+                yield return ("livery_" + liv, CustomJeepney("pilipinas", "", "", "", "", "", "", "", "liv_" + liv, "MANG KANOR & CO", "JRP 2026"));
+            yield return ("livery_modern", CustomJeepney("modern", "", "", "", "", "", "", "", "liv_pinoy", "TODA NI ALING NENA", "MPUJ 77"));
             yield return ("custom_classic", CustomJeepney("pilipinas", "paint_asul", "ws_godbless", "rear_santonino", "sign_quiapo", "mud_mahal", "orn_eagle", "lights_fog"));
             yield return ("custom_classic2", CustomJeepney("sanjuan", "paint_ginto", "ws_hari", "rear_bayad", "sign_especial", "mud_chrome", "orn_gold", "lights_neon_pink"));
             yield return ("custom_classic3", CustomJeepney("manila", "paint_itim", "ws_sakayna", "rear_howsmy", "sign_cebu", "mud_red", "orn_five", "lights_markers"));

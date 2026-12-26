@@ -433,6 +433,7 @@ namespace JeepneyRush
             var buttons = _menuButtons = UiKit.Box();
             buttons.style.width = 900;
             buttons.style.marginBottom = 14;
+            buttons.Add(HomeTipStrip());
             buttons.Add(JeepPicker());
             // BIYAHE NA!: big, glossy, chrome-trimmed and gently "breathing" so it's the obvious thing to tap
             var playWrap = UiKit.Box();
@@ -490,7 +491,11 @@ namespace JeepneyRush
             _modesBadge = Badge("NEW");
             modes.Add(_modesBadge);
             cards.Add(modes);
-            cards.Add(FeatureCard("GARAGE", "ui_m_garage", UiKit.Hex("#2A9D8F"), OpenGarage, out _garageSub, true));
+            var garage = FeatureCard("GARAGE", "ui_m_garage", UiKit.Hex("#2A9D8F"), () => { if (_talyerBadge != null && _talyerBadge.style.display == DisplayStyle.Flex) OpenTalyer(); else OpenGarage(); }, out _garageSub, true);
+            _talyerBadge = Badge("TALYER");
+            _talyerBadge.style.backgroundColor = UiKit.Hex("#F77F00");
+            garage.Add(_talyerBadge);
+            cards.Add(garage);
             buttons.Add(cards);
             // the dock: everything else, one tap away
             var dock = UiKit.Box();
@@ -896,10 +901,20 @@ namespace JeepneyRush
             right.Add(hearts);
             right.Add(BuildFuelGauge());
             right.Add(BuildSpeedometer());
-            _viewBtn = UiKit.Button("VIEW: LIKOD", () => Services.Game.Session?.ToggleView(), new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.85f), Color.white, 26, 72);
-            _viewBtn.style.width = 230;
+            // camera VIEW switch: a clear icon (players didn't notice a text button) + the view it switches to
+            _viewBtn = UiKit.Button("", () => Services.Game.Session?.ToggleView(), new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.85f), Color.white, 22, 124);
+            _viewBtn.style.width = 150;
             _viewBtn.style.marginTop = 10;
             _viewBtn.style.borderBottomWidth = 7;
+            _viewBtn.style.alignSelf = Align.FlexEnd;
+            _viewBtn.style.flexDirection = FlexDirection.Column;
+            _viewBtn.style.alignItems = Align.Center;
+            _viewBtn.style.justifyContent = Justify.Center;
+            UiKit.Pad(_viewBtn.style, 4, 4);
+            _viewBtn.Add(UiKit.Icon("ui_view", 70));
+            _viewLabel = UiKit.Text("DRIVER", 22, Color.white);
+            _viewLabel.style.marginTop = -2;
+            _viewBtn.Add(_viewLabel);
             right.Add(_viewBtn);
             right.Add(BuildRace()); // agawan race strip (hidden until a race)
             _hudRight = right;      // the coin-combo pill joins this column (BuildJuice)
