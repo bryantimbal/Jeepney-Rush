@@ -212,6 +212,8 @@ namespace JeepneyRush
                 case HazardKind.AshDrift: return 2;
                 case HazardKind.FallenTree: return 2;
                 case HazardKind.Yero: return 2;
+                case HazardKind.CarabaoCart: return 3;
+                case HazardKind.Chickens: return 3;
                 default: return 1;
             }
         }
@@ -271,14 +273,24 @@ namespace JeepneyRush
                 case HazardKind.FallenTree: return Get("ev_tree" + v, () => RouteProps.FallenTree(v));
                 case HazardKind.Yero: return Get("ev_yero" + v, () => RouteProps.Yero(v));
                 case HazardKind.DragonDance: return Get("ev_dragon", RouteProps.DragonDance);
+                case HazardKind.CarabaoCart: return Get("ev_carabaocart" + v, () => NayonTraffic.CarabaoCart(v));
+                case HazardKind.Chickens: return Get("ev_chickens" + v, () => NayonTraffic.Chickens(v));
             }
             return Get("cone", VehicleBuilder.Cone);
         }
 
-        public static void WarmUpTraffic()
+        /// <summary>Sa Aming Nayon's farm trucks (fruit and vegetables, cattle, pigs, coconuts) drawn in place of the box trucks.</summary>
+        public static Model FarmTruck(int variant)
+        {
+            int v = Mathf.Abs(variant) % NayonTraffic.FarmTruckVariants;
+            return Get("farmtruck" + v, () => NayonTraffic.FarmTruck(v));
+        }
+
+        public static void WarmUpTraffic(bool farmTrucks = false)
         {
             foreach (HazardKind k in System.Enum.GetValues(typeof(HazardKind)))
                 for (int v = 0; v < VariantCount(k); v++) Hazard(k, v);
+            if (farmTrucks) for (int v = 0; v < NayonTraffic.FarmTruckVariants; v++) FarmTruck(v);
             Coin();
             Wheel();
             for (int i = 0; i < PropBuilder.PersonVariants; i++) { Person(i); SeatedPerson(i); }

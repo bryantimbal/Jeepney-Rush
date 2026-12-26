@@ -564,14 +564,16 @@ namespace JeepneyRush.Logic
                     if (_routeRng.Chance(0.3)) lane2 = (lane + 1) % _cfg.laneCount;
                     break;
                 case RouteSection.Bukid:
-                    // farm road: mud holes (more after rain), the odd rockfall from the cut bank
-                    if (roll > 0.38f + 0.3f * _wetness(w)) return;
-                    kind = roll < 0.1f ? HazardKind.Rocks : HazardKind.MudPatch;
+                    // farm road: a carabao cart bringing produce to the bayan, mud holes (more after
+                    // rain), the odd rockfall from the cut bank
+                    if (roll > 0.5f + 0.3f * _wetness(w)) return;
+                    kind = roll < 0.14f ? HazardKind.CarabaoCart : roll < 0.22f ? HazardKind.Rocks : HazardKind.MudPatch;
                     if (kind == HazardKind.MudPatch && _routeRng.Chance(0.35)) lane2 = (lane + 1) % _cfg.laneCount;
                     break;
                 case RouteSection.Barrio:
-                    if (roll > 0.22f) return;
-                    kind = HazardKind.Pothole; // lubak
+                    // the barrio: carts, chickens crossing, lubak
+                    if (roll > 0.4f) return;
+                    kind = roll < 0.08f ? HazardKind.CarabaoCart : roll < 0.2f ? HazardKind.Chickens : HazardKind.Pothole;
                     break;
                 default: return;
             }

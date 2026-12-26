@@ -368,6 +368,7 @@ namespace JeepneyRush
             _pabili.Init(_cfg);
             _traffic.Init(_cfg, _rng);
             _obstacles.Init(_cfg, _rng);
+            _traffic.FarmTrucks = _obstacles.FarmTrucks = _env == EnvironmentKind.Nayon; // farm trucks on the barrio road
             _coins.Init(_cfg);
             _difficulty.Init(_cfg);
             _score.Init(_cfg);
@@ -1005,6 +1006,20 @@ namespace JeepneyRush
             h.Hit = true;
             var pos = _player.transform.position;
             if (RouteSoftHazard(h)) return; // drifted sand, flying yero
+            if (h.Kind == HazardKind.Chickens)
+            {
+                // the chickens flap clear in every direction (never hurt): a scare, feathers flying
+                float away = Mathf.Sign(h.transform.localPosition.x - _player.transform.localPosition.x);
+                if (away == 0) away = 1;
+                h.KnockVelocity = new Vector3(away * 5f, 5f, 8f);
+                var t = h.transform;
+                Services.UI.Say(_rng.Chance(0.5) ? "PUTAK! PUTAK!" : "KOKOROKOOO!", () => t.position + Vector3.up * 1.2f, true);
+                Services.UI.Float("MUNTIK MASAGASAAN ANG MGA MANOK!", UIManager.FloatKind.Bad);
+                _fx.Confetti(t.position + Vector3.up * 0.6f, 10);
+                _arcade.Break();
+                _player.Bump(0.03f);
+                return;
+            }
             if (h.Kind == HazardKind.StrayDog || h.Kind == HazardKind.Basketball)
             {
                 // the dog leaps clear (never hurt); the ball bounces off down the road
@@ -1438,6 +1453,7 @@ namespace JeepneyRush
         {
             if (_inZone != null) { zoneZ = _inZone.transform.localPosition.z; length = _cfg.stopZoneLength; return true; }
             if (_stationZone != null) { zoneZ = _stationZone.transform.localPosition.z; length = _cfg.stationZoneLength; return true; }
+            if (PabiliBox(out zoneZ)) { length = PabiliRules.ZoneLength; return true; } // PABILI stalls: same rule as a PARA box
             zoneZ = length = 0f;
             return false;
         }
@@ -1460,7 +1476,7 @@ namespace JeepneyRush
         /// <summary>The BRAKE button glows yellow and reads PARA! while the jeepney is on a box it should stop in.</summary>
         private void UpdateParaHint()
         {
-            bool on = !_dying && _speed > _cfg.stopSpeed && _loadT <= 0 && !_refuelling && (_inZone != null || (_stationZone != null && _fuel.Fraction < 0.97f));
+            bool on = !_dying && _speed > _cfg.stopSpeed && _loadT <= 0 && !_refuelling && (_inZone != null || (_stationZone != null && _fuel.Fraction < 0.97f) || (HasRiders && PabiliBox(out _)));
             if (!on) _hardStop = false;
             if (on == _paraHint) return;
             _paraHint = on;

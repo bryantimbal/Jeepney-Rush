@@ -38,9 +38,9 @@ namespace JeepneyRush
         /// <summary>Distance ahead in "logic" convention (negative = ahead). Unity +Z is ahead.</summary>
         public float LogicZ => -transform.localPosition.z;
 
-        public static GameObject Create(HazardKind kind, int variant, string poolKey)
+        public static GameObject Create(HazardKind kind, int variant, string poolKey, bool farmTruck = false)
         {
-            var model = ModelLibrary.Hazard(kind, variant);
+            var model = farmTruck ? ModelLibrary.FarmTruck(variant) : ModelLibrary.Hazard(kind, variant);
             var root = new GameObject(poolKey);
             var body = ModelLibrary.Instantiate(model, "Body", root.transform, castShadows: !HazardCatalog.IsSoft(kind));
             var def = HazardCatalog.Get(kind);

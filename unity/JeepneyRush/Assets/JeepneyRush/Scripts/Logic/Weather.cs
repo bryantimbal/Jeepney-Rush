@@ -292,6 +292,7 @@ namespace JeepneyRush.Logic
         private readonly float _hp, _lp;
         private readonly float _h1, _h2, _l1, _l2, _hL1, _hL2, _lL1, _lL2;
         private readonly bool _city; // Baguio: bends only out on the highway stretches (see MountainCity)
+        private readonly bool _river; // Sa Aming Nayon: the road dips down to every river spillway
 
         /// <summary>Steepest grade a route may have (Baguio's city streets are famously steep).</summary>
         /// <summary>How far the road 10 m ahead may drift sideways (lanes must stay readable): the zigzag road allows a bit more.</summary>
@@ -305,7 +306,7 @@ namespace JeepneyRush.Logic
             // hill height (m) and bend amplitude (m) per route: Manila has flyovers and gentle
             // street bends, the province rolls, the coastal road winds along the shore
             // the mountain road climbs and winds the most (still ≤ 12% grade, checked by tests)
-            float hills = env == EnvironmentKind.Mountain ? 5f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? 6f : env == EnvironmentKind.Nayon ? 6.5f : env == EnvironmentKind.Beach || env == EnvironmentKind.Ilocos ? 4f
+            float hills = env == EnvironmentKind.Mountain ? 5f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? 6f : env == EnvironmentKind.Nayon ? 3f : env == EnvironmentKind.Beach || env == EnvironmentKind.Ilocos ? 4f
                 : env == EnvironmentKind.Intramuros || env == EnvironmentKind.Quiapo ? 1.5f
                 : env == EnvironmentKind.Baguio ? 8f : env == EnvironmentKind.Cebu ? 4f : env == EnvironmentKind.Edsa ? 2.5f : 3f; // Baguio: steep city hills; EDSA: flyovers
             float bends = env == EnvironmentKind.Manila || env == EnvironmentKind.Quiapo ? 22f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? 34f : env == EnvironmentKind.Nayon ? 40f : env == EnvironmentKind.Mountain ? 48f
@@ -321,6 +322,7 @@ namespace JeepneyRush.Logic
             _lL2 = rng.Range(80, 110);
             _hp = rng.Range(0, 6.28f);
             _lp = rng.Range(0, 6.28f);
+            _river = env == EnvironmentKind.Nayon;
             if (env == EnvironmentKind.Mountain)
             {
                 // zigzag cliff road: tight S-bends one after another, and long climbs and
@@ -345,7 +347,8 @@ namespace JeepneyRush.Logic
         /// <summary>Flat at the start so the run begins on a level, straight road.</summary>
         private static float Ramp(float w) { float t = Math.Max(0, Math.Min(1, (w - 120f) / 250f)); return t * t * (3 - 2 * t); }
 
-        public float Height(float w) => Ramp(w) * (float)(_h1 * Math.Sin(w / _hL1 + _hp) + _h2 * Math.Sin(w / _hL2 + _hp * 2));
+        public float Height(float w) => Ramp(w) * (float)(_h1 * Math.Sin(w / _hL1 + _hp) + _h2 * Math.Sin(w / _hL2 + _hp * 2))
+            - (_river ? RouteSections.SpillwayDip(EnvironmentKind.Nayon, w) : 0f);
         public float Lateral(float w) => Ramp(w) * (_city ? 0.12f + 0.88f * MountainCity.HighwayBlend(w) : 1f) * (float)(_l1 * Math.Sin(w / _lL1 + _lp) + _l2 * Math.Sin(w / _lL2 + _lp * 3));
 
         /// <summary>How sharply the road turns at <paramref name="w"/> (1/m; positive = to the right).</summary>

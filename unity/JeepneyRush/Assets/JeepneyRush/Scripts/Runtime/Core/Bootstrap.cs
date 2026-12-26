@@ -135,7 +135,7 @@ namespace JeepneyRush
             ModelLibrary.Jeepney(JeepneyCatalog.Get(Services.Save.Data.selectedJeepney).Id);
             ui.SetSplashProgress(0.6f, "Calling the traffic…");
             yield return null;
-            ModelLibrary.WarmUpTraffic();
+            ModelLibrary.WarmUpTraffic(true); // + the farm trucks (Sa Aming Nayon)
             ui.SetSplashProgress(0.75f, "Building Manila streets…");
             yield return null;
             ModelLibrary.WarmUpScenery((EnvironmentKind)Services.Save.Data.selectedEnvironment);

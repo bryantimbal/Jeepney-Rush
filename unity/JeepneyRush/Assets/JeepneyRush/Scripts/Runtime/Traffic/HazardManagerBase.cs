@@ -20,15 +20,18 @@ namespace JeepneyRush
         }
 
         public void SetRandom(GameRandom rng) => Rng = rng;
+        /// <summary>Sa Aming Nayon: trucks are drawn as farm trucks (same size and behaviour).</summary>
+        public bool FarmTrucks;
         /// <summary>The jeepney's sideways position (set every frame by the session).</summary>
         public float PlayerX;
 
         public Hazard Spawn(HazardKind kind, int lane, float unityZ, float speed, bool solid)
         {
-            int variant = Rng.Int(0, ModelLibrary.VariantCount(kind) - 1);
-            string key = $"hz:{kind}:{variant}";
+            bool farm = FarmTrucks && kind == HazardKind.Truck;
+            int variant = Rng.Int(0, (farm ? Logic.Geometry.NayonTraffic.FarmTruckVariants : ModelLibrary.VariantCount(kind)) - 1);
+            string key = farm ? $"hz:FarmTruck:{variant}" : $"hz:{kind}:{variant}";
             var pools = Services.Pools;
-            if (!pools.Has(key)) pools.Register(key, () => Hazard.Create(kind, variant, key));
+            if (!pools.Has(key)) pools.Register(key, () => Hazard.Create(kind, variant, key, farm));
             var h = pools.Get(key, transform).GetComponent<Hazard>();
             h.ResetState(lane, speed, solid);
             float x = Cfg.LaneX(lane);

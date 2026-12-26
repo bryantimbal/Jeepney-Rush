@@ -336,6 +336,25 @@ const textures = await page.evaluate(() => {
     x.fillStyle = 'rgba(86,120,52,0.5)'; x.fillRect(0, 0, px(-5.0), H); x.fillRect(px(5.0), 0, W - px(5.0), H);
     save('road_nayon', c);
   }
+  // -------------------------------------------------- Sa Aming Nayon: running water (the river, and the film over the spillway slab).
+  // Seamless both ways; scrolled sideways in the game (u = across the road) so the water visibly runs downstream.
+  {
+    const flow = (key, base, deep, streak, foam) => {
+      const W = 256, H = 256; const [c, x] = cv(W, H);
+      x.fillStyle = base; x.fillRect(0, 0, W, H);
+      const wrap = (f) => { for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) f(ox, oy); };
+      for (let i = 0; i < 60; i++) { const cx = Math.random() * W, cy = Math.random() * H, rw = 20 + Math.random() * 60, rh = 6 + Math.random() * 14;
+        wrap((ox, oy) => { x.fillStyle = deep; x.beginPath(); x.ellipse(cx + ox, cy + oy, rw, rh, 0, 0, Math.PI * 2); x.fill(); }); }
+      // streaks along the flow (x): long thin ripples, a few bright crests
+      for (let i = 0; i < 70; i++) { const cx = Math.random() * W, cy = Math.random() * H, len = 18 + Math.random() * 60, th = 1 + Math.random() * 2.2, a = 0.25 + Math.random() * 0.45;
+        wrap((ox, oy) => { x.strokeStyle = streak.replace('A', a.toFixed(2)); x.lineWidth = th; x.beginPath(); x.moveTo(cx + ox, cy + oy); x.quadraticCurveTo(cx + ox + len / 2, cy + oy + (Math.random() - 0.5) * 6, cx + ox + len, cy + oy); x.stroke(); }); }
+      for (let i = 0; i < 26; i++) { const cx = Math.random() * W, cy = Math.random() * H, len = 6 + Math.random() * 18;
+        wrap((ox, oy) => { x.strokeStyle = foam; x.lineWidth = 2.5; x.beginPath(); x.moveTo(cx + ox, cy + oy); x.lineTo(cx + ox + len, cy + oy + 1); x.stroke(); }); }
+      save(key, c);
+    };
+    flow('river_flow', '#3f7f7a', 'rgba(36,92,88,0.35)', 'rgba(190,230,224,A)', 'rgba(250,255,255,0.8)');
+    flow('spillway_flow', '#8fbab3', 'rgba(150,140,120,0.25)', 'rgba(235,250,248,A)', 'rgba(255,255,255,0.9)');
+  }
   // -------------------------------------------------- Intramuros: cobblestone, two lanes the same way (3.6 m lanes at x = -1.8 / +1.8),
   // a dashed white centre line, worn granite setts, stone gutters; 12 m per tile
   {

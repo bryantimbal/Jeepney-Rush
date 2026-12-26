@@ -89,6 +89,13 @@ namespace JeepneyRush.Logic
         public const float SpillwaySplashKeep = 0.8f, SpillwayFloodKeep = 0.65f, SpillwaySoakSeconds = 1.6f;
         public const float SpillwayFloodFrom = 0.45f;
         /// <summary>Wet farm roads turn to mud: brakes grip this much less at full wetness (Nayon only).</summary>
+        /// <summary>How fast the river (and the film of water across the slab) runs, in texture tiles per second.</summary>
+        public const float RiverFlowSpeed = 0.45f, SlabFlowSpeed = 0.7f;
+        /// <summary>The spillway slab is rough and rocky: a jolt about every this many metres while crossing.</summary>
+        public const float SpillwayBumpEvery = 4.5f;
+        /// <summary>Jolt strength on the slab: harder the faster you go (visual and a rumble only, never steering or speed).</summary>
+        public static float SpillwayBump(float speed, float cruise) => 0.025f + 0.07f * Math.Max(0f, Math.Min(1f, speed / Math.Max(1f, cruise)));
+
         public const float MudBrakeLoss = 0.3f;
         public static float MudBrakeGrip(EnvironmentKind env, float wet) => env == EnvironmentKind.Nayon ? 1f - MudBrakeLoss * Math.Max(0f, Math.Min(1f, wet)) : 1f;
 

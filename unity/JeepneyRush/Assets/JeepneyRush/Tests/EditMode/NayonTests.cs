@@ -204,5 +204,125 @@ namespace JeepneyRush.Tests
             Assert.Greater(RouteProps.PabiliStall("SUMAN").SubmeshKeys.Count, 0);
             Assert.Greater(RouteProps.PabiliStall("BUKO").SubmeshKeys.Count, 0);
         }
+
+        [Test]
+        public void BarangayTanodsRunTheCheckpointsNotThePolice()
+        {
+            Assert.AreEqual(EnforcerKind.Tanod, Enforcers.For(Nayon));
+            Assert.AreEqual("BARANGAY CHECKPOINT", Enforcers.Checkpoint(Enforcers.For(Nayon)));
+            Assert.AreEqual(EnforcerKind.Police, Enforcers.For(EnvironmentKind.Provincial), "the highway keeps its police checkpoint");
+        }
+
+        [Test]
+        public void TheRoadDipsDownToTheRiverAndTheShouldersOpenOverTheWater()
+        {
+            float s0 = RouteSections.SpillwayFirst + RouteSections.SpillwayPeriod * 2, s1 = s0 + RouteSections.SpillwayLength;
+            for (float w = s0; w <= s1; w += 5f)
+            {
+                Assert.AreEqual(RouteSections.SpillwayDepth, RouteSections.SpillwayDip(Nayon, w), 1e-4f, "flat bottom across the crossing (level river) at " + w);
+                Assert.AreEqual(RouteSections.RiverCutDepth, RouteSections.RiverCut(w), 1e-4f);
+            }
+            Assert.AreEqual(0f, RouteSections.SpillwayDip(Nayon, s0 - RouteSections.SpillwayRamp - 1f));
+            Assert.AreEqual(0f, RouteSections.SpillwayDip(Nayon, s1 + RouteSections.SpillwayRamp + 1f));
+            Assert.AreEqual(0f, RouteSections.RiverCut(s0 - 4f), "the ground is only cut beside the river");
+            Assert.AreEqual(0f, RouteSections.SpillwayDip(EnvironmentKind.Provincial, s0 + 30f), "other routes never dip");
+            // the dip is in the road shape: the crossing sits below the road just before it
+            for (int seed = 1; seed <= 200; seed++)
+            {
+                var shape = new RoadShape(seed, Nayon);
+                for (float w = s0 - 80f; w < s1 + 80f; w += 0.5f) Assert.Less(Math.Abs(shape.Slope(w)), RoadShape.MaxGrade(Nayon), "grade at " + w + ", seed " + seed);
+            }
+        }
+
+        [Test]
+        public void TheSlabIsRockyAndTheRiverRuns()
+        {
+            Assert.Greater(RouteRules.SpillwayBump(10f, 10f), RouteRules.SpillwayBump(2f, 10f), "slower = gentler jolts");
+            Assert.LessOrEqual(RouteRules.SpillwayBump(30f, 10f), 0.1f);
+            Assert.Greater(RouteRules.RiverFlowSpeed, 0f);
+            var keys = new HashSet<string>();
+            for (int v = 0; v < RouteSections.Variants(Nayon); v++)
+                if (RouteSections.Canonical(Nayon, v) == v) keys.UnionWith(SceneryProvinces.ChunkVariant(Nayon, v).SubmeshKeys);
+            Assert.IsTrue(keys.Contains("tex:river_flow") && keys.Contains("tex:spillway_flow"), "running water on the spillway: " + string.Join(",", keys));
+        }
+
+        [Test]
+        public void CarabaoCartsChickensAndDogsOnTheBarrioRoad()
+        {
+            Assert.IsTrue(HazardCatalog.IsMoving(HazardKind.CarabaoCart), "the cart rolls slowly");
+            Assert.Less(HazardCatalog.Get(HazardKind.CarabaoCart).MaxSpeed, HazardCatalog.Get(HazardKind.Kalesa).MaxSpeed, "slower than a kalesa");
+            Assert.IsTrue(HazardCatalog.StepsAsideOnHorn(HazardKind.CarabaoCart));
+            Assert.IsTrue(HazardCatalog.IsSoft(HazardKind.Chickens), "chickens flap clear: a scare, not a crash");
+            Assert.AreEqual(RoadEventKind.Chickens, RoadEvents.EventOf(HazardKind.Chickens));
+            Assert.AreEqual(RoadEventKind.CarabaoCart, RoadEvents.EventOf(HazardKind.CarabaoCart));
+            Assert.IsNotEmpty(RoadEvents.Warning(RoadEventKind.Chickens));
+            Assert.IsNotEmpty(RoadEvents.Warning(RoadEventKind.CarabaoCart));
+            int carts = 0, chickens = 0, dogs = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var (_, sink, cfg) = Run(Nayon, seed, 6f);
+                foreach (var h in sink.Hazards)
+                {
+                    if (h.kind == HazardKind.CarabaoCart) { carts++; Assert.Greater(h.speed, 0f, "carts move"); Assert.AreEqual(cfg.laneCount - 1, h.lane, "carts keep to the jeepney's side"); }
+                    if (h.kind == HazardKind.Chickens) chickens++;
+                    if (h.kind == HazardKind.StrayDog) dogs++;
+                }
+            }
+            Assert.Greater(carts, 3, "carabao carts bringing produce to the bayan");
+            Assert.Greater(chickens, 3, "chickens crossing the road");
+            Assert.Greater(dogs, 0, "dogs on the road");
+            for (int v = 0; v < 3; v++)
+            {
+                Assert.Greater(NayonTraffic.CarabaoCart(v).Positions.Count, 0);
+                Assert.Greater(NayonTraffic.Chickens(v).Positions.Count, 0);
+            }
+        }
+
+        [Test]
+        public void FarmTrucksFitTheTruckFootprint()
+        {
+            var def = HazardCatalog.Get(HazardKind.Truck);
+            for (int v = 0; v < NayonTraffic.FarmTruckVariants; v++)
+            {
+                var (min, max) = NayonTraffic.FarmTruck(v).Bounds();
+                Assert.LessOrEqual(Math.Max(-min.X, max.X), def.HalfWidth + 0.1f, "width, variant " + v);
+                Assert.LessOrEqual(Math.Max(-min.Z, max.Z), def.HalfLength + 0.1f, "length, variant " + v);
+            }
+        }
+
+        [Test]
+        public void KitesFlyOverTheFieldsNotTheRoad()
+        {
+            var b = new MeshBuilder();
+            var rng = new GameRandom(3);
+            for (int i = 0; i < 20; i++) NayonTraffic.KiteKids(b, rng, (i % 2 == 0 ? -1 : 1) * 10.5f, 0, i % 2 == 0 ? -1 : 1, 0.2f);
+            foreach (var p in b.Data.Positions) Assert.Greater(Math.Abs(p.X), SceneryBuilder.RoadHalfWidth, "nothing over the lanes");
+        }
+
+        [Test]
+        public void BrakingInAPabiliBoxAlwaysStopsInsideIt()
+        {
+            // same rule as a PARA box: from any speed, holding BRAKE from the moment the jeepney touches
+            // the stall's box stops it before the box's far line
+            var cfg = new BalanceConfig();
+            float len = PabiliRules.ZoneLength;
+            foreach (float v0 in new[] { 4f, 8f, 12f, 18f, 24f })
+            {
+                float zoneZ = len / 2f + cfg.playerHalfLength + cfg.zoneSlack - 0.01f; // just touching the near edge
+                Assert.IsTrue(StopRules.InZone(zoneZ, 0f, 0f, cfg, len));
+                float v = v0;
+                for (int i = 0; i < 2000 && v > 0f; i++)
+                {
+                    float dt = 1f / 60f;
+                    float decel = StopRules.AssistDecel(v, zoneZ, len, cfg);
+                    float nv = float.IsPositiveInfinity(decel) ? 0f : Math.Max(0f, v - decel * dt);
+                    zoneZ -= (v + nv) / 2f * dt;
+                    v = nv;
+                }
+                Assert.AreEqual(0f, v, "stopped from " + v0);
+                Assert.GreaterOrEqual(StopRules.FarLineDistance(zoneZ, len, cfg), -0.05f, "front bumper stays inside the PABILI box from " + v0 + " m/s");
+                Assert.IsTrue(StopRules.InZone(zoneZ, 0f, 0f, cfg, len), "and the stall counts it");
+            }
+        }
     }
 }

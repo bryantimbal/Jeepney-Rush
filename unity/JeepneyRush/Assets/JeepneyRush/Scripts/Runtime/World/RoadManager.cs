@@ -21,7 +21,7 @@ namespace JeepneyRush
         private readonly List<RoadSegment> _free = new List<RoadSegment>();
         private Material _road, _sidewalk, _curb;
         private const float RowMetres = 5f;
-        private struct Strip { public Mesh Mesh; public Vector3[] Base; public Vector3[] Work; public Vector3 Origin; }
+        private struct Strip { public Mesh Mesh; public Vector3[] Base; public Vector3[] Work; public Vector3 Origin; public bool Sink; }
         private readonly List<Strip> _strips = new List<Strip>();
         private bool _bent;
         private float _roadDry = 0.45f;
@@ -207,7 +207,7 @@ namespace JeepneyRush
             mesh.SetTriangles(tris, 0);
             // generous bounds: bending moves vertices far sideways / up on curves and hills
             mesh.bounds = new Bounds(new Vector3((a.x + b.x) / 2, 0, a.z + length / 2), new Vector3(Mathf.Abs(b.x - a.x) + 300f, 120f, length + 20f));
-            _strips.Add(new Strip { Mesh = mesh, Base = verts, Work = (Vector3[])verts.Clone(), Origin = origin });
+            _strips.Add(new Strip { Mesh = mesh, Base = verts, Work = (Vector3[])verts.Clone(), Origin = origin, Sink = name == "Sidewalk" || name == "Ground" });
             return mesh;
         }
 
@@ -222,12 +222,16 @@ namespace JeepneyRush
                 return;
             }
             _bent = true;
+            bool river = Environment == EnvironmentKind.Nayon;
             foreach (var st in _strips)
             {
+                bool sink = river && st.Sink;
                 for (int i = 0; i < st.Base.Length; i++)
                 {
                     var v = st.Base[i];
                     st.Work[i] = v + RoadCurve.Offset(st.Origin.z + v.z);
+                    // Sa Aming Nayon: the grass shoulders and the ground drop away where the river runs past the spillway slab
+                    if (sink) st.Work[i].y -= RouteSections.RiverCut(RoadCurve.Distance + st.Origin.z + v.z);
                 }
                 st.Mesh.vertices = st.Work;
             }

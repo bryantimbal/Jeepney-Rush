@@ -39,7 +39,7 @@ namespace JeepneyRush
         private int _ashHits, _ashSurvived;
         // Sa Aming Nayon: the spillway crossing (splash once per crossing, soaked engine), dust on the dry dirt road
         private bool _onSpill, _spillSplashed;
-        private float _spillSoakT, _spillSprayT, _dustT;
+        private float _spillSoakT, _spillSprayT, _dustT, _flowT, _spillBumpM;
 
         private void SetupRoutes()
         {
@@ -53,7 +53,7 @@ namespace JeepneyRush
             _inAsh = _ashSpoiled = false;
             _ashHits = _ashSurvived = 0;
             _onSpill = _spillSplashed = false;
-            _spillSoakT = _spillSprayT = _dustT = 0f;
+            _spillSoakT = _spillSprayT = _dustT = _flowT = _spillBumpM = 0f;
             _ash = AshfallBanks.Has(_env) ? new AshfallBanks(_seed, _env) : null;
             _weather.Ash = 0f;
             Services.UI.SetAshHaze(0f);
@@ -228,6 +228,23 @@ namespace JeepneyRush
                 _spillSplashed = false;
                 if (playing && flooded) Services.UI.Float("MALALIM ANG TUBIG · DAHAN-DAHAN!", UIManager.FloatKind.Info);
             }
+            // the river keeps running: the water slides across the slab and down the river
+            _flowT += dt;
+            MaterialLibrary.SetOffset("tex:river_flow", new Vector2(-(_flowT * RouteRules.RiverFlowSpeed) % 1f, 0f));
+            MaterialLibrary.SetOffset("tex:spillway_flow", new Vector2(-(_flowT * RouteRules.SlabFlowSpeed) % 1f, 0f));
+            if (RouteSections.IsSpillway(_env, w) && v > 1.5f && playing)
+            {
+                // rough, rocky slab: jolts every few metres (visual and a rumble only)
+                _spillBumpM += v * dt;
+                if (_spillBumpM >= RouteRules.SpillwayBumpEvery)
+                {
+                    _spillBumpM = Random.Range(-1.2f, 0.6f);
+                    float k = RouteRules.SpillwayBump(v, baseV);
+                    _player.Bump(k);
+                    _camera.AddShake(k * 0.8f);
+                    if (k > 0.06f) Haptics.Pulse(12);
+                }
+            }
             if (on)
             {
                 if ((_spillSprayT -= dt) <= 0f && v > 1f) { _spillSprayT = 0.12f; _fx.Spray(at, _speed); }
@@ -377,6 +394,20 @@ namespace JeepneyRush
         }
 
         // ---------------------------------------------------------------- PABILI
+        /// <summary>
+        /// Is the jeepney on the next PABILI stall's box (any overlap, like a PARA box)? Then BRAKE
+        /// always stops it inside the box (<see cref="ParaBox"/>), on every route with stalls.
+        /// </summary>
+        private bool PabiliBox(out float zoneZ)
+        {
+            zoneZ = 0f;
+            if (_pabili == null) return false;
+            var s = _pabili.Next();
+            if (s == null) return false;
+            zoneZ = s.transform.localPosition.z;
+            return StopRules.InZone(zoneZ, _player.transform.localPosition.x, _cfg.LaneX(s.Stop.Lane), _cfg, PabiliRules.ZoneLength);
+        }
+
         private void TickPabili(float dt, float v)
         {
             var s = _pabili.Next();

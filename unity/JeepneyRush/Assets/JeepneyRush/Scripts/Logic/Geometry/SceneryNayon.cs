@@ -125,6 +125,7 @@ namespace JeepneyRush.Logic.Geometry
                 SceneryProvinces.BasketballHoop(b, cs * (BL + 6f), 9.5f, cs);
             }
             if (design == 2) SceneryProvinces.SariSari(b, rng, -(R + 3.4f), rng.Range(-10f, 10f), -1f);
+            if (rng.Chance(0.3)) { float ks = rng.Chance(0.5) ? -1f : 1f; NayonTraffic.KiteKids(b, rng, ks * (BL + 1.5f), rng.Range(-12f, 12f), ks, SY); } // kids flying saranggola
             SceneryProvinces.PowerPole(b, rng, rng.Chance(0.5) ? -1f : 1f);
             if (rng.Chance(0.45)) VendorBuilder.Random(b, rng, EnvironmentKind.Nayon, rng.Chance(0.5) ? -1f : 1f, SY, rng.Range(-L / 2 + 4, L / 2 - 4));
             Hills(b, rng);
@@ -160,8 +161,8 @@ namespace JeepneyRush.Logic.Geometry
                         if (corn)
                         {
                             b.Box("paint", "#8C6B45", 9f, 0.1f, 9.6f, side * (px + 4.5f), 0.06f, pz + 5f);
-                            for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++)
-                                b.Box("paint", r % 2 == 0 ? "#7FA83A" : "#6E9630", 0.25f, 1.6f, 0.25f, side * (px + 1.2f + c * 2.1f), 0.85f, pz + 1.2f + r * 2.4f);
+                            for (int r = 0; r < 4; r++) for (int c = 0; c < 3; c++)
+                                b.Box("paint", r % 2 == 0 ? "#7FA83A" : "#6E9630", 0.25f, 1.6f, 0.25f, side * (px + 1.5f + c * 2.9f), 0.85f, pz + 1.2f + r * 2.4f);
                         }
                         else
                         {
@@ -176,6 +177,8 @@ namespace JeepneyRush.Logic.Geometry
                 // loose stones on the shoulder
                 for (int i = 0; i < 5; i++) b.Sphere("paint", rng.Pick(new[] { "#8C8378", "#6E675E", "#A39A8C" }), rng.Range(0.15f, 0.4f), side * rng.Range(R + 0.4f, BL - 0.4f), SY + 0.05f, rng.Range(-L / 2, L / 2), 5, 1.2f, 0.6f, 1f);
             }
+            // children flying saranggola from the dikes (the wind over the open fields)
+            if (rng.Chance(0.55)) { float ks = rng.Chance(0.5) ? -1f : 1f; NayonTraffic.KiteKids(b, rng, ks * (BL + rng.Range(3f, 12f)), rng.Range(-12f, 12f), ks, 0.25f); }
             float hutSide = design % 2 == 0 ? 1f : -1f;
             if (!landmark) SceneryProvinces.BahayKubo(b, hutSide * (BL + rng.Range(8f, 14f)), rng.Range(-10f, 10f), rng.Range(0f, 6.28f));
             if (design != 2) SceneryProvinces.Carabao(b, -hutSide * (BL + rng.Range(6f, 16f)), rng.Range(-12f, 12f), rng.Range(0f, 6.28f));
@@ -211,22 +214,62 @@ namespace JeepneyRush.Logic.Geometry
         }
 
         // ------------------------------------------------------------------ river spillway
+        /// <summary>Tile size (m) of the running-water textures: 40 m slices hold whole tiles, so the water is seamless.</summary>
+        private const float FlowTile = 8f;
+
+        /// <summary>Flat water surface scrolled by the session (<c>tex:river_flow</c> / <c>tex:spillway_flow</c>): u runs across the road, downstream to +x.</summary>
+        private static void Flow(MeshBuilder b, string tex, float x0, float x1, float y, float z0, float z1)
+        {
+            V2 Uv(float x, float z) => new V2(x / FlowTile, (z + L / 2) / FlowTile);
+            b.Quad("tex:" + tex, new V3(x0, y, z0), new V3(x0, y, z1), new V3(x1, y, z1), new V3(x1, y, z0), new V3(0, 1, 0), Uv(x0, z0), Uv(x0, z1), Uv(x1, z1), Uv(x1, z0));
+        }
+
+        private static readonly string[] Stones = { "#8C8378", "#6E675E", "#A39A8C", "#7D766B" };
+
         /// <summary>
-        /// The river spillway: a wide shallow river with gravel bars and the road crossing on a low
-        /// concrete slab with water running over it, red-white depth posts on both edges, white water
-        /// tumbling off the downstream side, a carabao bathing. 2 slices long (RouteSections.SpillwayLength).
+        /// The river spillway, down in the river valley (the road dips <see cref="RouteSections.SpillwayDepth"/> m
+        /// to reach it): a wide river running left to right under and over a rough concrete slab. Upstream the
+        /// water piles against the slab, runs across it in a shallow sheet over loose rocks, and tumbles off the
+        /// downstream lip onto boulders. Red-white depth posts mark both edges; earth banks rise to the fields on
+        /// both sides of the valley. 2 slices long (RouteSections.SpillwayLength). Only the flat slab, the
+        /// water sheet and flat stones lie on the lanes.
         /// </summary>
         public static void Spillway(MeshBuilder b, GameRandom rng)
         {
+            const float zA = -L / 2 - 0.1f, zB = L / 2 + 0.1f;
             foreach (float side in Sides)
             {
-                b.Box("paint", "#9C8F78", 90f, 0.1f, L + 0.2f, side * (R + 45f), -0.9f, 0);                       // river bed
-                b.Box("water", "#4F8F8A", 90f, 0.06f, L + 0.2f, side * (R + 45f), -0.45f, 0);                     // the river
-                for (int i = 0; i < 7; i++)
-                    b.Sphere("paint", rng.Pick(new[] { "#8C8378", "#6E675E", "#A39A8C" }), rng.Range(0.4f, 1.3f), side * rng.Range(R + 3f, R + 40f), -0.45f, rng.Range(-L / 2, L / 2), 6, 1.2f, 0.5f, 1f);
-                for (int i = 0; i < 2; i++) b.Box("paint", "#B2A68E", rng.Range(5f, 10f), 0.2f, rng.Range(6f, 14f), side * rng.Range(R + 10f, R + 35f), -0.4f, rng.Range(-L / 2 + 6, L / 2 - 6)); // gravel bars
-                // the slab's sides drop into the river
-                b.Box("paint", "#A9A398", 0.4f, 0.9f, L + 0.2f, side * (R + 0.2f), -0.42f, 0);
+                bool down = side > 0; // downstream (right): the water has dropped off the slab
+                float wy = down ? -0.85f : -0.28f;
+                const float RW = 22f; // river width beside the slab, out to the steep bank
+                b.Box("paint", "#857A66", RW + 2f, 0.1f, L + 0.2f, side * (R + RW / 2f), wy - 0.55f, 0);           // river bed
+                Flow(b, "river_flow", down ? R + 0.3f : -R - RW - 1f, down ? R + RW + 1f : -R - 0.3f, wy, zA, zB);  // the running river
+                // boulders and gravel bars sticking out of the current
+                for (int i = 0; i < 12; i++)
+                {
+                    float r = rng.Range(0.35f, 1.2f);
+                    b.Sphere("paint", rng.Pick(Stones), r, side * rng.Range(R + 2.5f, R + RW - 2f), wy - r * 0.25f, rng.Range(-L / 2, L / 2), 6, 1.2f, 0.55f, 1f);
+                }
+                b.Box("paint", "#B2A68E", rng.Range(4f, 7f), 0.25f, rng.Range(6f, 12f), side * rng.Range(R + 8f, R + 16f), wy + 0.05f, rng.Range(-L / 2 + 6, L / 2 - 6)); // gravel bar
+                // the river cut: steep earth banks rising well above the road to the fields on top (the road
+                // came down to the river), roots and stones in the bank, bamboo and trees along the top
+                float top = RouteSections.SpillwayDepth + 1.4f, bx = R + RW + 1.2f;
+                b.Box("paint", "#8A6A44", 3.2f, top - wy, L + 0.2f, side * bx, (top + wy) / 2f, 0, new Rot(0, 0, side * 0.28f));
+                b.Box("paint", "#6E5234", 3.3f, 0.35f, L + 0.2f, side * (bx - 0.35f), wy + 0.6f, 0, new Rot(0, 0, side * 0.28f)); // wet line
+                for (int i = 0; i < 8; i++) b.Sphere("paint", rng.Pick(Stones), rng.Range(0.3f, 0.7f), side * (bx - rng.Range(0.6f, 1.3f)), rng.Range(wy, top - 0.6f), rng.Range(-L / 2, L / 2), 5, 1.2f, 0.8f, 1f);
+                b.Box("paint", "#5E8C3A", 40f, 0.4f, L + 0.2f, side * (bx + 21.5f), top, 0);                                     // the fields up on top
+                for (int i = 0; i < 3; i++) BambooClump(b, rng, side * rng.Range(bx + 2f, bx + 5f), rng.Range(-L / 2 + 3, L / 2 - 3));
+                b.Push(new V3(0, top, 0), Rot.None); Greenery(b, rng, side, bx + 6f, bx + 30f, 3); b.Pop();
+                for (int i = 0; i < 4; i++)
+                {
+                    float fx = side * (bx + 8f + i * 7f);
+                    b.Box("paint", i % 2 == 0 ? "#7CB518" : "#5C9E1F", 6.5f, 0.12f, L - 2f, fx, top + 0.25f, 0);              // paddies on the terrace
+                }
+                // the slab's concrete sides, with rip-rap on the downstream face
+                b.Box("paint", "#A9A398", 0.5f, down ? 1.1f : 0.5f, L + 0.2f, side * (R + 0.25f), down ? -0.5f : -0.2f, 0);
+                if (down)
+                    for (int i = 0; i < 26; i++)
+                        b.Sphere("paint", rng.Pick(Stones), rng.Range(0.25f, 0.5f), R + rng.Range(0.5f, 2.2f), -0.75f, rng.Range(-L / 2, L / 2), 5, 1.2f, 0.7f, 1f);
                 // depth posts along both edges
                 for (float pz = -L / 2 + 2f; pz < L / 2; pz += 4.5f)
                 {
@@ -234,20 +277,35 @@ namespace JeepneyRush.Logic.Geometry
                     b.Cylinder("paint", "#E63946", 0.095f, 0.095f, 0.3f, 6, side * (R - 0.25f), 0.85f, pz);
                 }
             }
-            // the slab and the water film running across it (flat on the road)
-            b.Box("paint", "#B8B2A6", R * 2f, 0.03f, L + 0.2f, 0, 0.015f, 0);
-            b.Box("water", "#9CCFCA", R * 2f - 0.5f, 0.02f, L + 0.2f, 0, 0.045f, 0);
-            // ripples: the river running across the slab (left to right, downstream)
-            for (int i = 0; i < 26; i++)
-                b.Box("paint", i % 3 == 0 ? "#F2FBFA" : "#CDEBE7", rng.Range(0.8f, 2.6f), 0.012f, rng.Range(0.06f, 0.12f), rng.Range(-R + 0.6f, R - 0.6f), 0.06f, rng.Range(-L / 2 + 0.5f, L / 2 - 0.5f), new Rot(0, rng.Range(-0.25f, 0.25f), 0));
-            for (int i = 0; i < 18; i++) b.Box("glow", "#F2FBFA", rng.Range(0.3f, 0.7f), 0.03f, rng.Range(1.5f, 4f), R + rng.Range(0.3f, 1.4f), -0.2f, rng.Range(-L / 2, L / 2)); // white water downstream
-            if (rng.Chance(0.6)) SceneryProvinces.Carabao(b, -(R + rng.Range(9f, 16f)), rng.Range(-10f, 10f), rng.Range(0f, 6.28f));
+            // upstream: the river piles up against the slab in a band of white water
+            for (int i = 0; i < 16; i++) b.Box("glow", "#E8F6F4", rng.Range(0.3f, 0.8f), 0.04f, rng.Range(1.2f, 3f), -R - rng.Range(0.4f, 1.6f), -0.24f, rng.Range(-L / 2, L / 2));
+            // the slab: rough worn concrete with loose rocks, and the sheet of water running across it
+            b.Box("paint", "#B0AA9E", R * 2f, 0.03f, L + 0.2f, 0, 0.015f, 0);
+            for (int i = 0; i < 40; i++)
+                b.Box("paint", rng.Pick(Stones), rng.Range(0.18f, 0.5f), 0.06f, rng.Range(0.15f, 0.45f), rng.Range(-R + 0.3f, R - 0.3f), 0.07f, rng.Range(-L / 2 + 0.3f, L / 2 - 0.3f), new Rot(0, rng.Range(0f, 3f), 0)); // loose rocks (flat: drivable)
+            Flow(b, "spillway_flow", -R, R, 0.065f, zA, zB);
+            // downstream: the water tumbles off the lip onto the rocks
+            for (int i = 0; i < 22; i++) b.Box("glow", "#F2FBFA", rng.Range(0.3f, 0.7f), rng.Range(0.3f, 0.7f), rng.Range(1.2f, 3.5f), R + rng.Range(0.4f, 1.8f), rng.Range(-0.7f, -0.2f), rng.Range(-L / 2, L / 2), new Rot(0, 0, 0.6f));
+            if (rng.Chance(0.6)) SceneryProvinces.Carabao(b, -(R + rng.Range(9f, 16f)), rng.Range(-10f, 10f), rng.Range(0f, 6.28f)); // a carabao bathing upstream
+            if (rng.Chance(0.5))
+            {
+                // women washing clothes on the rocks downstream
+                for (int i = 0; i < 2; i++)
+                {
+                    float wx = R + rng.Range(6f, 12f), wz = rng.Range(-12f, 12f);
+                    b.Sphere("paint", "#8C8378", 0.8f, wx, -1.0f, wz, 6, 1.4f, 0.6f, 1.2f);
+                    b.Push(new V3(wx, -0.65f, wz), new Rot(0, -HalfPiF, 0)); PropBuilder.AddPerson(b, 2 + i, true); b.Pop();
+                    b.Box("paint", rng.Pick(new[] { "#E63946", "#FFD166", "#F4F1E8" }), 0.5f, 0.05f, 0.4f, wx - 0.7f, -0.55f, wz);
+                }
+            }
             // "SPILLWAY · DAHAN-DAHAN" sign on the right, facing the jeepney
             float x = R + 1.6f, sz = -L / 2 + 3f;
             foreach (float e in new[] { -1.0f, 1.0f }) b.Box("paint", "#9EA1A6", 0.1f, 4.2f, 0.1f, x + e, 1.6f, sz);
             b.Box("paint", "#2B2B2B", 2.4f, 1.5f, 0.08f, x, 3.1f, sz + 0.05f);
             b.Quad("tex:spillway_sign", new V3(x - 1.15f, 2.4f, sz), new V3(x + 1.15f, 2.4f, sz), new V3(x + 1.15f, 3.8f, sz), new V3(x - 1.15f, 3.8f, sz), new V3(0, 0, -1), new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
         }
+
+        private const float HalfPiF = (float)(Math.PI / 2);
 
         private static void Hills(MeshBuilder b, GameRandom rng)
         {

@@ -139,6 +139,41 @@ namespace JeepneyRush.Logic
         public static bool OnSpillway(EnvironmentKind env, float w) =>
             IsSpillway(env, w) && Mod(w - SpillwayFirst, SpillwayPeriod) >= SpillwayMargin && Mod(w - SpillwayFirst, SpillwayPeriod) < SpillwayLength - SpillwayMargin;
 
+        /// <summary>The river runs this far below the farm road: the road dips down to the crossing (m).</summary>
+        public const float SpillwayDepth = 2.0f;
+        /// <summary>Length of the descent to (and the climb back from) the spillway (m).</summary>
+        public const float SpillwayRamp = 60f; // worst case with the hills: 3 m hills (≤ 6.5%) + this ramp (5%) stays under the 12% grade limit
+
+        /// <summary>
+        /// How far the road is sunk below its normal height at <paramref name="w"/>: the full
+        /// <see cref="SpillwayDepth"/> across the whole crossing (flat, so the river lies level), easing
+        /// down over <see cref="SpillwayRamp"/> m before it and back up after. 0 elsewhere and on other routes.
+        /// Rendering only (lanes and gameplay stay flat).
+        /// </summary>
+        public static float SpillwayDip(EnvironmentKind env, float w)
+        {
+            if (env != EnvironmentKind.Nayon || w < SpillwayFirst - SpillwayRamp) return 0f;
+            float k = Math.Max(0f, (float)Math.Round((w - SpillwayFirst - SpillwayLength / 2f) / SpillwayPeriod));
+            float s0 = SpillwayFirst + k * SpillwayPeriod, s1 = s0 + SpillwayLength;
+            float t = w < s0 ? (w - (s0 - SpillwayRamp)) / SpillwayRamp : w > s1 ? (s1 + SpillwayRamp - w) / SpillwayRamp : 1f;
+            t = Math.Max(0f, Math.Min(1f, t));
+            return SpillwayDepth * t * t * (3f - 2f * t);
+        }
+
+        /// <summary>
+        /// How far the road's grass shoulders and the ground are lowered at <paramref name="w"/> so the river
+        /// shows beside the slab: <see cref="RiverCutDepth"/> across the spillway, easing in over a couple of metres.
+        /// </summary>
+        public static float RiverCut(float w)
+        {
+            if (w < SpillwayFirst - 3f) return 0f;
+            float k = Math.Max(0f, (float)Math.Round((w - SpillwayFirst - SpillwayLength / 2f) / SpillwayPeriod));
+            float s0 = SpillwayFirst + k * SpillwayPeriod, s1 = s0 + SpillwayLength;
+            float t = w < s0 ? 1f - (s0 - w) / 2.5f : w > s1 ? 1f - (w - s1) / 2.5f : 1f;
+            return RiverCutDepth * Math.Max(0f, Math.Min(1f, t));
+        }
+        public const float RiverCutDepth = 2.6f;
+
         /// <summary>Start of the next spillway at or after <paramref name="w"/>.</summary>
         public static float NextSpillway(float w)
         {

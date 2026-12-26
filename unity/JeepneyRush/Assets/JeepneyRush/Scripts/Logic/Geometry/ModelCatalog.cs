@@ -123,6 +123,10 @@ namespace JeepneyRush.Logic.Geometry
             yield return ("stopspot_2lane", SceneryNayon.StopSpot(3.1f, 16f));
             yield return ("bottlegas_store", SceneryNayon.BottleGasStore(1.8f, 14f));
             yield return ("bottlegas_spot", SceneryNayon.BottleGasSpot(1.8f, 3.1f, 14f));
+            for (int v = 0; v < 3; v++) yield return ("carabao_cart" + v, NayonTraffic.CarabaoCart(v));
+            yield return ("chickens", NayonTraffic.Chickens(0));
+            for (int v = 0; v < NayonTraffic.FarmTruckVariants; v++) yield return ("farm_truck" + v, NayonTraffic.FarmTruck(v));
+            yield return ("tanod", PropBuilder.Enforcer(EnforcerKind.Tanod));
             yield return ("mud_patch", VehicleBuilder.MudPatch(1));
             yield return ("rocks", VehicleBuilder.Rocks(2));
             foreach (PowerUpKind k in System.Enum.GetValues(typeof(PowerUpKind))) yield return ("pu_" + k, PropBuilder.PowerUp(k));

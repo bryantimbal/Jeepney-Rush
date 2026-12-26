@@ -24,6 +24,8 @@ namespace JeepneyRush.Logic
         FallenTree, Yero,                         // typhoon: a tree across a lane (solid), a loose roof sheet (soft, scrapes)
         DragonDance,                              // Chinese New Year in Binondo: slow, follow it
         AshDrift,                                 // Mayon ashfall (Bicol): a drift of ash across a lane (soft: slows, bursts into a cloud)
+        CarabaoCart,                              // Sa Aming Nayon: a carabao pulling a cart of fresh produce (slow mover, pulls over on a honk)
+        Chickens,                                 // Sa Aming Nayon: chickens scurrying across the road (soft: they flap clear, a scare)
     }
 
     public readonly struct HazardDef
@@ -100,6 +102,8 @@ namespace JeepneyRush.Logic
                 case HazardKind.Yero: return new HazardDef(0.9f, 0.7f, 0.4f, true);
                 case HazardKind.DragonDance: return new HazardDef(1.0f, 4.2f, 2.4f, false, 1.6f, 2.2f);
                 case HazardKind.AshDrift: return new HazardDef(1.4f, 2.4f, 0.4f, true);
+                case HazardKind.CarabaoCart: return new HazardDef(0.9f, 2.9f, 2.3f, false, 1.2f, 1.8f);
+                case HazardKind.Chickens: return new HazardDef(0.9f, 0.7f, 0.5f, true);
                 default: return new HazardDef(1, 1, 1, false);
             }
         }
@@ -109,7 +113,7 @@ namespace JeepneyRush.Logic
         public static bool IsFlood(HazardKind k) => k == HazardKind.FloodPuddle || k == HazardKind.FloodWide;
         public static bool IsMud(HazardKind k) => k == HazardKind.MudPatch;
         /// <summary>Slow movers that a honk sends off the road (onto the sidewalk).</summary>
-        public static bool StepsAsideOnHorn(HazardKind k) => k == HazardKind.TahoVendor || k == HazardKind.Pedicab || k == HazardKind.BalutVendor || k == HazardKind.Kalesa || k == HazardKind.Kariton;
+        public static bool StepsAsideOnHorn(HazardKind k) => k == HazardKind.TahoVendor || k == HazardKind.Pedicab || k == HazardKind.BalutVendor || k == HazardKind.Kalesa || k == HazardKind.Kariton || k == HazardKind.CarabaoCart;
         public static bool IsSand(HazardKind k) => k == HazardKind.SandPatch;
         public static bool IsAsh(HazardKind k) => k == HazardKind.AshDrift;
         public static bool IsRoadEvent(HazardKind k) => k >= HazardKind.TahoVendor;
