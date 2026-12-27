@@ -27,6 +27,8 @@ foreach (var (name, id, look) in new[]
 })
     models.Add(("jeepney_" + name, JeepneyBuilder.Build(Customization.Apply(JeepneyCatalog.Get(id), look))));
 foreach (var (name, mesh) in ModelCatalog.Preview()) models.Add((name, mesh));
+// promo-video scenery (scripts/store-assets/reel): only with --promo
+if (Array.IndexOf(args, "--promo") >= 0) foreach (var (name, mesh) in ModelCatalog.Promo()) models.Add((name, mesh));
 {
     // jeepney with passengers seated inside (rotation baked: left bench faces +X, right faces -X)
     var full = JeepneyBuilder.Build(JeepneyCatalog.Get("sanjuan"));

@@ -15,6 +15,18 @@ namespace JeepneyRush.Logic.Geometry
             return full;
         }
 
+        /// <summary>
+        /// Extra scenery for promo videos only (scripts/store-assets/reel): every distinct slice of the four section
+        /// routes and Mayon. Kept out of <see cref="Preview"/> so the shared palette check stays about the game.
+        /// </summary>
+        public static IEnumerable<(string name, MeshData mesh)> Promo()
+        {
+            foreach (var env in new[] { EnvironmentKind.Intramuros, EnvironmentKind.Ilocos, EnvironmentKind.Quiapo, EnvironmentKind.Bicol })
+                for (int v = 0; v < RouteSections.Variants(env); v++)
+                    if (RouteSections.Canonical(env, v) == v) yield return ("chunk_" + env.ToString().ToLowerInvariant() + "_" + v + "_" + RouteSections.VariantSection(env, v, out _).ToString().ToLowerInvariant(), SceneryProvinces.ChunkVariant(env, v));
+            yield return ("mayon", RouteProps.Mayon());
+        }
+
         public static IEnumerable<(string name, MeshData mesh)> Preview()
         {
             yield return ("sedan", VehicleBuilder.Sedan("#1D4ED8"));

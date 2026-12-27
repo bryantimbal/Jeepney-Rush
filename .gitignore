@@ -30,3 +30,4 @@ unity/**/obj/
 preview/
 unity/.unity-refs/
 scripts/store-assets/.raw/
+store/promo/*.mp4
