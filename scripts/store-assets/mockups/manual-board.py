@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Lays the manual-transmission mockups (manual-transmission.mjs) out on one labelled design board."""
+import os, sys
+from PIL import Image, ImageDraw, ImageFont
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
+SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'scripts/store-assets/.raw/mockups')
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(SRC, 'manual_board.png')
+F = os.path.join(ROOT, 'unity/JeepneyRush/Assets/JeepneyRush/Resources/Fonts')
+lucky = lambda s: ImageFont.truetype(os.path.join(F, 'LuckiestGuy-Regular.ttf'), s)
+nunito = lambda s: ImageFont.truetype(os.path.join(F, 'Nunito-Black.ttf'), s)
+INK, GOLD = (27, 16, 51), (252, 209, 22)
+PW, PH, GAP, TOP = 540, 960, 40, 190
+panels = [
+    ('1_hud_chase', 'CHASE VIEW HUD', ['Rev gauge with the gear number', 'Shift light: 5 LEDs fill as revs climb', 'SHIFT UP glows gold when it is time', 'Green-zone shift: SAKTONG KAMBYO! +50']),
+    ('2_cockpit', 'DRIVER VIEW', ['Tachometer beside the speedometer', 'Long jeepney gear stick, red knob', 'with the 1-3-5 / 2-4-R pattern', 'Same SHIFT buttons; HUD gauge hidden']),
+    ('3_stall', 'STALL AT A PARA STOP', ['Pulling away in 3rd+ stalls the engine', 'Gear number flashes red', 'Big START button: tap and go again', 'Hint: 1st gear muna!']),
+    ('4_settings', 'SETTINGS > CONTROLS', ['TRANSMISSION: Automatic / Manual', 'Shifter: UP/DOWN buttons or H-pattern', 'Shift hints on for new drivers', 'E-Jeepney stays single-speed']),
+]
+W = GAP + len(panels) * (PW + GAP); H = TOP + PH + 300
+board = Image.new('RGB', (W, H), (30, 22, 56)); d = ImageDraw.Draw(board)
+d.text((GAP, 40), 'MANUAL TRANSMISSION', font=lucky(78), fill=GOLD, stroke_width=6, stroke_fill=INK)
+d.text((GAP + 4, 128), 'Design mockup  ·  not in the game yet  ·  steering is unchanged', font=nunito(32), fill=(210, 205, 230))
+for i, (name, title, notes) in enumerate(panels):
+    x = GAP + i * (PW + GAP)
+    img = Image.open(os.path.join(SRC, f'manual_{name}.png')).convert('RGB').resize((PW, PH), Image.LANCZOS)
+    m = Image.new('L', (PW, PH), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, PW - 1, PH - 1), 36, fill=255)
+    d.rounded_rectangle((x - 6, TOP - 6, x + PW + 6, TOP + PH + 6), 42, fill=INK)
+    board.paste(img, (x, TOP), m)
+    if name == '2_cockpit':  # zoomed inset of the dash + gear knob
+        full = Image.open(os.path.join(SRC, f'manual_{name}.png')).convert('RGB')
+        crop = full.crop((380, 1090, 1080, 1500)).resize((350, 205), Image.LANCZOS)
+        ix, iy = x + PW - 350 - 14, TOP + 150
+        d.rounded_rectangle((ix - 6, iy - 6, ix + 356, iy + 245), 18, fill=GOLD)
+        board.paste(crop, (ix, iy))
+        d.text((ix + 10, iy + 208), 'ZOOM: tach, speedo, knob', font=nunito(24), fill=INK)
+    d.text((x, TOP + PH + 26), title, font=lucky(42), fill=GOLD, stroke_width=3, stroke_fill=INK)
+    for j, n in enumerate(notes):
+        d.text((x + 4, TOP + PH + 86 + j * 44), '• ' + n, font=nunito(27), fill=(240, 238, 250))
+board.save(OUT); print('wrote', OUT)
