@@ -16,10 +16,18 @@ panels = [
     ('3_stall', 'STALL AT A PARA STOP', ['Pulling away in 3rd+ stalls the engine', 'Gear number flashes red', 'Big START button: tap and go again', 'Hint: 1st gear muna!']),
     ('4_settings', 'SETTINGS > CONTROLS', ['TRANSMISSION: Automatic / Manual', 'Shifter: UP/DOWN buttons or H-pattern', 'Shift hints on for new drivers', 'E-Jeepney stays single-speed']),
 ]
+TITLE, SUB = 'MANUAL TRANSMISSION', 'Design mockup  ·  not in the game yet  ·  steering is unchanged'
+if os.environ.get('BOARD') == 'h':
+    TITLE, SUB = 'H-PATTERN SHIFTER', 'Settings > Controls > Shifter: H-pattern  ·  design mockup  ·  steering is unchanged'
+    panels = [
+        ('h1_chase', 'CHASE VIEW', ['The gate replaces the SHIFT buttons', 'Drag the red knob: 3, neutral, 4', 'Green slot + dotted path = hint', 'Rev gauge and shift lights stay above']),
+        ('h2_cockpit', 'DRIVER VIEW', ['Same gate, beside GAS and BRAKE', 'Tachometer on the dash', 'The 3D gear stick moves with it', 'Hint: 2 to 3 shown in green']),
+        ('h3_gate', 'HOW IT WORKS', ['Neutral is the middle bar', 'Snaps into slots with a click', 'Let go early: back to your gear', 'R locked while moving']),
+    ]
 W = GAP + len(panels) * (PW + GAP); H = TOP + PH + 300
 board = Image.new('RGB', (W, H), (30, 22, 56)); d = ImageDraw.Draw(board)
-d.text((GAP, 40), 'MANUAL TRANSMISSION', font=lucky(78), fill=GOLD, stroke_width=6, stroke_fill=INK)
-d.text((GAP + 4, 128), 'Design mockup  ·  not in the game yet  ·  steering is unchanged', font=nunito(32), fill=(210, 205, 230))
+d.text((GAP, 40), TITLE, font=lucky(78), fill=GOLD, stroke_width=6, stroke_fill=INK)
+d.text((GAP + 4, 128), SUB, font=nunito(32), fill=(210, 205, 230))
 for i, (name, title, notes) in enumerate(panels):
     x = GAP + i * (PW + GAP)
     img = Image.open(os.path.join(SRC, f'manual_{name}.png')).convert('RGB').resize((PW, PH), Image.LANCZOS)

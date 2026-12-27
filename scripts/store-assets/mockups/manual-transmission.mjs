@@ -112,17 +112,70 @@ if (q.get('manual')) {
       txt('SHIFT', cx, by + 66, 15, lit ? '#1b1033' : '#cfd5e6', null);
       txt(up ? 'UP' : 'DOWN', cx, by + 81, 12, lit ? '#1b1033' : '#cfd5e6', null);
     };
-    shiftBtn(yT, true, hint === 'up'); shiftBtn(yB, false, hint === 'down');
+    const hgate = q.get('shifter') === 'h';
+    // H-pattern gate: drag the knob through neutral into a slot (1 3 5 on top, 2 4 R below)
+    const gw = 172, gx = x1 - gap - gw, gy = yT, gh = 2 * h + gap, cols = [gx + 34, gx + gw / 2, gx + gw - 34], top = gy + 34, bot = gy + gh - 34, mid = gy + gh / 2;
+    const slot = { '1': [0, top], '2': [0, bot], '3': [1, top], '4': [1, bot], '5': [2, top], 'R': [2, bot], 'N': [1, mid] };
+    const at = (g) => [cols[slot[g][0]], slot[g][1]];
+    const big = st === 'hgate';
+    if (big) { x.globalAlpha = 1; x.fillStyle = 'rgba(10,6,24,0.7)'; x.fillRect(0, 0, W, H); x.save(); x.translate(P(270), P(430)); x.scale(2.3, 2.3); x.translate(-P(gx + gw / 2), -P(gy + gh / 2)); }
+    if (hgate) {
+      const target = q.get('to') || '', drag = +(q.get('drag') || 0); // 0..1 of the way from the gear to the target
+      rr(gx, gy, gw, gh, 26, '#2B2F45');
+      rr(gx + 7, gy + 7, gw - 14, gh - 14, 20, '#232638', null);
+      // slot channels
+      x.lineCap = 'round'; x.strokeStyle = '#0f0d1a'; x.lineWidth = P(24);
+      x.beginPath(); for (const c of cols) { x.moveTo(P(c), P(top)); x.lineTo(P(c), P(bot)); } x.moveTo(P(cols[0]), P(mid)); x.lineTo(P(cols[2]), P(mid)); x.stroke();
+      x.strokeStyle = '#3d4160'; x.lineWidth = P(2); x.stroke();
+      // target slot glow + the path through neutral
+      if (target) {
+        const [tx, ty] = at(target);
+        x.save(); x.shadowColor = '#22D065'; x.shadowBlur = P(22); x.beginPath(); x.arc(P(tx), P(ty), P(20), 0, Math.PI * 2); x.fillStyle = 'rgba(34,208,101,0.55)'; x.fill(); x.restore();
+        const [fx, fy] = at(gear); x.setLineDash([P(7), P(7)]); x.strokeStyle = '#7CFF9E'; x.lineWidth = P(4);
+        x.beginPath(); x.moveTo(P(fx), P(fy)); x.lineTo(P(fx), P(mid)); x.lineTo(P(tx), P(mid)); x.lineTo(P(tx), P(ty)); x.stroke(); x.setLineDash([]);
+      }
+      // gear labels at the slot ends
+      for (const g of ['1', '2', '3', '4', '5', 'R']) {
+        const [lx, ly] = at(g), on = g === gear && !drag;
+        txt(g, lx, ly + (slot[g][1] === top ? -1 : 1) * 0, 22, g === 'R' ? '#FF6B6B' : on ? '#1b1033' : g === target ? '#ffffff' : '#9aa3c7', null);
+      }
+      // the knob (top view of the red ball), partway along the path while dragging
+      let [kx, ky] = at(gear);
+      if (drag && target) { // gear → neutral → across → target, by path length
+        const [tx, ty] = at(target), seg = [Math.abs(mid - ky), Math.abs(tx - kx), Math.abs(ty - mid)], L = seg[0] + seg[1] + seg[2]; let d = drag * L;
+        if (d <= seg[0]) ky += Math.sign(mid - ky) * d; else if ((d -= seg[0]) <= seg[1]) { ky = mid; kx += Math.sign(tx - kx) * d; } else { d -= seg[1]; kx = tx; ky = mid + Math.sign(ty - mid) * d; }
+      }
+      x.save(); x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = P(10); x.shadowOffsetY = P(4);
+      const gr = x.createRadialGradient(P(kx - 8), P(ky - 9), P(3), P(kx), P(ky), P(25)); gr.addColorStop(0, '#ff8f8f'); gr.addColorStop(0.45, '#e63946'); gr.addColorStop(1, '#8d0610');
+      x.beginPath(); x.arc(P(kx), P(ky), P(25), 0, Math.PI * 2); x.fillStyle = gr; x.fill(); x.restore();
+      x.beginPath(); x.arc(P(kx), P(ky), P(25), 0, Math.PI * 2); x.lineWidth = P(4); x.strokeStyle = '#F4C430'; x.stroke();
+      if (!drag) txt(gear, kx, ky + 1, 24, '#ffffff', '#1b1033', 0.25);
+      if (drag) { // fingertip on the knob
+        x.beginPath(); x.ellipse(P(kx + 10), P(ky + 16), P(22), P(28), -0.4, 0, Math.PI * 2); x.fillStyle = 'rgba(255,224,200,0.55)'; x.fill(); x.lineWidth = P(2); x.strokeStyle = 'rgba(255,255,255,0.8)'; x.stroke();
+      }
+    } else { shiftBtn(yT, true, hint === 'up'); shiftBtn(yB, false, hint === 'down'); }
+    if (big) {
+      x.restore();
+      txt('H-PATTERN SHIFTER', 270, 120, 40, '#FCD116', '#1b1033', 0.22);
+      txt('Parang tunay na kambyo ng jeep', 270, 168, 22, '#ffffff', null);
+      txt('Lock: R only when stopped', 270, 680, 18, '#FF8A8A', null);
+      const notes = ['Drag the knob through the middle bar (neutral)', '    and into the next gear', 'Green slot = the gear to shift to now (hints on)', 'Let go early: it snaps back to your gear', 'Click + vibration when it drops into a slot', 'Too low a gear at speed: grind, refused', 'Works with Buttons, Tilt and Wheel steering'];
+      notes.forEach((n, i) => txt('•  ' + n, 50, 740 + i * 34, 19, '#ffffff', null, 0, 'left'));
+    }
     // rev gauge above the shift buttons, with the shift light (5 LEDs) on top
-    const tr = 62, tcx = sx + sw / 2 - 6, tcy = yT - gap - tr - 26;
-    if (st !== 'driver') tachFace(x, P(tcx), P(tcy), P(tr), rpm, gear, false, st === 'stall');
+    const tr = 62, tcx = hgate ? gx + gw / 2 : sx + sw / 2 - 6, tcy = yT - gap - tr - 26;
+    if (st !== 'driver' && st !== 'hgate') tachFace(x, P(tcx), P(tcy), P(tr), rpm, gear, false, st === 'stall');
     const lit = rpm < 1800 ? 0 : Math.min(5, Math.floor((rpm - 1800) / 220) + 1);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (st === 'hgate' ? 0 : 5); i++) {
       const lx = tcx - 44 + i * 22, ly = st === 'driver' ? yT - 22 : tcy - tr - 16, col = i < 2 ? '#22D065' : i < 4 ? '#FCD116' : '#FF3B3B';
       x.beginPath(); x.arc(P(lx), P(ly), P(7.5), 0, Math.PI * 2); x.fillStyle = i < lit ? col : '#3a3550'; x.fill(); x.lineWidth = P(2.5); x.strokeStyle = '#1b1033'; x.stroke();
       if (i < lit) { x.save(); x.shadowColor = col; x.shadowBlur = P(14); x.fill(); x.restore(); }
     }
     x.globalAlpha = 1;
+  }
+  if (st === 'hdrive') {
+    rr(150, 290, 240, 54, 27, '#22D065');
+    txt('KAMBYO: 3 → 4', 270, 318, 26, '#1b1033', null);
   }
   if (st === 'drive') { // perfect shift callout
     txt('SAKTONG KAMBYO!', 270, 300, 46, '#FCD116', '#1b1033', 0.22);
@@ -180,6 +233,9 @@ const shots = [
   ['2_cockpit', 'mode=m_driver&ctl=wheel&manual=driver&gear=2&rpm=2450&hint=up'],
   ['3_stall', 'mode=stop&cam=1.4,7,12.5,3.2,1.2,-16,55&ctl=wheel&manual=stall&gear=4&rpm=0'],
   ['4_settings', 'mode=garage&manual=settings&hud=1'],
+  ['h1_chase', 'mode=edsa&ctl=wheel&manual=hdrive&shifter=h&gear=3&rpm=2620&to=4&drag=0.55'],
+  ['h2_cockpit', 'mode=m_driver&ctl=wheel&manual=driver&shifter=h&gear=2&rpm=2500&to=3'],
+  ['h3_gate', 'mode=garage&manual=hgate&shifter=h&gear=3&to=4'],
 ];
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf' };
 const server = http.createServer((req, res) => {
