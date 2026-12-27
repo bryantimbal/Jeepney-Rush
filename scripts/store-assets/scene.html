@@ -54,10 +54,17 @@ function add(name, x, y, z, yaw = 0, rx = 0, rz = 0, parent = scene) {
   g.setIndex(idx);
   const mesh = new THREE.Mesh(g, ms); mesh.position.set(x, y, -z); mesh.rotation.order = 'YXZ'; mesh.rotation.y = yaw; mesh.rotation.x = -rx; mesh.rotation.z = rz;
   mesh.castShadow = !name.startsWith('chunk'); mesh.receiveShadow = true; parent.add(mesh);
+  // wind turbine blades: separate model on each rotor anchor, turned in frame(t) (game: WindmillSpinner, ~84 deg/s)
+  if (m.rotors && name !== 'windmill_rotor') for (const [ax, ay, az, size, phase] of m.rotors) {
+    const r = add('windmill_rotor', ax, ay, az, 0, 0, 0, mesh); if (!r) continue;
+    r.scale.setScalar(size); r.castShadow = false;
+    const f = ((phase * 7.31) % 1 + 1) % 1;
+    r.userData.spin = { phase, speed: 84 * (0.85 + 0.3 * f) * Math.PI / 180 }; r.rotation.z = phase; rotors.push(r);
+  }
   if (parent === scene && /^(cockpit|steering_wheel|dash_|rosary|headlight_haze)/.test(name)) players.push(mesh); // moves with the player in anim mode
   return mesh;
 }
-const players = [], movers = [], wheels = [];
+const players = [], movers = [], wheels = [], rotors = [];
 function jeepney(liv, x, z, yaw = 0) { // body + its four wheels
   const grp = new THREE.Group(); grp.position.set(x, 0, -z); grp.rotation.y = yaw; scene.add(grp);
   add('jeepney_' + liv, 0, 0, 0, 0, 0, 0, grp);
@@ -379,6 +386,7 @@ if (q.get('anim') === '1') {
   const cam0 = { p: cam.position.clone(), q: cam.quaternion.clone() };
   const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   window.frame = (t) => {
+    for (const r of rotors) r.rotation.z = r.userData.spin.phase + r.userData.spin.speed * t;
     const dz = v * t;
     const lane = lc >= 0 ? ld * 3.2 * smooth((t - lc) / 0.6) : 0;
     const yawK = lc >= 0 ? Math.sin(Math.PI * Math.max(0, Math.min(1, (t - lc) / 0.6))) * -0.12 * ld : 0;

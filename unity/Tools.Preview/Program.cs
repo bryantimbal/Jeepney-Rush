@@ -27,6 +27,7 @@ foreach (var (name, id, look) in new[]
 })
     models.Add(("jeepney_" + name, JeepneyBuilder.Build(Customization.Apply(JeepneyCatalog.Get(id), look))));
 foreach (var (name, mesh) in ModelCatalog.Preview()) models.Add((name, mesh));
+models.Add(("windmill_rotor", RouteProps.WindmillRotor()));
 // promo-video scenery (scripts/store-assets/reel): only with --promo
 if (Array.IndexOf(args, "--promo") >= 0) foreach (var (name, mesh) in ModelCatalog.Promo()) models.Add((name, mesh));
 {
@@ -65,7 +66,11 @@ for (int m = 0; m < models.Count; m++)
     sb.Append("],\"sub\":[");
     for (int s = 0; s < d.SubmeshKeys.Count; s++)
         sb.Append(s > 0 ? "," : "").Append($"{{\"key\":\"{d.SubmeshKeys[s]}\",\"idx\":[{string.Join(",", d.SubmeshIndices[s])}]}}");
-    sb.Append("]}");
+    sb.Append("]");
+    // moving parts (wind turbine rotors): [x, y, z, size, phase] per anchor, attached like ModelLibrary.AttachMovingParts
+    var rotors = d.Anchors.FindAll(x => x.Name == RouteProps.RotorAnchor);
+    if (rotors.Count > 0) sb.Append(",\"rotors\":[").Append(string.Join(",", rotors.ConvertAll(x => $"[{F(x.Pos.X)},{F(x.Pos.Y)},{F(x.Pos.Z)},{F(x.Size)},{F(x.Phase)}]"))).Append("]");
+    sb.Append("}");
 }
 sb.Append("}}");
 File.WriteAllText(Path.Combine(outDir, "models.json"), sb.ToString());
