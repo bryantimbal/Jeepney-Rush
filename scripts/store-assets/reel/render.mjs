@@ -1,7 +1,9 @@
 // Renders the raw 3D frames of the promo reel (1080x1920, 30 fps) from the game's own models.
 //   dotnet run --project unity/Tools.Preview -- unity/Tools.Preview/bin/pv --promo   (models.json + the promo scenery)
 //   node scripts/store-assets/reel/render.mjs [segment ...]                     (frames → scripts/store-assets/.raw/reel/)
-//   python3 scripts/store-assets/reel/compose.py                                 (titles, reviews, music → store/promo/)
+//   dotnet run --project unity/tools/ExportAudio -- scripts/store-assets/.raw/audio   (the game's music + sfx as WAV)
+//   python3 scripts/store-assets/reel/soundtrack.py                              (mix: Sound Trip budots + sfx on the cuts)
+//   python3 scripts/store-assets/reel/compose.py                                 (titles, reviews, logo, audio → store/promo/)
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';

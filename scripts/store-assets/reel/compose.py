@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Composes the 1,000+ installs promo reel: titles, player reviews, transitions and the game's music
+"""Composes the 1,000+ installs promo reel: titles, player reviews, transitions and the game's own music + sound effects
 over the raw 3D frames from reel/render.mjs.  Output: 1080x1920 H.264 + AAC, 30 fps.
 
     python3 scripts/store-assets/reel/compose.py [out.mp4]
@@ -136,13 +136,24 @@ def confetti(base, t):
 # ------------------------------------------------------------------ static art
 logo = Image.open(os.path.join(RES, 'Textures/logo.png')).convert('RGBA')
 burst = Image.open(os.path.join(RES, 'Textures/ui_sunburst.png')).convert('RGBA')
-icon = Image.open(os.path.join(ROOT, 'store/icon-512.png')).convert('RGBA')
+# the app's real Google Play icon (Assets/JeepneyRush/Art/Icon, same file as store/play/icon-512.png)
+icon = Image.open(os.path.join(ROOT, 'unity/JeepneyRush/Assets/JeepneyRush/Art/Icon/icon-512.png')).convert('RGBA')
 def rounded(img, r):
     m = Image.new('L', img.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, img.width - 1, img.height - 1), r, fill=255)
     o = img.copy(); o.putalpha(m); return o
-icon = rounded(icon.resize((300, 300), Image.LANCZOS), 66)
-logo_s = logo.resize((620, int(620 * logo.height / logo.width)), Image.LANCZOS)
-logo_b = logo.resize((900, int(900 * logo.height / logo.width)), Image.LANCZOS)
+def badge(size):
+    """The app icon as a rounded tile with a white rim and a soft shadow."""
+    rim = max(6, size // 40); r = int(size * 0.22)
+    tile = rounded(icon.resize((size, size), Image.LANCZOS), r)
+    out = Image.new('RGBA', (size + rim * 2 + 40, size + rim * 2 + 50), (0, 0, 0, 0))
+    sh = Image.new('RGBA', out.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((20, 34, 20 + size + rim * 2, 34 + size + rim * 2), r + rim, fill=(0, 0, 0, 150))
+    out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(12)))
+    ImageDraw.Draw(out).rounded_rectangle((20, 20, 20 + size + rim * 2, 20 + size + rim * 2), r + rim, fill=WHITE)
+    out.alpha_composite(tile, (20 + rim, 20 + rim))
+    return out
+icon_s, icon_b = badge(290), badge(470)
+logo_b = logo.resize((640, int(640 * logo.height / logo.width)), Image.LANCZOS)
 
 REVIEWS = ["She's beautiful, smooth and has emotion.",
            "Great game with high potential, always wanted to play a jeepney driving game but there was none…",
@@ -163,7 +174,7 @@ def title_block(img, u, tag, title, sub, y=250, tag_bg=RED):
 def overlay(seg, img, u, dur):
     if seg == 'hook':
         gradient_band(img, True, 900, 0.75); gradient_band(img, False, 700, 0.6)
-        paste(img, logo_s, W / 2, 210, ease_out_back(u / 0.35), clamp01(u / 0.2))
+        paste(img, icon_s, W / 2, 225, ease_out_back(u / 0.35), clamp01(u / 0.2), -4 * (1 - ease_out(u / 0.5)))
         if u > 0.35:
             k = clamp01((u - 0.35) / 0.22); s = 3.2 - 2.2 * ease_out(k)
             paste(img, text_layer('1,000+', LUCKY, 290, GOLD, INK, 18), W / 2, 640, s, clamp01(k * 2))
@@ -211,13 +222,13 @@ def overlay(seg, img, u, dur):
         dim(img, 0.55)
         b = burst.resize((1500, 1500)).rotate(-u * 12, resample=Image.BICUBIC)
         a = b.getchannel('A').point(lambda v: int(v * 0.45)); b.putalpha(a)
-        img.alpha_composite(b, (int(W / 2 - 750), int(470 - 750)))
-        paste(img, logo_b, W / 2, 470, ease_out_back(u / 0.4))
-        paste(img, text_layer('I-DOWNLOAD NA!', LUCKY, 132, GOLD, INK, 13), W / 2, 860, ease_out_back((u - 0.35) / 0.35))
-        paste(img, icon, W / 2, 1100, ease_out_back((u - 0.6) / 0.35))
-        paste(img, pill_layer('LIBRE SA GOOGLE PLAY', 54, WHITE, INK), W / 2, 1320, ease_out_back((u - 0.8) / 0.35))
+        img.alpha_composite(b, (int(W / 2 - 750), int(420 - 750)))
+        paste(img, icon_b, W / 2, 420, ease_out_back(u / 0.4) * (1 + 0.025 * math.sin(u * 5)))
+        paste(img, logo_b, W / 2, 830, ease_out_back((u - 0.2) / 0.4))
+        paste(img, text_layer('I-DOWNLOAD NA!', LUCKY, 132, GOLD, INK, 13), W / 2, 1075, ease_out_back((u - 0.45) / 0.35))
+        paste(img, pill_layer('LIBRE SA GOOGLE PLAY', 54, WHITE, INK), W / 2, 1240, ease_out_back((u - 0.7) / 0.35))
         pulse = 1 + 0.04 * math.sin(u * 7) if u > 1.3 else 1
-        paste(img, text_layer('Hanapin: JEEPNEY RUSH', NUNITO, 52, WHITE, INK, 6), W / 2, 1440, pulse * ease_out_back((u - 1.0) / 0.35))
+        paste(img, text_layer('Hanapin: JEEPNEY RUSH', NUNITO, 52, WHITE, INK, 6), W / 2, 1360, pulse * ease_out_back((u - 1.0) / 0.35))
         if u > 0.35: confetti(img, (u - 0.35) * 0.9)
 
 def frames():
@@ -251,9 +262,9 @@ def frames():
 def main():
     total = sum(round(d * FPS) for _, d in SEGMENTS) / FPS
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    music = os.path.join(RES, 'Music/folk_bahay_kubo_budots.ogg')
+    music = os.path.join(ROOT, 'scripts/store-assets/.raw/audio/reel_mix.wav')  # reel/soundtrack.py
     cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
-           '-i', music, '-filter_complex', f'[1:a]atrim=0:{total:.3f},afade=t=in:d=0.15,afade=t=out:st={total - 1.6:.3f}:d=1.6,volume=0.95[a]',
+           '-i', music, '-filter_complex', f'[1:a]atrim=0:{total:.3f}[a]',
            '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-profile:v', 'high',
            '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', OUT]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
