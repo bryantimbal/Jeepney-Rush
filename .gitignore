@@ -31,3 +31,4 @@ preview/
 unity/.unity-refs/
 scripts/store-assets/.raw/
 store/promo/*.mp4
+__pycache__/
