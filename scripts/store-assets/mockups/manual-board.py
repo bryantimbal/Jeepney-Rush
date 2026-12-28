@@ -16,6 +16,7 @@ panels = [
     ('3_stall', 'STALL AT A PARA STOP', ['Pulling away in 3rd+ stalls the engine', 'Gear number flashes red', 'Big START button: tap and go again', 'Hint: 1st gear muna!']),
     ('4_settings', 'SETTINGS > CONTROLS', ['TRANSMISSION: Automatic / Manual', 'Shifter: UP/DOWN buttons or H-pattern', 'Shift hints on for new drivers', 'E-Jeepney stays single-speed']),
 ]
+PREFIX = 'manual_'
 TITLE, SUB = 'MANUAL TRANSMISSION', 'Design mockup  ·  not in the game yet  ·  steering is unchanged'
 if os.environ.get('BOARD') == 'h':
     TITLE, SUB = 'H-PATTERN SHIFTER', 'Settings > Controls > Shifter: H-pattern  ·  design mockup  ·  steering is unchanged'
@@ -24,18 +25,28 @@ if os.environ.get('BOARD') == 'h':
         ('h2_cockpit', 'DRIVER VIEW', ['Same gate, beside GAS and BRAKE', 'Tachometer on the dash', 'The 3D gear stick moves with it', 'Hint: 2 to 3 shown in green']),
         ('h3_gate', 'HOW IT WORKS', ['Neutral is the middle bar', 'Snaps into slots with a click', 'Let go early: back to your gear', 'R locked while moving']),
     ]
+if os.environ.get('BOARD') == 'nayon':
+    TITLE, SUB = 'SA AMING NAYON: BAGONG HARANG', 'Design mockup  ·  5 new road obstacles  ·  speed, braking and lanes only, steering unchanged'
+    panels = [
+        ('videoke', 'VIDEOKE PARTY', ['Tent, videoke, dancers on the shoulder', 'The singer sways onto your lane edge', 'Slow down or BUSINA: they step back', 'Pass slowly: riders sing along, +rating']),
+        ('bayanihan', 'BAYANIHAN', ['6 neighbours carry an aparador across', 'Both lanes blocked: stop and wait', 'Honking = rating down ("Bastos!")', 'Wait patiently: "Salamat po!" +coins']),
+        ('basketball', 'STREET BASKETBALL', ['Roadside court, a game in progress', 'Loose ball rolls into your lane', 'A kid chases it: brake hard', 'BUSINA: the kid stops at the edge']),
+        ('palay', 'PALAY SA KALSADA', ['Rice drying on your lane for ~30 m', 'Use the oncoming lane when it is clear', 'Run it over: farmers angry, rating down', 'Sunny daytime only: no rain, no typhoon']),
+        ('bridge', 'WOODEN BRIDGE', ['One-lane plank bridge over a creek', 'Oncoming truck first? Wait your turn', 'Max 20 km/h: faster = rattle, jolts', 'Rain: slippery planks, longer braking']),
+    ]
+    PREFIX = 'nayon_'
 W = GAP + len(panels) * (PW + GAP); H = TOP + PH + 300
 board = Image.new('RGB', (W, H), (30, 22, 56)); d = ImageDraw.Draw(board)
 d.text((GAP, 40), TITLE, font=lucky(78), fill=GOLD, stroke_width=6, stroke_fill=INK)
 d.text((GAP + 4, 128), SUB, font=nunito(32), fill=(210, 205, 230))
 for i, (name, title, notes) in enumerate(panels):
     x = GAP + i * (PW + GAP)
-    img = Image.open(os.path.join(SRC, f'manual_{name}.png')).convert('RGB').resize((PW, PH), Image.LANCZOS)
+    img = Image.open(os.path.join(SRC, f'{PREFIX}{name}.png')).convert('RGB').resize((PW, PH), Image.LANCZOS)
     m = Image.new('L', (PW, PH), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, PW - 1, PH - 1), 36, fill=255)
     d.rounded_rectangle((x - 6, TOP - 6, x + PW + 6, TOP + PH + 6), 42, fill=INK)
     board.paste(img, (x, TOP), m)
     if name == '2_cockpit':  # zoomed inset of the dash + gear knob
-        full = Image.open(os.path.join(SRC, f'manual_{name}.png')).convert('RGB')
+        full = Image.open(os.path.join(SRC, f'{PREFIX}{name}.png')).convert('RGB')
         crop = full.crop((380, 1090, 1080, 1500)).resize((350, 205), Image.LANCZOS)
         ix, iy = x + PW - 350 - 14, TOP + 150
         d.rounded_rectangle((ix - 6, iy - 6, ix + 356, iy + 245), 18, fill=GOLD)
