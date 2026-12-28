@@ -305,6 +305,165 @@ namespace JeepneyRush.Logic.Geometry
             b.Quad("tex:spillway_sign", new V3(x - 1.15f, 2.4f, sz), new V3(x + 1.15f, 2.4f, sz), new V3(x + 1.15f, 3.8f, sz), new V3(x - 1.15f, 3.8f, sz), new V3(0, 0, -1), new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
         }
 
+        // ------------------------------------------------------------------ the one-lane wooden bridge
+        private static readonly string[] Planks = { "#8F8574", "#9C9180", "#7D7364", "#A59A86" };
+        private const string Timber = "#4A3A2A", Rust = "#8B3A2B", RustDark = "#6E2E22";
+
+        /// <summary>
+        /// The one-lane wooden bridge over a ravine (one slice; see <see cref="RouteSections.BridgeFirst"/>):
+        /// a deck of weathered crosswise planks with gaps, long planks laid lengthwise as wheel tracks for
+        /// both lanes, a loose plank and a log patch, on timber stringers and timber piers going down into
+        /// the ravine. Rails: grey timber posts and rails, or (<paramref name="steel"/>) old rusty red steel
+        /// truss rails with X bracing. Concrete abutments, steep vegetated banks down to a rocky creek
+        /// (RavineDepth below the road; the ground drops away there, RouteSections.RavineCut), muddy
+        /// approaches between red-white posts, the ISA-ISA LANG sign, coconut palms and bananas on the rims.
+        /// Only the flat deck lies on the lanes.
+        /// </summary>
+        public static void Bridge(MeshBuilder b, GameRandom rng, bool steel)
+        {
+            float z0 = -L / 2 + RouteSections.DeckFrom, z1 = -L / 2 + RouteSections.DeckTo; // the deck, slice-local
+            const float D = RouteSections.RavineDepth, W = RouteSections.DeckHalfWidth;
+            const float wide = 70f; // the ravine runs out of sight on both sides
+            // ---- the ravine: rims at road level (just under the ground so it shows only where the ground dips), banks, floor, creek
+            foreach (float e in Sides)
+            {
+                float edge = e < 0 ? z0 : z1;              // top of this bank, at the deck end
+                float outer = e < 0 ? -L / 2 : L / 2;
+                b.Box("paint", "#5E8C3A", wide * 2, D - 0.08f, Math.Abs(outer - edge) + 0.2f, 0, -0.08f - (D - 0.08f) / 2, (outer + edge) / 2); // rim (top 8 cm under the ground)
+                float run = 6f, ang = (float)Math.Atan2(D, run), len = (float)Math.Sqrt(D * D + run * run), th = 5f;
+                float mz = edge - e * run / 2, my = -D / 2;
+                float a = e < 0 ? ang : -ang;
+                var n = new Rot(a, 0, 0).Apply(new V3(0, 1, 0));
+                b.Box("paint", "#4F7F4A", wide * 2, th, len, 0, my - n.Y * th / 2, mz - n.Z * th / 2, new Rot(a, 0, 0)); // the bank, overgrown
+                // bushes, ferns and young trees clinging to the bank, roots and stones
+                for (int i = 0; i < 13; i++)
+                {
+                    float t = rng.Range(0.1f, 0.95f), x = (i % 2 == 0 ? -1f : 1f) * rng.Range(0f, i < 9 ? 22f : wide - 4f); // most of them near the bridge, where you see them
+                    if (Math.Abs(x) < W + 2f) x = (x < 0 ? -1f : 1f) * (W + 2f + Math.Abs(x)); // never under the deck
+                    float bz = edge - e * run * t, by = -D * t;
+                    b.Sphere("paint", Leaves[rng.Int(0, 2)], rng.Range(0.7f, 1.5f), x, by + 0.2f, bz, 6, 1.3f, 0.8f, 1.2f);
+                }
+                for (int i = 0; i < 4; i++) b.Sphere("paint", rng.Pick(Stones), rng.Range(0.3f, 0.6f), rng.Range(-wide, wide), -D * rng.Range(0.2f, 0.8f), edge - e * run * rng.Range(0.2f, 0.8f), 5, 1.2f, 0.8f, 1f);
+                // concrete abutment at the deck end, down to the ravine floor
+                b.Box("paint", "#A9A398", W * 2 + 1.6f, D + 0.3f, 1.0f, 0, -D / 2 - 0.18f, edge - e * 0.2f); // top 3 cm under the road
+                b.Box("paint", "#8F897E", W * 2 + 1.8f, 0.25f, 1.1f, 0, -0.18f, edge - e * 0.2f);
+            }
+            float floorW = (z1 - z0) - 12f;
+            b.Box("paint", "#7D8A4A", wide * 2, 0.1f, floorW + 0.4f, 0, -D + 0.02f, 0);                          // the ravine floor
+            Flow(b, "river_flow", -wide, wide, -D + 0.12f, -1.6f, 1.6f);                                              // the creek running through it
+            b.Box("paint", "#857A66", wide * 2, 0.06f, 4.4f, 0, -D + 0.08f, 0);                                     // its gravel bed
+            for (int i = 0; i < 16; i++)
+            {
+                float r = rng.Range(0.3f, 1.1f);
+                b.Sphere("paint", rng.Pick(Stones), r, rng.Range(-wide + 3, wide - 3), -D + r * 0.3f, rng.Range(-3.2f, 3.2f), 6, 1.2f, 0.6f, 1f);
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                float x = rng.Range(-wide + 6f, wide - 6f), z = rng.Range(-floorW / 2 + 1f, floorW / 2 - 1f);
+                if (Math.Abs(z) < 2.2f || Math.Abs(x) < W + 2f) continue;
+                b.Push(new V3(0, -D, 0), Rot.None);
+                if (i % 3 == 0) Banana(b, rng, x, z); else Shrub(b, rng, x, z);
+                b.Pop();
+            }
+            // ---- under the deck: timber stringers, cross beams and piers into the ravine
+            b.Box("paint", "#2E241A", W * 2, 0.01f, z1 - z0, 0, 0.012f, (z0 + z1) / 2);                              // dark under-deck (shows between the planks)
+            foreach (float sx in new[] { -2.9f, -1.45f, 0f, 1.45f, 2.9f }) b.Box("paint", Timber, 0.24f, 0.4f, z1 - z0 + 1.6f, sx, -0.24f, (z0 + z1) / 2);
+            for (float z = z0; z <= z1 + 0.01f; z += 2f) b.Box("paint", Timber, W * 2 + 0.6f, 0.2f, 0.2f, 0, -0.52f, z);
+            foreach (float pz in new[] { z0 + (z1 - z0) / 3f, z0 + 2f * (z1 - z0) / 3f })
+            {
+                b.Box("paint", "#3B2E22", W * 2 + 0.8f, 0.35f, 0.4f, 0, -0.8f, pz);                                  // pier cap
+                foreach (float px in new[] { -2.6f, -0.85f, 0.85f, 2.6f })
+                {
+                    if (steel) b.Box("paint", "#8F897E", 0.42f, D - 0.8f, 0.42f, px, -0.8f - (D - 0.8f) / 2, pz);    // concrete column
+                    else b.Box("paint", Timber, 0.28f, D - 0.8f, 0.28f, px, -0.8f - (D - 0.8f) / 2, pz);             // timber post
+                }
+                if (!steel)
+                    foreach (float sgn in Sides)
+                        b.Box("paint", Timber, 6.6f, 0.12f, 0.12f, 0, -0.6f - D / 2, pz, new Rot(0, 0, sgn * 0.75f)); // X bracing between the posts
+                b.Box("paint", "#A9A398", W * 2 + 1f, 0.5f, 1f, 0, -D + 0.2f, pz);                                    // footing in the creek bed
+            }
+            // ---- the deck: crosswise planks with gaps (one missing), then the lengthwise wheel tracks
+            int k = 0;
+            for (float z = z0 + 0.15f; z < z1 - 0.1f; z += 0.35f, k++)
+            {
+                if (k % 19 == 11) continue; // a missing slat: you can see the beams below
+                b.Box("paint", Planks[k % Planks.Length], W * 2 + rng.Range(-0.15f, 0.15f), 0.07f, 0.23f, rng.Range(-0.06f, 0.06f), 0.05f, z, new Rot(0, rng.Range(-0.025f, 0.025f), 0));
+            }
+            foreach (float lane in new[] { -1.8f, 1.8f })
+                foreach (float off in new[] { -0.75f, 0.75f })
+                {
+                    // two planks side by side per wheel, in uneven lengths, a little out of line
+                    foreach (float side in new[] { -0.16f, 0.16f })
+                    {
+                        float z = z0 + (side > 0 ? 1.1f : 0f);
+                        int j = 0;
+                        while (z < z1 - 0.3f)
+                        {
+                            float len = Math.Min(rng.Range(2.8f, 4.2f), z1 - z);
+                            b.Box("paint", Planks[(j++ + (side > 0 ? 2 : 0)) % Planks.Length], 0.3f, 0.06f, len - 0.06f, lane + off + side + rng.Range(-0.03f, 0.03f), 0.115f, z + len / 2, new Rot(rng.Range(-0.02f, 0.02f), rng.Range(-0.015f, 0.015f), 0));
+                            z += len;
+                        }
+                    }
+                }
+            b.Box("paint", Planks[3], 0.28f, 0.06f, 1.7f, 0.2f, 0.17f, z0 + 9.6f, new Rot(0, 0.45f, 0));                // a loose plank lying crooked
+            b.CylinderZ("paint", "#6B5A45", 0.1f, 1.5f, 8, -2.35f, 0.12f, z0 + 17.5f);                                   // a log laid in as a patch
+            // ---- the rails
+            foreach (float sx in Sides)
+            {
+                float x = sx * (W + 0.1f);
+                if (steel)
+                {
+                    // old rusty steel truss rails: bottom chord, top rail, verticals with X bracing, taller end posts
+                    b.Box("paint", RustDark, 0.16f, 0.24f, z1 - z0 + 0.4f, x, 0.2f, (z0 + z1) / 2);
+                    b.Box("paint", Rust, 0.14f, 0.12f, z1 - z0 + 0.4f, x, 1.12f, (z0 + z1) / 2);
+                    for (float z = z0; z <= z1 + 0.01f; z += 1.9f)
+                    {
+                        b.Box("paint", Rust, 0.1f, 0.95f, 0.1f, x, 0.66f, z);
+                        if (z + 1.9f <= z1 + 0.01f)
+                            foreach (float sg in Sides) b.Box("paint", RustDark, 0.06f, 2.05f, 0.06f, x, 0.66f, z + 0.95f, new Rot(sg * 1.1f, 0, 0));
+                    }
+                    foreach (float ez in new[] { z0 - 0.2f, z1 + 0.2f }) b.Box("paint", Rust, 0.22f, 1.6f, 0.22f, x, 0.8f, ez);
+                }
+                else
+                {
+                    // weathered timber: a curb log, square posts, a top rail plank, a mid rail and the odd diagonal brace
+                    b.Box("paint", "#776E61", 0.22f, 0.22f, z1 - z0 + 0.4f, x, 0.15f, (z0 + z1) / 2);
+                    int pk = 0;
+                    for (float z = z0; z <= z1 + 0.01f; z += 1.8f, pk++)
+                    {
+                        b.Box("paint", pk % 2 == 0 ? "#8A8173" : "#776E61", 0.15f, 1.15f, 0.15f, x, 0.62f, z, new Rot(0, 0, ((pk % 3) - 1) * 0.03f));
+                        if (pk % 2 == 0 && z + 1.8f <= z1 + 0.01f) b.Box("paint", "#776E61", 0.07f, 1.9f, 0.07f, x, 0.66f, z + 0.9f, new Rot(0.95f, 0, 0));
+                    }
+                    b.Box("paint", "#8A8173", 0.11f, 0.15f, z1 - z0 + 0.5f, x, 1.16f, (z0 + z1) / 2, new Rot(0, 0, sx * 0.02f));
+                    b.Box("paint", "#776E61", 0.07f, 0.1f, z1 - z0 + 0.5f, x, 0.72f, (z0 + z1) / 2);
+                }
+            }
+            // ---- the approaches: mud, red-white posts narrowing the road, the sign, palms on the rims
+            foreach (float e in Sides)
+            {
+                float from = e < 0 ? -L / 2 : z1, to = e < 0 ? z0 : L / 2;
+                b.FlatEllipse("paint", "#6E5234", rng.Range(-1.5f, 1.5f), 0.012f, (from + to) / 2 + rng.Range(-1f, 1f), 0.9f, 1.3f, 10, 0.3f, 1602 + (e < 0 ? 0 : 1)); // a muddy rut
+                for (float z = from + 0.8f; z < to - 0.3f; z += 1.6f)
+                    foreach (float sx in Sides)
+                    {
+                        float px = sx * (W + 0.5f + (Math.Abs(z - (e < 0 ? z0 : z1)) * 0.25f));
+                        b.Cylinder("paint", "#F8F9FA", 0.09f, 0.09f, 1.0f, 6, px, 0.5f, z);
+                        b.Cylinder("paint", "#E63946", 0.095f, 0.095f, 0.25f, 6, px, 0.78f, z);
+                    }
+                foreach (float sx in Sides)
+                {
+                    SceneryProvinces.CoconutTree(b, rng, sx * rng.Range(8f, 13f), 0f, e * rng.Range(L / 2 - 4f, L / 2 - 1.5f), rng.Range(6.5f, 9f));
+                    Banana(b, rng, sx * rng.Range(14f, 20f), e * rng.Range(L / 2 - 4.5f, L / 2 - 1.5f));
+                }
+            }
+            // ISA-ISA LANG · ONE LANE BRIDGE · MAX 20 km/h, on the right facing the jeepney
+            float gx = W + 2.2f, gz = -L / 2 + 1.6f;
+            foreach (float o in new[] { -0.9f, 0.9f }) b.Box("paint", "#9EA1A6", 0.1f, 3.6f, 0.1f, gx + o, 1.8f, gz);
+            b.Box("paint", "#2B2B2B", 2.2f, 1.45f, 0.08f, gx, 2.75f, gz + 0.05f);
+            b.Quad("tex:bridge_sign", new V3(gx - 1.05f, 2.08f, gz), new V3(gx + 1.05f, 2.08f, gz), new V3(gx + 1.05f, 3.42f, gz), new V3(gx - 1.05f, 3.42f, gz), new V3(0, 0, -1), new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+            Hills(b, rng);
+        }
+
         private const float HalfPiF = (float)(Math.PI / 2);
 
         private static void Hills(MeshBuilder b, GameRandom rng)

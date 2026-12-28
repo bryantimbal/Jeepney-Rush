@@ -6,7 +6,9 @@ namespace JeepneyRush.Logic
     public enum RoadEventKind { Taho, Pedicab, Carabao, Construction, StalledJeepney, StrayDog, Basketball, ParadeFloat, Balut,
         // newer routes and typhoons (appended): announced like events, placed by the route rules
         DragonDance, Kalesa, Kariton, Crowd, MarketStall, Sand, FallenTree, Yero, AshDrift,
-        CarabaoCart, Chickens }
+        CarabaoCart, Chickens,
+        // Sa Aming Nayon (appended): a videoke party, bayanihan, street basketball, palay drying on the road
+        Videoke, Bayanihan, StreetBasketball, Palay }
 
     /// <summary>
     /// Filipino road events: occasional extra rows between the normal traffic rows. Each event is
@@ -28,7 +30,47 @@ namespace JeepneyRush.Logic
         public const float WarnAt = 95f;
 
         /// <summary>Events that only make sense in daylight (the magtataho sells in the morning, carabaos are back in the barn at night).</summary>
-        public static bool DaytimeOnly(RoadEventKind e) => e == RoadEventKind.Taho || e == RoadEventKind.Carabao;
+        public static bool DaytimeOnly(RoadEventKind e) => e == RoadEventKind.Taho || e == RoadEventKind.Carabao
+            || e == RoadEventKind.Bayanihan || e == RoadEventKind.StreetBasketball || e == RoadEventKind.Palay;
+        /// <summary>
+        /// Events that only happen in dry, sunny weather: palay is never spread on the road when it rains
+        /// (or in a typhoon), and the videoke party and the bayanihan don't go out on the road in the rain.
+        /// </summary>
+        public static bool DryOnly(RoadEventKind e) => e == RoadEventKind.Palay || e == RoadEventKind.Videoke || e == RoadEventKind.Bayanihan;
+        /// <summary>The videoke party is in full swing after dark (twice as likely at night).</summary>
+        public const float VideokeNightBoost = 2f;
+        /// <summary>
+        /// Sa Aming Nayon: where on the route an event can happen (null = anywhere). The party, the
+        /// bayanihan and street basketball are in the barrio among the houses; palay dries in the barrio
+        /// and by the fields, never on the spillway or the bridge.
+        /// </summary>
+        public static bool FitsSection(RoadEventKind e, RouteSection s)
+        {
+            if (s == RouteSection.None) return true;
+            switch (e)
+            {
+                case RoadEventKind.Videoke: case RoadEventKind.Bayanihan: case RoadEventKind.StreetBasketball: return s == RouteSection.Barrio;
+                case RoadEventKind.Palay: return s == RouteSection.Barrio || s == RouteSection.Bukid;
+                default: return true;
+            }
+        }
+
+        /// <summary>
+        /// The route's events for the time of day, the weather where they would be (<paramref name="dry"/>:
+        /// no rain anywhere near) and the section of the route (<see cref="FitsSection"/>).
+        /// </summary>
+        public static (RoadEventKind, float)[] For(EnvironmentKind env, bool night, bool dry, RouteSection section)
+        {
+            var all = For(env, night);
+            var list = new List<(RoadEventKind, float)>(all.Length);
+            foreach (var (k, w) in all)
+            {
+                if (!dry && DryOnly(k)) continue;
+                if (!FitsSection(k, section)) continue;
+                list.Add((k, night && k == RoadEventKind.Videoke ? w * VideokeNightBoost : w));
+            }
+            return list.Count > 0 ? list.ToArray() : all;
+        }
         /// <summary>Events that only happen after dark ("Baluuut! Penoy!").</summary>
         public static bool NightOnly(RoadEventKind e) => e == RoadEventKind.Balut;
 
@@ -83,7 +125,9 @@ namespace JeepneyRush.Logic
                     return new[] { (RoadEventKind.Carabao, 1.8f), (RoadEventKind.Pedicab, 0.9f), (RoadEventKind.StrayDog, 1f), (RoadEventKind.Basketball, 0.6f), (RoadEventKind.Taho, 0.7f), (RoadEventKind.Construction, 0.5f) };
                 case EnvironmentKind.Nayon: // carabaos on the farm road, dogs and chickens in the barrio
                     // the barrio road: chickens and dogs on the road, a carabao, kids' ball, a broken-down jeep
-                    return new[] { (RoadEventKind.Chickens, 2.4f), (RoadEventKind.Carabao, 1.8f), (RoadEventKind.StrayDog, 1.5f), (RoadEventKind.Basketball, 0.4f), (RoadEventKind.StalledJeepney, 0.3f) };
+                    // ...and the barrio's own: a videoke party, bayanihan, a kid chasing the ball off the street court, palay drying
+                    return new[] { (RoadEventKind.Chickens, 2.4f), (RoadEventKind.Carabao, 1.8f), (RoadEventKind.StrayDog, 1.5f), (RoadEventKind.StalledJeepney, 0.3f),
+                                   (RoadEventKind.Videoke, 0.8f), (RoadEventKind.Bayanihan, 0.7f), (RoadEventKind.StreetBasketball, 0.9f), (RoadEventKind.Palay, 1.1f) };
                 default: // Manila streets
                     return new[] { (RoadEventKind.Taho, 1.3f), (RoadEventKind.Pedicab, 1.2f), (RoadEventKind.StalledJeepney, 1f), (RoadEventKind.StrayDog, 0.9f),
                                    (RoadEventKind.Basketball, 0.8f), (RoadEventKind.Construction, 1f) };
@@ -91,7 +135,8 @@ namespace JeepneyRush.Logic
         }
 
         /// <summary>One hazard of an event: lane offset from the event lane (-1 = curb lane) and distance offset.</summary>
-        public struct Piece { public HazardKind Kind; public int Lane; public float Dz; }
+        /// <summary>One hazard of an event: lane offset from the event lane (-1 = curb lane) and distance offset. Solid: a soft hazard planned as lane-blocking (palay).</summary>
+        public struct Piece { public HazardKind Kind; public int Lane; public float Dz; public bool Solid; }
 
         /// <summary>The hazards making up an event in <paramref name="lane"/> (curb events ignore it).</summary>
         public static void Build(RoadEventKind e, int lane, int laneCount, List<Piece> output)
@@ -119,6 +164,17 @@ namespace JeepneyRush.Logic
                 case RoadEventKind.AshDrift: output.Add(new Piece { Kind = HazardKind.AshDrift, Lane = lane }); break;
                 case RoadEventKind.CarabaoCart: output.Add(new Piece { Kind = HazardKind.CarabaoCart, Lane = curb }); break;
                 case RoadEventKind.Chickens: output.Add(new Piece { Kind = HazardKind.Chickens, Lane = lane }); break;
+                // Sa Aming Nayon: all of them on your side of the road (the curb lane), with their roadside scenery
+                case RoadEventKind.Videoke:
+                    output.Add(new Piece { Kind = HazardKind.Videoke, Lane = curb });
+                    output.Add(new Piece { Kind = HazardKind.VideokeTent, Lane = curb });
+                    break;
+                case RoadEventKind.Bayanihan: output.Add(new Piece { Kind = HazardKind.Bayanihan, Lane = curb }); break;
+                case RoadEventKind.StreetBasketball:
+                    output.Add(new Piece { Kind = HazardKind.BallKid, Lane = curb });
+                    output.Add(new Piece { Kind = HazardKind.StreetHoop, Lane = curb, Dz = -3f });
+                    break;
+                case RoadEventKind.Palay: output.Add(new Piece { Kind = HazardKind.Palay, Lane = curb, Solid = true }); break;
                 case RoadEventKind.Construction:
                     // lane closure: roadblock, a flagman just behind it and cones tapering toward the driver
                     output.Add(new Piece { Kind = HazardKind.Roadblock, Lane = lane });
@@ -152,6 +208,10 @@ namespace JeepneyRush.Logic
                 case RoadEventKind.AshDrift: return "ASH DRIFT! BAGAL SA ABO";
                 case RoadEventKind.CarabaoCart: return "KALABAW NA MAY KARITON! BUSINA NANG MAHINAHON";
                 case RoadEventKind.Chickens: return "MGA MANOK SA DAAN! DAHAN-DAHAN";
+                case RoadEventKind.Videoke: return "VIDEOKE PARTY! BAGAL O BUSINA";
+                case RoadEventKind.Bayanihan: return "BAYANIHAN! HINTO, HUWAG BUSINA";
+                case RoadEventKind.StreetBasketball: return "BOLA! MAY BATANG HUMAHABOL · PRENO!";
+                case RoadEventKind.Palay: return "PALAY SA DAAN! UMIWAS SA BINIBILAD";
                 default: return "FIESTA! MAY PARADA SA UNAHAN";
             }
         }
@@ -181,6 +241,10 @@ namespace JeepneyRush.Logic
                 case HazardKind.AshDrift: return RoadEventKind.AshDrift;
                 case HazardKind.CarabaoCart: return RoadEventKind.CarabaoCart;
                 case HazardKind.Chickens: return RoadEventKind.Chickens;
+                case HazardKind.Videoke: return RoadEventKind.Videoke;
+                case HazardKind.Bayanihan: return RoadEventKind.Bayanihan;
+                case HazardKind.BallKid: return RoadEventKind.StreetBasketball;
+                case HazardKind.Palay: return RoadEventKind.Palay;
                 default: return null;
             }
         }

@@ -142,6 +142,12 @@ namespace JeepneyRush.Logic.Geometry
             yield return ("bottlegas_spot", SceneryNayon.BottleGasSpot(1.8f, 3.1f, 14f));
             for (int v = 0; v < 3; v++) yield return ("carabao_cart" + v, NayonTraffic.CarabaoCart(v));
             yield return ("chickens", NayonTraffic.Chickens(0));
+            // the village events: videoke party and its tent, the bayanihan, the kid after the ball and his court, palay drying
+            for (int v = 0; v < NayonEvents.VideokeVariants; v++) { yield return ("ev_videoke" + v, NayonEvents.Videoke(v)); yield return ("ev_videoketent" + v, NayonEvents.VideokeTent(v)); }
+            for (int v = 0; v < NayonEvents.BayanihanVariants; v++) yield return ("ev_bayanihan" + v, NayonEvents.Bayanihan(v));
+            for (int v = 0; v < NayonEvents.BallKidVariants; v++) yield return ("ev_ballkid" + v, NayonEvents.BallKid(v));
+            yield return ("ev_streethoop", NayonEvents.StreetHoop(0));
+            for (int v = 0; v < NayonEvents.PalayVariants; v++) yield return ("ev_palay" + v, NayonEvents.Palay(v));
             for (int v = 0; v < NayonTraffic.FarmTruckVariants; v++) yield return ("farm_truck" + v, NayonTraffic.FarmTruck(v));
             yield return ("tanod", PropBuilder.Enforcer(EnforcerKind.Tanod));
             yield return ("mud_patch", VehicleBuilder.MudPatch(1));

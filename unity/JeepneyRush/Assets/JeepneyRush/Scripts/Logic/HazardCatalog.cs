@@ -26,6 +26,13 @@ namespace JeepneyRush.Logic
         AshDrift,                                 // Mayon ashfall (Bicol): a drift of ash across a lane (soft: slows, bursts into a cloud)
         CarabaoCart,                              // Sa Aming Nayon: a carabao pulling a cart of fresh produce (slow mover, pulls over on a honk)
         Chickens,                                 // Sa Aming Nayon: chickens scurrying across the road (soft: they flap clear, a scare)
+        // Sa Aming Nayon road events (appended: existing values never change)
+        Videoke,                                  // a videoke party: the singer and the dancers spill into the curb lane (slow down or honk: they step back)
+        VideokeTent,                              // ...its tent, speakers and table beside the road (scenery: never in the way)
+        Bayanihan,                                // neighbours carrying an aparador (or a whole bahay kubo) across your lane: stop and wait
+        BallKid,                                  // a child running after the ball into your lane (brake, or a honk stops him at the edge)
+        StreetHoop,                               // ...the hoop nailed to a post at the roadside, and the other players (scenery)
+        Palay,                                    // rice drying on nets in the curb lane and shoulder (soft, planned as blocking: pass in the other lane)
     }
 
     public readonly struct HazardDef
@@ -104,6 +111,12 @@ namespace JeepneyRush.Logic
                 case HazardKind.AshDrift: return new HazardDef(1.4f, 2.4f, 0.4f, true);
                 case HazardKind.CarabaoCart: return new HazardDef(0.9f, 2.9f, 2.3f, false, 1.2f, 1.8f);
                 case HazardKind.Chickens: return new HazardDef(0.9f, 0.7f, 0.5f, true);
+                case HazardKind.Videoke: return new HazardDef(1.0f, 1.4f, 1.9f, false);
+                case HazardKind.VideokeTent: return new HazardDef(0.05f, 0.05f, 0.05f, true);
+                case HazardKind.Bayanihan: return new HazardDef(1.5f, 1.2f, 2.4f, false);
+                case HazardKind.BallKid: return new HazardDef(0.45f, 0.45f, 1.3f, false);
+                case HazardKind.StreetHoop: return new HazardDef(0.05f, 0.05f, 0.05f, true);
+                case HazardKind.Palay: return new HazardDef(1.7f, 9f, 0.15f, true);
                 default: return new HazardDef(1, 1, 1, false);
             }
         }
@@ -117,5 +130,15 @@ namespace JeepneyRush.Logic
         public static bool IsSand(HazardKind k) => k == HazardKind.SandPatch;
         public static bool IsAsh(HazardKind k) => k == HazardKind.AshDrift;
         public static bool IsRoadEvent(HazardKind k) => k >= HazardKind.TahoVendor;
+        /// <summary>
+        /// Scenery that comes with a road event (the videoke tent, the street hoop): placed beside the
+        /// road with it, never touched, never in the way (spawned already "hit", collider off).
+        /// </summary>
+        public static bool IsDecor(HazardKind k) => k == HazardKind.VideokeTent || k == HazardKind.StreetHoop;
+        /// <summary>
+        /// People on the road (never a crash): wait, slow down or honk as each asks, and they clear
+        /// the lane (see <see cref="RouteRules.People"/>); rolling up on them makes them scramble clear.
+        /// </summary>
+        public static bool IsPeople(HazardKind k) => k == HazardKind.Crowd || k == HazardKind.Videoke || k == HazardKind.Bayanihan || k == HazardKind.BallKid;
     }
 }

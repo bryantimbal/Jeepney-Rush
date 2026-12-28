@@ -106,6 +106,77 @@ namespace JeepneyRush.Logic
         /// <summary>Quiapo's Friday crowds (devotees at the church): more crossings on Fridays.</summary>
         public static float CrowdScale(DayOfWeek day) => day == DayOfWeek.Friday ? 1.8f : 1f;
 
+        // ------------------------------------------------------------------ people on the road (Quiapo crowds, Sa Aming Nayon)
+        /// <summary>
+        /// How people in your lane ahead clear it. They step clear once the jeepney has been at or
+        /// under <see cref="PeopleRule.WaitSpeed"/> (or that share of the cruising speed, whichever is
+        /// higher) for <see cref="PeopleRule.WaitSeconds"/> within <see cref="PeopleRule.Far"/> m;
+        /// rolling up closer than <see cref="PeopleRule.Near"/> m faster than that makes them scramble
+        /// clear (rating). A honk clears the videoke dancers and the kid at once (no thanks, no harm),
+        /// but is rude to people crossing and to a bayanihan. Never a crash.
+        /// </summary>
+        public readonly struct PeopleRule
+        {
+            public readonly float WaitSpeed, WaitShare, WaitSeconds, Near, Far;
+            public readonly int ThanksScore, TipCoins;
+            /// <summary>Honking at them is rude (they don't move for it).</summary>
+            public readonly bool HornRude;
+            /// <summary>A honk makes them step back at once.</summary>
+            public readonly bool HornClears;
+
+            public PeopleRule(float waitSpeed, float waitShare, float waitSeconds, float near, float far, int thanksScore, int tipCoins, bool hornRude, bool hornClears)
+            {
+                WaitSpeed = waitSpeed; WaitShare = waitShare; WaitSeconds = waitSeconds; Near = near; Far = far;
+                ThanksScore = thanksScore; TipCoins = tipCoins; HornRude = hornRude; HornClears = hornClears;
+            }
+
+            /// <summary>Slow enough for them, given the run's cruising speed.</summary>
+            public bool SlowEnough(float speed, float cruise) => speed <= Math.Max(WaitSpeed, WaitShare * cruise);
+        }
+
+        public static PeopleRule People(HazardKind k)
+        {
+            switch (k)
+            {
+                // a bayanihan: stop and wait while they carry it across (a long wait, a big thank-you)
+                case HazardKind.Bayanihan: return new PeopleRule(CrowdWaitSpeed, 0f, BayanihanWaitSeconds, 5f, 30f, 150, 8, true, false);
+                // the videoke party: slow down and they dance back to the tent (riders aboard sing along)
+                case HazardKind.Videoke: return new PeopleRule(0f, 0.5f, 0.3f, 8f, 40f, VideokeSingScore, 5, false, true);
+                // the kid after the ball: brake and he grabs it and runs back (a honk stops him at the edge)
+                case HazardKind.BallKid: return new PeopleRule(0f, 0.35f, 0.3f, 7f, 32f, 60, 0, false, true);
+                default: return new PeopleRule(CrowdWaitSpeed, 0f, CrowdWaitSeconds, CrowdNear, CrowdFar, CrowdThanksScore, CrowdTipCoins, true, false);
+            }
+        }
+
+        public const float BayanihanWaitSeconds = 2.2f;
+        public const int VideokeSingScore = 100;
+
+        // ------------------------------------------------------------------ palay drying on the road (Sa Aming Nayon)
+        /// <summary>Driving over the palay: the grain under the tyres costs a little speed (never steering).</summary>
+        public const float PalayKeep = 0.92f;
+        /// <summary>Score for driving around the palay (the farmers wave thanks).</summary>
+        public const int PalayAvoidScore = 60;
+
+        // ------------------------------------------------------------------ the wooden bridge (Sa Aming Nayon)
+        /// <summary>The posted limit on the plank bridge, and the tolerance before it counts as too fast (km/h).</summary>
+        public const float BridgeLimitKmh = 20f, BridgeToleranceKmh = 3f;
+        /// <summary>On the deck the jeepney eases to this speed by itself (km/h); GAS still adds a little.</summary>
+        public const float BridgeCruiseKmh = 16f;
+        public static bool BridgeTooFast(float kmh) => kmh > BridgeLimitKmh + BridgeToleranceKmh;
+        /// <summary>Speed factor on the deck: the jeepney's target speed comes down to <see cref="BridgeCruiseKmh"/> (never up).</summary>
+        public static float BridgeSpeedFactor(float cruise) => Math.Min(1f, BridgeCruiseKmh / 3.6f / Math.Max(1f, cruise));
+        /// <summary>Wet planks: the brakes grip this much less at full wetness (on top of the mud).</summary>
+        public const float BridgeWetBrakeLoss = 0.35f;
+        public static float BridgeBrakeGrip(float wet) => 1f - BridgeWetBrakeLoss * Math.Max(0f, Math.Min(1f, wet));
+        /// <summary>The planks clatter under the wheels about every this many metres.</summary>
+        public const float BridgeClatterEvery = 1.6f;
+        /// <summary>Clatter jolt: harder the faster (visual and a rumble only, never steering or speed).</summary>
+        public static float BridgeClatter(float kmh) => 0.012f + 0.06f * Math.Max(0f, Math.Min(1f, kmh / 40f));
+        /// <summary>Waiting for the oncoming vehicle to get off the bridge: thanks and a little score.</summary>
+        public const int BridgeYieldScore = 120, BridgeYieldCoins = 5, BridgeCleanScore = 80;
+        /// <summary>Waiting means stopped (at or under this speed, m/s) in the wait zone while the bridge is taken.</summary>
+        public const float BridgeWaitSpeed = 1.2f;
+
         // ------------------------------------------------------------------ Divisoria market
         /// <summary>Riders with big shopping bags (two seats) are far more common in Divisoria.</summary>
         public static float BayongBoost(EnvironmentKind env) => env == EnvironmentKind.Quiapo ? 2.6f : 1f;

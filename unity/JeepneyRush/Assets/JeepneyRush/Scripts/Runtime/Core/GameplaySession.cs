@@ -550,6 +550,7 @@ namespace JeepneyRush
             if (_walkOn && _walk.Honked()) WalkStepDone();
             if (_dying || _traffic == null || Services.Game.State != GameState.Playing) return;
             if (RudeHorn()) return; // heritage zone / people crossing: nobody makes way for a rude horn
+            HornPeople();           // the videoke dancers step back, the kid stops at the edge
             var car = _traffic.Honk(_player.Lanes.X, _speed);
             if (car != null && _rng.Chance(0.6))
             {
@@ -622,6 +623,9 @@ namespace JeepneyRush
                 _traffic.RemoveWhere(h => !h.Hit && !h.Warned && h.transform.localPosition.z > 45f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DaytimeOnly(e));
                 _obstacles.RemoveWhere(h => !h.Hit && !h.Warned && h.transform.localPosition.z > 45f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DaytimeOnly(e));
             }
+            // rain coming (it never reaches a sunny-day event at its place, but never let one show in the rain)
+            if (_weather.Wetness > 0f)
+                _obstacles.RemoveWhere(h => !h.Hit && h.transform.localPosition.z > 30f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DryOnly(e));
         }
 
         private void WarnEvents(IReadOnlyList<Hazard> list)
@@ -646,6 +650,10 @@ namespace JeepneyRush
                     case RoadEventKind.StalledJeepney: line = "PATULAK NAMAN, PARE!"; break;
                     case RoadEventKind.ParadeFloat: line = "VIVA! FIESTA NA!"; break;
                     case RoadEventKind.Pedicab: line = "PADYAK, PADYAK!"; break;
+                    case RoadEventKind.Videoke: line = "KANTAHAN NA! TAGAY PA!"; break;
+                    case RoadEventKind.Bayanihan: line = "ISA, DALAWA, TATLO... BUHAT!"; break;
+                    case RoadEventKind.StreetBasketball: line = "BOLA KO! BOLA KO!"; break;
+                    case RoadEventKind.Palay: line = "HUWAG SA PALAY, KUYA!"; break;
                 }
                 if (line != null) Services.UI.Say(line, () => t.position + Vector3.up * 2.4f);
             }
@@ -698,7 +706,7 @@ namespace JeepneyRush
             for (int i = 0; i < list.Count; i++)
             {
                 var h = list[i];
-                if (h == null || !h.gameObject.activeInHierarchy || (h.Def.Soft && !h.Solid)) continue;
+                if (h == null || !h.gameObject.activeInHierarchy || h.Def.Soft) continue; // soft things (palay included) are no near miss
                 var p = h.transform.localPosition;
                 float z = p.z - player.z;
                 if (z > 70f || z < -25f) continue;

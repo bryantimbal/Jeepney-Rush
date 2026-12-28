@@ -78,7 +78,9 @@ namespace JeepneyRush.Tests
                     || k == HazardKind.StrayDog || k == HazardKind.Basketball // road events you drive over (a scare, not a crash)
                     || k == HazardKind.SandPatch || k == HazardKind.Yero     // drifted sand, a loose roofing sheet
                     || k == HazardKind.AshDrift                              // Mayon ash drift
-                    || k == HazardKind.Chickens;                             // Sa Aming Nayon: chickens flap clear
+                    || k == HazardKind.Chickens                              // Sa Aming Nayon: chickens flap clear
+                    || k == HazardKind.Palay                                 // palay drying on the road: driven over, a rating hit
+                    || k == HazardKind.VideokeTent || k == HazardKind.StreetHoop; // an event's roadside decor
                 Assert.AreEqual(expected, HazardCatalog.Get(k).Soft, k.ToString());
             }
             Assert.IsTrue(HazardCatalog.IsFlood(HazardKind.FloodWide));

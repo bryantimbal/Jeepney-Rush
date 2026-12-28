@@ -214,6 +214,12 @@ namespace JeepneyRush
                 case HazardKind.Yero: return 2;
                 case HazardKind.CarabaoCart: return 3;
                 case HazardKind.Chickens: return 3;
+                case HazardKind.Videoke: return NayonEvents.VideokeVariants;
+                case HazardKind.VideokeTent: return NayonEvents.VideokeVariants;
+                case HazardKind.Bayanihan: return NayonEvents.BayanihanVariants;
+                case HazardKind.BallKid: return NayonEvents.BallKidVariants;
+                case HazardKind.StreetHoop: return 2;
+                case HazardKind.Palay: return NayonEvents.PalayVariants;
                 default: return 1;
             }
         }
@@ -275,6 +281,12 @@ namespace JeepneyRush
                 case HazardKind.DragonDance: return Get("ev_dragon", RouteProps.DragonDance);
                 case HazardKind.CarabaoCart: return Get("ev_carabaocart" + v, () => NayonTraffic.CarabaoCart(v));
                 case HazardKind.Chickens: return Get("ev_chickens" + v, () => NayonTraffic.Chickens(v));
+                case HazardKind.Videoke: return Get("ev_videoke" + v, () => NayonEvents.Videoke(v));
+                case HazardKind.VideokeTent: return Get("ev_videoketent" + v, () => NayonEvents.VideokeTent(v));
+                case HazardKind.Bayanihan: return Get("ev_bayanihan" + v, () => NayonEvents.Bayanihan(v));
+                case HazardKind.BallKid: return Get("ev_ballkid" + v, () => NayonEvents.BallKid(v));
+                case HazardKind.StreetHoop: return Get("ev_streethoop" + v, () => NayonEvents.StreetHoop(v));
+                case HazardKind.Palay: return Get("ev_palay" + v, () => NayonEvents.Palay(v));
             }
             return Get("cone", VehicleBuilder.Cone);
         }

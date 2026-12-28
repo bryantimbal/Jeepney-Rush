@@ -5,7 +5,9 @@ namespace JeepneyRush.Logic
     /// <summary>The part of a multi-part route the jeepney is on (the newer routes change along the way).</summary>
     public enum RouteSection { None, Intramuros, Binondo, Vigan, Paoay, Bangui, Quiapo, Divisoria, Albay, Lahar,
         /// <summary>Sa Aming Nayon: the barrio, the farmland between barrios, the river spillway.</summary>
-        Barrio, Bukid, Spillway }
+        Barrio, Bukid, Spillway,
+        /// <summary>Sa Aming Nayon: the one-lane wooden bridge over a ravine.</summary>
+        Bridge }
 
     /// <summary>
     /// Sections of the newer routes, as a repeating pattern of world distance:
@@ -14,7 +16,8 @@ namespace JeepneyRush.Logic
     ///   Quiapo &amp; Divisoria: the church plaza crowds, then the market streets.
     ///   Bicol: Albay farmland under Mayon, crossed every so often by a lahar channel.
     ///   Sa Aming Nayon: barrio houses, then farmland (mud after rain), crossed now and then by a
-    ///   low concrete spillway with the river running over it.
+    ///   low concrete spillway with the river running over it, and (between two spillways) by a
+    ///   one-lane wooden bridge over a ravine.
     /// Borders sit exactly on the edges of the 40 m scenery slices: a run lays its first slice
     /// centred 10 m behind the start, so slice edges are at w = 40k − 30. The scenery of a slice
     /// therefore always matches the rules of the road under it.
@@ -43,6 +46,7 @@ namespace JeepneyRush.Logic
         {
             if (env == EnvironmentKind.Bicol) return IsLahar(env, w) ? RouteSection.Lahar : RouteSection.Albay;
             if (IsSpillway(env, w)) return RouteSection.Spillway;
+            if (IsBridge(env, w)) return RouteSection.Bridge;
             var parts = Parts(env);
             if (parts == null) return RouteSection.None;
             float period = 0; foreach (var p in parts) period += p.len;
@@ -77,6 +81,7 @@ namespace JeepneyRush.Logic
                 case RouteSection.Barrio: return "BARYO";
                 case RouteSection.Bukid: return "BUKID";
                 case RouteSection.Spillway: return "SPILLWAY";
+                case RouteSection.Bridge: return "TULAY NA KAHOY";
                 default: return "";
             }
         }
@@ -98,6 +103,7 @@ namespace JeepneyRush.Logic
                 case RouteSection.Barrio: return "MAY MANOK AT ASO · DAHAN-DAHAN";
                 case RouteSection.Bukid: return "LUBAK AT PUTIK · INGAT SA KALABAW";
                 case RouteSection.Spillway: return "TAWID-ILOG · DAHAN-DAHAN";
+                case RouteSection.Bridge: return "ISA-ISA LANG · MAX 20 KM/H";
                 default: return "";
             }
         }
@@ -182,10 +188,74 @@ namespace JeepneyRush.Logic
             return SpillwayFirst + k * SpillwayPeriod;
         }
 
+        // ------------------------------------------------------------------ the wooden bridge (Sa Aming Nayon)
         /// <summary>
-        /// Does [<paramref name="from"/>, <paramref name="to"/>] touch a river crossing (a lahar channel
-        /// or a spillway)? No PARA stop or gas stop is planned there: you may not stop in a lahar
-        /// channel, and the water would cover the stop box on a spillway.
+        /// A one-lane wooden bridge over a ravine, one slice (<see cref="BridgeLength"/> m) on the slice
+        /// grid, halfway between two spillways: the first at <see cref="BridgeFirst"/>, then one every
+        /// <see cref="BridgePeriod"/> m. So every Nayon run that gets past 1.45 km crosses one.
+        /// </summary>
+        public const float BridgeFirst = 1450f, BridgePeriod = 1040f, BridgeLength = 40f;
+        /// <summary>The plank deck runs from this far into the bridge slice to <see cref="DeckTo"/> (muddy approaches either side).</summary>
+        public const float DeckFrom = 6f, DeckTo = 34f;
+        /// <summary>The ravine floor lies this far below the road.</summary>
+        public const float RavineDepth = 7f;
+        /// <summary>Rails, plank ends: the deck is this wide (both lanes fit; it is still one at a time).</summary>
+        public const float DeckHalfWidth = 3.3f;
+        /// <summary>The stretch before the deck where you wait for an oncoming vehicle to get off the bridge (m).</summary>
+        public const float BridgeWaitZone = 32f;
+
+        public static bool IsBridge(EnvironmentKind env, float w) =>
+            env == EnvironmentKind.Nayon && w >= BridgeFirst && Mod(w - BridgeFirst, BridgePeriod) < BridgeLength;
+
+        /// <summary>On the plank deck itself (the speed limit and the one-at-a-time rule apply here).</summary>
+        public static bool OnDeck(EnvironmentKind env, float w)
+        {
+            if (!IsBridge(env, w)) return false;
+            float u = Mod(w - BridgeFirst, BridgePeriod);
+            return u >= DeckFrom && u < DeckTo;
+        }
+
+        /// <summary>Start of the bridge slice at or after <paramref name="w"/>.</summary>
+        public static float NextBridge(float w)
+        {
+            if (w <= BridgeFirst) return BridgeFirst;
+            float k = (float)Math.Ceiling((w - BridgeFirst) / BridgePeriod);
+            return BridgeFirst + k * BridgePeriod;
+        }
+
+        /// <summary>Start of the bridge whose deck is at or ahead of <paramref name="w"/> (the one you are on, or the next).</summary>
+        public static float CurrentOrNextBridge(float w) => NextBridge(w - DeckTo);
+
+        /// <summary>
+        /// Is [<paramref name="w"/> − <paramref name="margin"/>, <paramref name="w"/> + <paramref name="margin"/>]
+        /// near a bridge: on it, or on the approach where you may have to wait? Nothing static is placed there.
+        /// </summary>
+        public static bool NearBridge(EnvironmentKind env, float w, float margin)
+        {
+            if (env != EnvironmentKind.Nayon) return false;
+            float k = Math.Max(0f, (float)Math.Round((w - BridgeFirst - BridgeLength / 2f) / BridgePeriod));
+            float b = BridgeFirst + k * BridgePeriod;
+            return w + margin > b + DeckFrom - BridgeWaitZone - 4f && w - margin < b + BridgeLength + 8f;
+        }
+
+        /// <summary>
+        /// How far the ground, the grass shoulders and the road's outer edges drop at <paramref name="w"/>
+        /// so the ravine opens under the deck: the full <see cref="RavineDepth"/> a metre and a half in from
+        /// each end of the deck (the banks and abutments of the scenery cover the edge). 0 elsewhere.
+        /// </summary>
+        public static float RavineCut(float w)
+        {
+            if (w < BridgeFirst) return 0f;
+            float u = Mod(w - BridgeFirst, BridgePeriod);
+            if (u <= DeckFrom || u >= DeckTo) return 0f;
+            float t = Math.Min(1f, Math.Min((u - DeckFrom) / 1.5f, (DeckTo - u) / 1.5f));
+            return RavineDepth * t;
+        }
+
+        /// <summary>
+        /// Does [<paramref name="from"/>, <paramref name="to"/>] touch a river crossing (a lahar channel,
+        /// a spillway or the wooden bridge)? No PARA stop or gas stop is planned there: you may not stop in
+        /// a lahar channel, the water would cover the stop box on a spillway, and there is no room on a bridge.
         /// </summary>
         public static bool TouchesCrossing(EnvironmentKind env, float from, float to)
         {
@@ -193,7 +263,7 @@ namespace JeepneyRush.Logic
             for (float w = from; ; w += 5f)
             {
                 float x = Math.Min(w, to);
-                if (IsLahar(env, x) || IsSpillway(env, x)) return true;
+                if (IsLahar(env, x) || IsSpillway(env, x) || IsBridge(env, x)) return true;
                 if (x >= to) return false;
             }
         }
@@ -208,7 +278,7 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Ilocos: return new[] { RouteSection.Vigan, RouteSection.Paoay, RouteSection.Bangui };
                 case EnvironmentKind.Quiapo: return new[] { RouteSection.Quiapo, RouteSection.Divisoria };
                 case EnvironmentKind.Bicol: return new[] { RouteSection.Albay, RouteSection.Lahar };
-                case EnvironmentKind.Nayon: return new[] { RouteSection.Barrio, RouteSection.Bukid, RouteSection.Spillway };
+                case EnvironmentKind.Nayon: return new[] { RouteSection.Barrio, RouteSection.Bukid, RouteSection.Spillway, RouteSection.Bridge };
                 default: return new RouteSection[0];
             }
         }
@@ -216,10 +286,12 @@ namespace JeepneyRush.Logic
         /// <summary>
         /// Scenery segments kept per section: enough to fill the whole view (8 slices are active
         /// at once) without ever borrowing a slice of another section. A lahar channel is 2 slices.
+        /// The bridge is a single slice: one segment with timber rails and one with old rusty steel rails
+        /// (each bridge on the road gets one of them at random).
         /// </summary>
-        public static int Pool(RouteSection s) => s == RouteSection.Lahar || s == RouteSection.Spillway ? 3 : 8;
+        public static int Pool(RouteSection s) => s == RouteSection.Bridge ? 2 : s == RouteSection.Lahar || s == RouteSection.Spillway ? 3 : 8;
         /// <summary>Distinct scenery meshes per section (the pool repeats them).</summary>
-        public static int Unique(RouteSection s) => s == RouteSection.Lahar || s == RouteSection.Spillway ? 1 : s == RouteSection.Paoay || s == RouteSection.Bangui || s == RouteSection.Bukid ? 4 : 5;
+        public static int Unique(RouteSection s) => s == RouteSection.Bridge ? 2 : s == RouteSection.Lahar || s == RouteSection.Spillway ? 1 : s == RouteSection.Paoay || s == RouteSection.Bangui || s == RouteSection.Bukid ? 4 : 5;
 
         public static int Variants(EnvironmentKind env)
         {
@@ -257,7 +329,7 @@ namespace JeepneyRush.Logic
         public static bool Landmark(EnvironmentKind env, int v)
         {
             var s = VariantSection(env, v, out _);
-            return s != RouteSection.Lahar && s != RouteSection.Spillway && Design(env, v) == Unique(s) - 1;
+            return s != RouteSection.Lahar && s != RouteSection.Spillway && s != RouteSection.Bridge && Design(env, v) == Unique(s) - 1;
         }
     }
 }

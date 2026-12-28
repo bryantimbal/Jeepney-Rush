@@ -36,6 +36,7 @@ namespace JeepneyRush.Logic.Geometry
                 case RouteSection.Barrio: SceneryNayon.Barrio(b, rng, design, landmark); break;
                 case RouteSection.Bukid: SceneryNayon.Bukid(b, rng, design, landmark); break;
                 case RouteSection.Spillway: SceneryNayon.Spillway(b, rng); break;
+                case RouteSection.Bridge: SceneryNayon.Bridge(b, rng, design == 1); break;
             }
             return b.Data;
         }

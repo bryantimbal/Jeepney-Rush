@@ -40,6 +40,13 @@ namespace JeepneyRush
             // two-way roads: oncoming traffic faces the jeepney
             h.transform.localRotation = speed < 0 ? Quaternion.Euler(0, 180f, 0) : Quaternion.identity;
             if (kind == HazardKind.Pothole) h.Body.localRotation = Quaternion.Euler(0, Rng.Range(0, 180), 0);
+            if (HazardCatalog.IsDecor(kind))
+            {
+                // an event's roadside scenery (videoke tent, street hoop): never touched, never in the way
+                h.Hit = true;
+                h.Warned = true;
+                h.GetComponent<BoxCollider>().enabled = false;
+            }
             Items.Add(h);
             return h;
         }

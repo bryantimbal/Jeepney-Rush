@@ -21,7 +21,9 @@ namespace JeepneyRush
         private readonly List<RoadSegment> _free = new List<RoadSegment>();
         private Material _road, _sidewalk, _curb;
         private const float RowMetres = 5f;
-        private struct Strip { public Mesh Mesh; public Vector3[] Base; public Vector3[] Work; public Vector3 Origin; public bool Sink; }
+        /// <summary>Sa Aming Nayon: which strips drop away at the river crossings (none; ground: spillway river and bridge ravine; edge: the ravine only).</summary>
+        private enum SinkKind { None, Ground, Edge }
+        private struct Strip { public Mesh Mesh; public Vector3[] Base; public Vector3[] Work; public Vector3 Origin; public SinkKind Sink; }
         private readonly List<Strip> _strips = new List<Strip>();
         private bool _bent;
         private float _roadDry = 0.45f;
@@ -57,7 +59,15 @@ namespace JeepneyRush
             _sidewalk = MaterialLibrary.Surface(ground, new Vector2(swW / 2f, RoadLength / 2f));
             _curb = MaterialLibrary.Surface(!paved ? "curb_dirt" : MountainCity.Has(env) || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Intramuros ? "curb_concrete" : "curb", new Vector2(RoadLength / 4f, 1));
 
-            Plane("Road", _road, new Vector3(0, 0, centre), new Vector2(roadW, RoadLength));
+            if (env == EnvironmentKind.Nayon)
+            {
+                // three strips: the outer edges drop into the ravine beside the one-lane wooden bridge's deck
+                float dw = RouteSections.DeckHalfWidth, ew = SceneryBuilder.RoadHalfWidth - dw, u = dw / roadW;
+                Plane("Road", _road, new Vector3(0, 0, centre), new Vector2(dw * 2f, RoadLength), 0.5f - u, 0.5f + u);
+                Plane("RoadEdge", _road, new Vector3(-(dw + ew / 2f), 0, centre), new Vector2(ew, RoadLength), 0f, 0.5f - u);
+                Plane("RoadEdge", _road, new Vector3(dw + ew / 2f, 0, centre), new Vector2(ew, RoadLength), 0.5f + u, 1f);
+            }
+            else Plane("Road", _road, new Vector3(0, 0, centre), new Vector2(roadW, RoadLength));
             foreach (float s in new[] { -1f, 1f })
             {
                 Plane("Sidewalk", _sidewalk, new Vector3(s * (SceneryBuilder.RoadHalfWidth + swW / 2f), SceneryBuilder.SidewalkHeight, centre), new Vector2(swW, RoadLength));
@@ -142,14 +152,14 @@ namespace JeepneyRush
         }
 
         /// <summary>Flat quad lying on XZ (local +Y up), size x by z.</summary>
-        private GameObject Plane(string name, Material mat, Vector3 pos, Vector2 size)
+        private GameObject Plane(string name, Material mat, Vector3 pos, Vector2 size, float u0 = 0f, float u1 = 1f)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.transform.localPosition = pos;
             float hx = size.x / 2, hz = size.y / 2;
             // subdivided along Z so hills and bends can deform it (see Bend)
-            var mesh = Grid(name, new Vector3(-hx, 0, -hz), new Vector3(hx, 0, -hz), size.y, Vector3.up, false, pos);
+            var mesh = Grid(name, new Vector3(-hx, 0, -hz), new Vector3(hx, 0, -hz), size.y, Vector3.up, false, pos, u0, u1);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
@@ -176,7 +186,7 @@ namespace JeepneyRush
         /// metres along +Z in <see cref="RowMetres"/> rows. UV: across = u, along = v
         /// (or swapped when <paramref name="uAlongZ"/>). Registered for bending.
         /// </summary>
-        private Mesh Grid(string name, Vector3 a, Vector3 b, float length, Vector3 normal, bool uAlongZ, Vector3 origin)
+        private Mesh Grid(string name, Vector3 a, Vector3 b, float length, Vector3 normal, bool uAlongZ, Vector3 origin, float u0 = 0f, float u1 = 1f)
         {
             int rows = Mathf.Max(1, Mathf.CeilToInt(length / RowMetres));
             var verts = new Vector3[(rows + 1) * 2];
@@ -188,8 +198,8 @@ namespace JeepneyRush
                 verts[r * 2] = a + new Vector3(0, 0, dz);
                 verts[r * 2 + 1] = b + new Vector3(0, 0, dz);
                 nrm[r * 2] = nrm[r * 2 + 1] = normal;
-                uv[r * 2] = uAlongZ ? new Vector2(t, 0) : new Vector2(0, t);
-                uv[r * 2 + 1] = uAlongZ ? new Vector2(t, 1) : new Vector2(1, t);
+                uv[r * 2] = uAlongZ ? new Vector2(t, 0) : new Vector2(u0, t);
+                uv[r * 2 + 1] = uAlongZ ? new Vector2(t, 1) : new Vector2(u1, t);
             }
             var tris = new List<int>(rows * 6);
             bool flip = Vector3.Dot(Vector3.Cross(b - a, verts[2] - a), normal) < 0;
@@ -207,7 +217,8 @@ namespace JeepneyRush
             mesh.SetTriangles(tris, 0);
             // generous bounds: bending moves vertices far sideways / up on curves and hills
             mesh.bounds = new Bounds(new Vector3((a.x + b.x) / 2, 0, a.z + length / 2), new Vector3(Mathf.Abs(b.x - a.x) + 300f, 120f, length + 20f));
-            _strips.Add(new Strip { Mesh = mesh, Base = verts, Work = (Vector3[])verts.Clone(), Origin = origin, Sink = name == "Sidewalk" || name == "Ground" });
+            var sink = name == "Sidewalk" || name == "Ground" ? SinkKind.Ground : name == "RoadEdge" || name == "Curb" ? SinkKind.Edge : SinkKind.None;
+            _strips.Add(new Strip { Mesh = mesh, Base = verts, Work = (Vector3[])verts.Clone(), Origin = origin, Sink = sink });
             return mesh;
         }
 
@@ -225,13 +236,16 @@ namespace JeepneyRush
             bool river = Environment == EnvironmentKind.Nayon;
             foreach (var st in _strips)
             {
-                bool sink = river && st.Sink;
+                var sink = river ? st.Sink : SinkKind.None;
                 for (int i = 0; i < st.Base.Length; i++)
                 {
                     var v = st.Base[i];
                     st.Work[i] = v + RoadCurve.Offset(st.Origin.z + v.z);
-                    // Sa Aming Nayon: the grass shoulders and the ground drop away where the river runs past the spillway slab
-                    if (sink) st.Work[i].y -= RouteSections.RiverCut(RoadCurve.Distance + st.Origin.z + v.z);
+                    if (sink == SinkKind.None) continue;
+                    // Sa Aming Nayon: the grass shoulders and the ground drop away where the river runs past the
+                    // spillway slab; at the wooden bridge they and the road's outer edges drop into the ravine
+                    float w = RoadCurve.Distance + st.Origin.z + v.z;
+                    st.Work[i].y -= sink == SinkKind.Ground ? Mathf.Max(RouteSections.RiverCut(w), RouteSections.RavineCut(w)) : RouteSections.RavineCut(w);
                 }
                 st.Mesh.vertices = st.Work;
             }

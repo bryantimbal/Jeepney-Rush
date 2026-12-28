@@ -250,6 +250,7 @@ namespace JeepneyRush.Logic
                 }
             }
             TryRival(distance, speed);
+            TryBridgeOncoming(distance, speed);
             PlanPabili(distance);
             for (int i = _pendingPabili.Count - 1; i >= 0; i--)
             {
@@ -606,6 +607,66 @@ namespace JeepneyRush.Logic
 
         private float _extraChance => Environments.ExtraTrafficChance(_env);
 
+        // ---- Sa Aming Nayon: the one-lane wooden bridge
+        /// <summary>Share of bridges where an oncoming vehicle is crossing as you get there (you wait your turn).</summary>
+        public const float BridgeOncomingChance = 0.7f;
+        private static readonly HazardKind[] BridgeOncoming = { HazardKind.Tricycle, HazardKind.Tricycle, HazardKind.Motorcycle, HazardKind.Truck };
+        private float _bridgeHandled = -1f, _bridgeRolled = -1f;
+        private bool _bridgeWanted;
+        private HazardKind _bridgeKind;
+        public int BridgeOncomingPlaced { get; private set; }
+
+        /// <summary>
+        /// No rain anywhere near <paramref name="w"/> (and so no typhoon): sunny-day events can happen there.
+        /// The weather is planned along the road, so it is the weather the jeepney will meet.
+        /// </summary>
+        private bool DryAround(float w)
+        {
+            for (float x = w - DryMargin; x <= w + DryMargin; x += 20f) if (_wetness(x) > 0f) return false;
+            return true;
+        }
+        /// <summary>Palay, the videoke party and the bayanihan need this many metres of dry road either side.</summary>
+        public const float DryMargin = 160f;
+
+        /// <summary>
+        /// Once per bridge, maybe an oncoming vehicle (a tricycle, a motorbike or a farm truck) timed to
+        /// reach the far end of the deck when the jeepney, at its current speed, is about to reach the
+        /// near end: it is on the bridge as you arrive, so you wait your turn. Placed at the spawn
+        /// horizon (never popping up in view) and validated like any oncoming vehicle; if it can't be
+        /// placed fairly it is simply skipped.
+        /// </summary>
+        private void TryBridgeOncoming(float distance, float speed)
+        {
+            if (_env != EnvironmentKind.Nayon) return;
+            float b = RouteSections.CurrentOrNextBridge(distance);
+            if (b <= _bridgeHandled) return;
+            if (b != _bridgeRolled)
+            {
+                _bridgeRolled = b;
+                _bridgeWanted = _routeRng.Chance(BridgeOncomingChance);
+                _bridgeKind = BridgeOncoming[_routeRng.Int(0, BridgeOncoming.Length - 1)];
+            }
+            if (!_bridgeWanted) { _bridgeHandled = b; return; }
+            float v = OncomingSpeed(_bridgeKind);
+            float near = b + RouteSections.DeckFrom, far = b + RouteSections.DeckTo;
+            float t = (near - 8f - distance - _cfg.playerHalfLength) / Math.Max(4f, speed);
+            if (t < 3f) { _bridgeHandled = b; return; } // too late for this one
+            float w0 = far + HazardCatalog.Get(_bridgeKind).HalfLength + v * t;
+            if (w0 - distance > _cfg.spawnAhead) return; // not yet: it appears at the spawn horizon
+            _cands.Clear();
+            _cands.Add(new Candidate { Kind = _bridgeKind, Lane = Environments.OncomingLane, Speed = -v });
+            float z = -(w0 - distance);
+            if (Validate(z, distance, speed))
+            {
+                _sink.SpawnHazard(_bridgeKind, Environments.OncomingLane, z, -v, false);
+                BridgeOncomingPlaced++;
+                OncomingPlaced++;
+                _bridgeHandled = b;
+            }
+            else if (w0 - distance < _cfg.spawnAhead - 30f) _bridgeHandled = b; // the window has passed
+            _cands.Clear();
+        }
+
         /// <summary>Busy city road: one more vehicle between two rows (same direction), only if the road stays passable.</summary>
         private void TryExtraTraffic(float z, float distance, float speed)
         {
@@ -803,6 +864,8 @@ namespace JeepneyRush.Logic
             foreach (var c in _cands)
             {
                 var def = HazardCatalog.Get(c.Kind);
+                // Sa Aming Nayon: nothing stands on the wooden bridge or on its approach (where you may wait)
+                if (Math.Abs(c.Speed) < 0.01f && RouteSections.NearBridge(_env, distance - (rowZ + c.Dz), def.HalfLength + _cfg.playerHalfLength)) return false;
                 bool fullWidth = def.HalfWidth >= HazardCatalog.FullRoadHalfWidth - 0.01f;
                 foreach (float v in slow < speed - 0.25f ? new[] { speed, slow } : new[] { speed })
                 {
@@ -888,7 +951,8 @@ namespace JeepneyRush.Logic
             if (_jamAware) for (float w = distance - z; w <= distance - z + 500f; w += 50f) if (_jam(w) > 0.05f) return false;
             // the time of day when the jeepney gets there decides which events fit (no taho at night)
             bool night = IsNight != null && IsNight();
-            var kind = _eventRng.Weighted(RoadEvents.For(_env, night));
+            float at = distance - z;
+            var kind = _eventRng.Weighted(_env == EnvironmentKind.Nayon ? RoadEvents.For(_env, night, DryAround(at), RouteSections.At(_env, at)) : RoadEvents.For(_env, night));
             // Chinese New Year in Binondo: dragon dances come down the street (decided on the route stream)
             if (ChineseNewYear && RouteSections.At(_env, distance - z) == RouteSection.Binondo && _routeRng.Chance(RoadEvents.DragonDanceShare)) kind = RoadEventKind.DragonDance;
             RoadEvents.Build(kind, _eventRng.Int(0, _cfg.laneCount - 1), _cfg.laneCount, _pieces);
@@ -897,7 +961,7 @@ namespace JeepneyRush.Logic
             {
                 var def = HazardCatalog.Get(p.Kind);
                 float v = def.IsMoving ? Math.Max(0.8f, Math.Min(_eventRng.Range(def.MinSpeed, def.MaxSpeed), speed * 0.5f)) : 0f;
-                _cands.Add(new Candidate { Kind = p.Kind, Lane = p.Lane, Dz = p.Dz, Speed = v });
+                _cands.Add(new Candidate { Kind = p.Kind, Lane = p.Lane, Dz = p.Dz, Speed = v, Solid = p.Solid });
             }
             if (!Validate(z, distance, speed)) { _cands.Clear(); return false; }
             foreach (var c in _cands) _sink.SpawnHazard(c.Kind, c.Lane, z + c.Dz, c.Speed, c.Solid);

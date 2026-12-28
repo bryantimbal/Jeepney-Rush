@@ -40,6 +40,11 @@ namespace JeepneyRush
         // Sa Aming Nayon: the spillway crossing (splash once per crossing, soaked engine), dust on the dry dirt road
         private bool _onSpill, _spillSplashed;
         private float _spillSoakT, _spillSprayT, _dustT, _flowT, _spillBumpM;
+        // Sa Aming Nayon: the wooden bridge (waited your turn, cut in, too fast), people on the road
+        private bool _onBridge, _bridgeWaited, _bridgeCut, _bridgeFast;
+        private float _bridgeBumpM, _bridgeFastT;
+        private Hazard _bridgeLast;
+        private int _peopleSerial;
 
         private void SetupRoutes()
         {
@@ -54,6 +59,10 @@ namespace JeepneyRush
             _ashHits = _ashSurvived = 0;
             _onSpill = _spillSplashed = false;
             _spillSoakT = _spillSprayT = _dustT = _flowT = _spillBumpM = 0f;
+            _onBridge = _bridgeWaited = _bridgeCut = _bridgeFast = false;
+            _bridgeBumpM = _bridgeFastT = 0f;
+            _bridgeLast = null;
+            _peopleSerial = 0;
             _ash = AshfallBanks.Has(_env) ? new AshfallBanks(_seed, _env) : null;
             _weather.Ash = 0f;
             Services.UI.SetAshHaze(0f);
@@ -140,7 +149,8 @@ namespace JeepneyRush
             TickLahar(dt, w, v);
             TickNayon(dt, w, v, baseV, wet);
             TickAsh(dt, w);
-            TickCrowds(dt, v);
+            TickPeople(dt, v, baseV);
+            TickPalay();
             TickPabili(dt, v);
             if (_director.ChineseNewYear && !_cnyShown && _section == RouteSection.Binondo && playing)
             {
@@ -269,6 +279,148 @@ namespace JeepneyRush
                 if (HasRiders && _rng.Chance(0.5)) Services.UI.Say("GALING, KUYA! HINDI KAMI NABASA.", _passengers.RiderHead());
             }
             _onSpill = on;
+            TickBridge(dt, w, v, baseV, wet, playing);
+        }
+
+        // ---------------------------------------------------------------- the wooden bridge (Sa Aming Nayon)
+        /// <summary>An oncoming vehicle on the deck [<paramref name="d0"/>, <paramref name="d1"/>] (world distance), or null.</summary>
+        private Hazard BridgeTaken(float d0, float d1, float w)
+        {
+            foreach (var h in _traffic.Active)
+            {
+                if (h.Hit || h.Speed >= 0f) continue;
+                float hw = w + h.transform.localPosition.z;
+                if (hw + h.Def.HalfLength > d0 && hw - h.Def.HalfLength < d1) return h;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The one-lane wooden bridge: one at a time (wait before the deck while an oncoming vehicle is
+        /// on it: thanks and a tip; drive on anyway: rating), max 20 km/h on the planks (the jeepney eases
+        /// down to it by itself once on the deck; arriving faster rattles everyone: rating), the planks
+        /// clatter (visual and a rumble only), and they are slippery when wet (longer braking). Speed,
+        /// braking and the rating only: the steering is never touched.
+        /// </summary>
+        private void TickBridge(float dt, float w, float v, float baseV, float wet, bool playing)
+        {
+            float b = RouteSections.NextBridge(w - RouteSections.DeckTo - _cfg.playerHalfLength - 1f);
+            float d0 = b + RouteSections.DeckFrom, d1 = b + RouteSections.DeckTo;
+            float front = w + _cfg.playerHalfLength, back = w - _cfg.playerHalfLength;
+            bool onDeck = front > d0 && back < d1;
+            if (!onDeck && d0 - front > RouteSections.BridgeWaitZone + 60f) { _onBridge = false; return; } // nowhere near a bridge
+            var taken = BridgeTaken(d0, d1, w);
+            if (taken != null) _bridgeLast = taken;
+            float kmh = Logic.Speedometer.Kmh(v);
+            if (!onDeck && front <= d0 && d0 - front < RouteSections.BridgeWaitZone && taken != null && v <= RouteRules.BridgeWaitSpeed) _bridgeWaited = true;
+            if (onDeck && !_onBridge)
+            {
+                _bridgeCut = _bridgeFast = false;
+                _bridgeFastT = _bridgeBumpM = 0f;
+                if (playing && taken != null)
+                {
+                    // drove onto the bridge while it was taken: one at a time!
+                    _bridgeCut = true;
+                    Rate(RatingEvent.RudeHorn);
+                    _arcade.Break();
+                    Services.Audio.Play(Logic.Audio.Sfx.Horn, 0.8f, 0.85f);
+                    Services.UI.Float("ISA-ISA LANG! MAY KASALUBONG PA SA TULAY", UIManager.FloatKind.Bad);
+                    var t = taken.transform;
+                    Services.UI.Say(_rng.Chance(0.5) ? "HOY! HINTAY KA MUNA!" : "ISA-ISA LANG, PARE!", () => t.position + Vector3.up * 2.2f, true);
+                    if (HasRiders) Services.UI.Say("KUYA, DELIKADO 'YAN!", _passengers.RiderHead(), true);
+                }
+                else if (playing && _bridgeWaited)
+                {
+                    // waited your turn: the other driver waves thanks
+                    _score.AddScore(RouteRules.BridgeYieldScore);
+                    _score.AddCoins(RouteRules.BridgeYieldCoins);
+                    Rate(RatingEvent.Smooth);
+                    Services.Audio.PlayCoin(1.1f);
+                    Services.UI.Float($"SALAMAT SA PAGHINTAY! +{RouteRules.BridgeYieldScore} · +{RouteRules.BridgeYieldCoins} PISO", UIManager.FloatKind.Good);
+                    if (_bridgeLast != null && _bridgeLast.gameObject.activeInHierarchy && !_bridgeLast.Hit)
+                    {
+                        var t = _bridgeLast.transform;
+                        Services.UI.Say(_rng.Chance(0.5) ? "SALAMAT, PARE!" : "SALAMAT, BOSS!", () => t.position + Vector3.up * 2.2f);
+                    }
+                }
+                _bridgeWaited = false;
+                _bridgeLast = null;
+                if (playing && RouteRules.BridgeTooFast(kmh)) BridgeTooFast();
+            }
+            if (onDeck)
+            {
+                _routeSpeed *= RouteRules.BridgeSpeedFactor(baseV); // the jeepney eases down to a crawl on the planks
+                _brakeGrip *= RouteRules.BridgeBrakeGrip(wet);       // wet planks: longer braking
+                if (v > 1f && playing)
+                {
+                    _bridgeBumpM += v * dt;
+                    if (_bridgeBumpM >= RouteRules.BridgeClatterEvery)
+                    {
+                        // the planks clatter under the wheels (visual and a rumble only)
+                        _bridgeBumpM = Random.Range(-0.4f, 0.3f);
+                        float k = RouteRules.BridgeClatter(kmh);
+                        _player.Bump(k);
+                        _camera.AddShake(k * 0.6f);
+                        Services.Audio.Play(Logic.Audio.Sfx.Bump, Mathf.Min(0.6f, 0.15f + k * 3f), Random.Range(1.5f, 1.9f));
+                    }
+                }
+                if (playing && !_bridgeFast && RouteRules.BridgeTooFast(kmh)) { _bridgeFastT += dt; if (_bridgeFastT > 0.6f) BridgeTooFast(); }
+                else _bridgeFastT = 0f;
+            }
+            else if (_onBridge && playing && !_bridgeCut && !_bridgeFast)
+            {
+                _score.AddScore(RouteRules.BridgeCleanScore);
+                Rate(RatingEvent.Smooth);
+                Services.UI.Float($"MAINGAT NA TAWID SA TULAY! +{RouteRules.BridgeCleanScore}", UIManager.FloatKind.Good);
+                if (HasRiders && _rng.Chance(0.5)) Services.UI.Say("SALAMAT, KUYA! AKALA KO BIBIGAY ANG TULAY.", _passengers.RiderHead());
+            }
+            _onBridge = onDeck;
+        }
+
+        /// <summary>Over 20 km/h on the planks: the bridge bangs and shakes, the riders are scared (rating, a jolt; never steering).</summary>
+        private void BridgeTooFast()
+        {
+            _bridgeFast = true;
+            Rate(RatingEvent.HumpFast);
+            _player.Bump(0.2f);
+            _camera.AddShake(0.2f);
+            Haptics.Pulse(25);
+            Services.Audio.Play(Logic.Audio.Sfx.Bump, 1f, 0.8f);
+            Services.UI.Float("LAMPAS 20 KM/H! KUMAKALABOG ANG TULAY", UIManager.FloatKind.Bad);
+            if (HasRiders) Services.UI.Say(_rng.Chance(0.5) ? "KUYA, BAKA BUMIGAY ANG TULAY!" : "DAHAN-DAHAN! KAHOY LANG 'YAN!", _passengers.RiderHead(), true);
+        }
+
+        // ---------------------------------------------------------------- palay drying on the road
+        /// <summary>Drove around the palay without touching it: the farmers wave thanks.</summary>
+        private void TickPalay()
+        {
+            foreach (var o in _obstacles.Active)
+            {
+                if (o.Kind != HazardKind.Palay || o.Hit) continue;
+                if (o.transform.localPosition.z + o.Def.HalfLength > -_cfg.playerHalfLength - 1f) continue;
+                o.Hit = true;
+                if (Services.Game.State != GameState.Playing) continue;
+                _score.AddScore(RouteRules.PalayAvoidScore);
+                Rate(RatingEvent.Smooth);
+                Services.UI.Float($"SALAMAT SA PAG-IWAS SA PALAY! +{RouteRules.PalayAvoidScore}", UIManager.FloatKind.Good);
+            }
+        }
+
+        /// <summary>Drove over the drying palay: grain everywhere, a little speed lost, the farmers are angry (rating).</summary>
+        private void HitPalay(Hazard h)
+        {
+            var pos = _player.transform.position;
+            _speed *= RouteRules.PalayKeep;
+            Rate(RatingEvent.ScaredCrowd);
+            _arcade.Break();
+            _player.Bump(0.05f);
+            _fx.Dust(pos + new Vector3(0.6f, 0.1f, -1.5f));
+            _fx.Dust(pos + new Vector3(-0.6f, 0.1f, -2.5f));
+            Services.Audio.Play(Logic.Audio.Sfx.Bump, 0.45f, 1.5f);
+            Services.UI.Float("NASAGASAAN ANG PALAY! GALIT ANG MAGSASAKA", UIManager.FloatKind.Bad);
+            var t = h.transform;
+            Services.UI.Say(_rng.Chance(0.5) ? "HOY! ANG PALAY KO!" : "ANO BA 'YAN! BINIBILAD NAMIN 'YAN!", () => t.position + new Vector3(3.5f, 2.2f, 0f), true);
+            if (HasRiders && _rng.Chance(0.5)) Services.UI.Say("KAWAWA NAMAN ANG MAGSASAKA, KUYA!", _passengers.RiderHead());
         }
 
         // ---------------------------------------------------------------- Mayon ashfall
@@ -334,55 +486,129 @@ namespace JeepneyRush
             if (HasRiders && _rng.Chance(0.4)) Services.UI.Say("*UBO* *UBO* ANG KAPAL NG ABO!", _passengers.RiderHead(), true);
         }
 
-        // ---------------------------------------------------------------- Quiapo crowds
+        // ---------------------------------------------------------------- people on the road
         /// <summary>
-        /// People crossing in your lane ahead: stop and wait a moment and they finish crossing (thanks,
-        /// a small tip); roll up on them and they scramble out of the way (rating). Never a crash.
+        /// People in your lane ahead (Quiapo crowds crossing, and in Sa Aming Nayon the bayanihan, the
+        /// videoke dancers and the kid after the ball): slow down or stop as each asks and they clear the
+        /// lane (thanks, a tip; see <see cref="RouteRules.People"/>); roll up on them and they scramble out
+        /// of the way (rating). Never a crash.
         /// </summary>
-        private void TickCrowds(float dt, float v)
+        private void TickPeople(float dt, float v, float baseV)
         {
-            Hazard crowd = null;
+            Hazard who = null;
             float px = _player.transform.localPosition.x, best = float.MaxValue;
             foreach (var o in _obstacles.Active)
             {
-                if (o.Kind != HazardKind.Crowd || o.Hit) continue;
+                if (o.Hit || !HazardCatalog.IsPeople(o.Kind)) continue;
                 float z = o.transform.localPosition.z;
-                if (z < -2f || z > RouteRules.CrowdFar) continue;
-                if (Mathf.Abs(o.transform.localPosition.x - px) > _cfg.laneSpacing * 0.5f + _cfg.playerHalfWidth) continue;
-                if (z < best) { best = z; crowd = o; }
+                if (z < -2f || z > RouteRules.People(o.Kind).Far + o.Def.HalfLength + _cfg.playerHalfLength) continue;
+                if (Mathf.Abs(o.transform.localPosition.x - px) > Mathf.Max(_cfg.laneSpacing * 0.5f, o.Def.HalfWidth) + _cfg.playerHalfWidth) continue;
+                if (z < best) { best = z; who = o; }
             }
-            if (crowd == null) { _crowdWaitT = 0f; return; }
-            float gap = best - crowd.Def.HalfLength - _cfg.playerHalfLength;
-            if (v <= RouteRules.CrowdWaitSpeed && gap < RouteRules.CrowdFar)
+            if (who == null) { _crowdWaitT = 0f; return; }
+            if (who.Serial != _peopleSerial) { _peopleSerial = who.Serial; _crowdWaitT = 0f; }
+            var rule = RouteRules.People(who.Kind);
+            float gap = best - who.Def.HalfLength - _cfg.playerHalfLength;
+            if (rule.SlowEnough(v, baseV) && gap < rule.Far)
             {
                 _crowdWaitT += dt;
-                if (_crowdWaitT >= RouteRules.CrowdWaitSeconds)
+                if (_crowdWaitT >= rule.WaitSeconds)
                 {
                     _crowdWaitT = 0f;
-                    ClearCrowd(crowd);
-                    _score.AddScore(RouteRules.CrowdThanksScore);
-                    Rate(RatingEvent.Smooth);
-                    Services.UI.Float($"SALAMAT SA PAGHINTO! +{RouteRules.CrowdThanksScore}", UIManager.FloatKind.Good);
-                    if (HasRiders) { _score.AddCoins(RouteRules.CrowdTipCoins); Services.Audio.PlayCoin(1f); }
-                    var t = crowd.transform;
-                    Services.UI.Say(_rng.Chance(0.5) ? "SALAMAT PO, MANONG!" : "DIYOS NA ANG BAHALA SA 'YO!", () => t.position + Vector3.up * 2.2f);
+                    ClearCrowd(who);
+                    PeopleThanks(who, rule);
                 }
                 return;
             }
             _crowdWaitT = 0f;
-            if (gap < RouteRules.CrowdNear)
+            if (gap < rule.Near)
             {
                 // too fast: they scramble clear, everyone is upset
-                ClearCrowd(crowd);
+                ClearCrowd(who);
                 _arcade.Break();
                 Rate(RatingEvent.ScaredCrowd);
                 _player.Bump(0.06f);
                 Haptics.Pulse(20);
                 Services.Audio.Play(Logic.Audio.Sfx.BrakeSqueal, 0.7f);
-                Services.UI.Float("MUNTIK MAKASAGASA! HUMINTO SA TUMATAWID", UIManager.FloatKind.Bad);
-                var t = crowd.transform;
-                Services.UI.Say(_rng.Chance(0.5) ? "HOY! MAY TUMATAWID!" : "DAHAN-DAHAN NAMAN!", () => t.position + Vector3.up * 2.2f, true);
+                string bad, line;
+                switch (who.Kind)
+                {
+                    case HazardKind.Bayanihan: bad = "MUNTIK MABANGGA ANG BAYANIHAN! HUMINTO"; line = _rng.Chance(0.5) ? "HOY! MAY BUHAT KAMI!" : "DAHAN-DAHAN NAMAN!"; break;
+                    case HazardKind.Videoke: bad = "MUNTIK MASAGASAAN ANG NAGVI-VIDEOKE!"; line = _rng.Chance(0.5) ? "HOY! NAGKAKANTAHAN DITO!" : "WALANG RESPETO SA MANG-AAWIT!"; break;
+                    case HazardKind.BallKid: bad = "MUNTIK MASAGASAAN ANG BATA! PRENO!"; line = "WAAAH! BOLA KO!"; break;
+                    default: bad = "MUNTIK MAKASAGASA! HUMINTO SA TUMATAWID"; line = _rng.Chance(0.5) ? "HOY! MAY TUMATAWID!" : "DAHAN-DAHAN NAMAN!"; break;
+                }
+                Services.UI.Float(bad, UIManager.FloatKind.Bad);
+                var t = who.transform;
+                Services.UI.Say(line, () => t.position + Vector3.up * 2.2f, true);
             }
+        }
+
+        /// <summary>You slowed down or waited for them: thanks, score, a tip.</summary>
+        private void PeopleThanks(Hazard who, RouteRules.PeopleRule rule)
+        {
+            var t = who.transform;
+            Rate(RatingEvent.Smooth);
+            switch (who.Kind)
+            {
+                case HazardKind.Bayanihan:
+                    _score.AddScore(rule.ThanksScore);
+                    _score.AddCoins(rule.TipCoins);
+                    Services.Audio.PlayCoin(1f);
+                    _fx.Confetti(t.position + Vector3.up * 2.5f, 14);
+                    Services.UI.Float($"SALAMAT SA PAGHINTAY! BAYANIHAN +{rule.ThanksScore} · +{rule.TipCoins} PISO", UIManager.FloatKind.Good);
+                    Services.UI.Say(_rng.Chance(0.5) ? "SALAMAT PO, MANONG!" : "MABUHAY ANG BAYANIHAN!", () => t.position + Vector3.up * 2.8f);
+                    break;
+                case HazardKind.Videoke:
+                    if (HasRiders)
+                    {
+                        // the riders sing along as you roll slowly past
+                        _score.AddScore(rule.ThanksScore);
+                        _score.AddCoins(rule.TipCoins);
+                        Services.Audio.PlayCoin(1.15f);
+                        Services.UI.Float($"SING-ALONG! +{rule.ThanksScore} · TIP +{rule.TipCoins}", UIManager.FloatKind.Big);
+                        Services.UI.Say(_rng.Chance(0.5) ? "KANTA PA, KUYA!" : "ISA PANG KANTA!", _passengers.RiderHead());
+                    }
+                    else
+                    {
+                        _score.AddScore(rule.ThanksScore / 2);
+                        Services.UI.Float($"SALAMAT SA PAGMENOR! +{rule.ThanksScore / 2}", UIManager.FloatKind.Good);
+                    }
+                    Services.UI.Say(_rng.Chance(0.5) ? "SALAMAT, PARE! TAGAY TAYO!" : "KANTAHAN NA!", () => t.position + Vector3.up * 2.2f);
+                    break;
+                case HazardKind.BallKid:
+                    _score.AddScore(rule.ThanksScore);
+                    Services.UI.Float($"NAKUHA ANG BOLA! +{rule.ThanksScore}", UIManager.FloatKind.Good);
+                    Services.UI.Say("SALAMAT PO, KUYA!", () => t.position + Vector3.up * 1.4f);
+                    break;
+                default:
+                    _score.AddScore(rule.ThanksScore);
+                    Services.UI.Float($"SALAMAT SA PAGHINTO! +{rule.ThanksScore}", UIManager.FloatKind.Good);
+                    if (HasRiders) { _score.AddCoins(rule.TipCoins); Services.Audio.PlayCoin(1f); }
+                    Services.UI.Say(_rng.Chance(0.5) ? "SALAMAT PO, MANONG!" : "DIYOS NA ANG BAHALA SA 'YO!", () => t.position + Vector3.up * 2.2f);
+                    break;
+            }
+        }
+
+        /// <summary>A honk: the videoke dancers step back to the tent, the kid stops at the edge (no harm, no thanks). Returns true if someone did.</summary>
+        private bool HornPeople()
+        {
+            Hazard who = null;
+            float px = _player.transform.localPosition.x;
+            foreach (var o in _obstacles.Active)
+            {
+                if (o.Hit || !HazardCatalog.IsPeople(o.Kind) || !RouteRules.People(o.Kind).HornClears) continue;
+                float z = o.transform.localPosition.z;
+                if (z < 3f || z > 60f || Mathf.Abs(o.transform.localPosition.x - px) > _cfg.laneSpacing + _cfg.playerHalfWidth) continue;
+                if (who == null || z < who.transform.localPosition.z) who = o;
+            }
+            if (who == null) return false;
+            ClearCrowd(who);
+            var t = who.transform;
+            bool kid = who.Kind == HazardKind.BallKid;
+            Services.UI.Float(kid ? "HUMINTO ANG BATA SA GILID" : "TUMABI ANG MGA SUMASAYAW", UIManager.FloatKind.Info);
+            Services.UI.Say(kid ? "SORRY PO!" : _rng.Chance(0.5) ? "SORRY, PARE! TULOY KA!" : "SIGE, DAAN KA!", () => t.position + Vector3.up * (kid ? 1.4f : 2.2f));
+            return true;
         }
 
         private void ClearCrowd(Hazard crowd)
@@ -463,9 +689,32 @@ namespace JeepneyRush
                 float spill = RouteSections.NextSpillway(w) + RouteSections.SpillwayMargin - w;
                 if (spill > 0f && spill < 100f) { line = $"SPILLWAY {Mathf.CeilToInt(spill)} m · MAG-MENOR"; return true; }
             }
+            if (_env == EnvironmentKind.Nayon)
+            {
+                float b = RouteSections.NextBridge(w - RouteSections.DeckTo - _cfg.playerHalfLength - 1f);
+                float d0 = b + RouteSections.DeckFrom, d1 = b + RouteSections.DeckTo, front = w + _cfg.playerHalfLength;
+                if (_onBridge) { line = "TULAY NA KAHOY · MAX 20 KM/H · ISA-ISA LANG"; return true; }
+                float to = d0 - front;
+                if (to > 0f && to < 110f)
+                {
+                    line = BridgeTaken(d0, d1, w) != null ? "MAY KASALUBONG SA TULAY · HINTO MUNA" : $"TULAY {Mathf.CeilToInt(to)} m · MAG-MENOR · MAX 20 KM/H";
+                    return true;
+                }
+            }
             foreach (var o in _obstacles.Active)
-                if (o.Kind == HazardKind.Crowd && !o.Hit && o.transform.localPosition.z > 0f && o.transform.localPosition.z < 45f)
-                { line = "TUMATAWID! HINTO · HUWAG BUSINA"; return true; }
+            {
+                if (o.Hit || o.transform.localPosition.z <= 0f || o.transform.localPosition.z >= 45f) continue;
+                switch (o.Kind)
+                {
+                    case HazardKind.Crowd: line = "TUMATAWID! HINTO · HUWAG BUSINA"; return true;
+                    case HazardKind.Bayanihan: line = "BAYANIHAN! HINTO · HUWAG BUSINA"; return true;
+                    case HazardKind.Videoke: line = "VIDEOKE PARTY · MAG-MENOR O BUSINA"; return true;
+                    case HazardKind.BallKid: line = "MAY BATA SA DAAN! PRENO O BUSINA"; return true;
+                }
+            }
+            foreach (var o in _obstacles.Active)
+                if (o.Kind == HazardKind.Palay && !o.Hit && o.transform.localPosition.z > -o.Def.HalfLength && o.transform.localPosition.z < 60f)
+                { line = "PALAY SA DAAN · LUMIPAT NG LANE KUNG LIGTAS"; return true; }
             var s = _pabili.Next();
             if (s != null && HasRiders)
             {
@@ -480,12 +729,13 @@ namespace JeepneyRush
         {
             if (_dying || !RouteSections.Has(_env)) return false;
             foreach (var o in _obstacles.Active)
-                if (o.Kind == HazardKind.Crowd && !o.Hit && o.transform.localPosition.z > 0f && o.transform.localPosition.z < 40f)
+                if (HazardCatalog.IsPeople(o.Kind) && RouteRules.People(o.Kind).HornRude && !o.Hit && o.transform.localPosition.z > 0f && o.transform.localPosition.z < 40f)
                 {
                     Rate(RatingEvent.RudeHorn);
                     var t = o.transform;
-                    Services.UI.Float("HUWAG BUSINAHAN ANG TUMATAWID", UIManager.FloatKind.Bad);
-                    Services.UI.Say(_rng.Chance(0.5) ? "ANO BA 'YAN, MANONG!" : "SANDALI LANG PO!", () => t.position + Vector3.up * 2.2f, true);
+                    bool load = o.Kind == HazardKind.Bayanihan;
+                    Services.UI.Float(load ? "BASTOS! HUWAG BUSINAHAN ANG BAYANIHAN" : "HUWAG BUSINAHAN ANG TUMATAWID", UIManager.FloatKind.Bad);
+                    Services.UI.Say(load ? (_rng.Chance(0.5) ? "BASTOS! MABIGAT 'TO!" : "SANDALI LANG, MANONG!") : _rng.Chance(0.5) ? "ANO BA 'YAN, MANONG!" : "SANDALI LANG PO!", () => t.position + Vector3.up * 2.2f, true);
                     return true;
                 }
             if (RouteRules.HornBanned(_env, _score.Distance))
@@ -525,6 +775,7 @@ namespace JeepneyRush
                 return true;
             }
             if (h.Kind == HazardKind.AshDrift) { HitAshDrift(h); return true; }
+            if (h.Kind == HazardKind.Palay) { HitPalay(h); return true; }
             if (h.Kind == HazardKind.Yero)
             {
                 // a loose roofing sheet: a loud scrape, no damage

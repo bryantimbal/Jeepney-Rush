@@ -15,12 +15,15 @@ namespace JeepneyRush.Tests
         {
             public IReadOnlyList<int> PlayerLanes { get; } = new[] { 1 };
             public readonly List<(HazardKind kind, int lane, float z, float speed)> Hazards = new List<(HazardKind, int, float, float)>();
+            /// <summary>Where each hazard was placed, as world distance (set <see cref="Now"/> before each update).</summary>
+            public readonly List<(HazardKind kind, int lane, float w, float speed)> Placed = new List<(HazardKind, int, float, float)>();
+            public float Now;
             public readonly List<PassengerStop> Stops = new List<PassengerStop>();
             public readonly List<GasStation> Stations = new List<GasStation>();
             public readonly List<PabiliStop> Pabili = new List<PabiliStop>();
             public int Intersections;
             public void CollectBlockers(List<PredictBlocker> output) { }
-            public void SpawnHazard(HazardKind kind, int lane, float z, float speed, bool solid) => Hazards.Add((kind, lane, z, speed));
+            public void SpawnHazard(HazardKind kind, int lane, float z, float speed, bool solid) { Hazards.Add((kind, lane, z, speed)); Placed.Add((kind, lane, Now - z, speed)); }
             public void SpawnCoins(CoinFormation formation, int lane, int lane2, float z, int count, float spacing) { }
             public void SpawnStop(PassengerStop stop, float z) { Stops.Add(stop); stop.Resolved = true; } // driven past: the route plans more
             public void SpawnPowerUp(PowerUpKind kind, int lane, float z) { }
@@ -32,14 +35,15 @@ namespace JeepneyRush.Tests
             public void SpawnIntersection(Intersection intersection, float z) => Intersections++;
         }
 
-        private static (SpawnDirector d, Sink sink, BalanceConfig cfg) Run(EnvironmentKind env, int seed, float km, Func<float, float> wet = null)
+        private static (SpawnDirector d, Sink sink, BalanceConfig cfg) Run(EnvironmentKind env, int seed, float km, Func<float, float> wet = null, Func<bool> night = null)
         {
             var sink = new Sink();
             var cfg = Environments.ApplyLanes(new BalanceConfig(), env);
             var rng = new GameRandom(seed);
             var route = new PassengerRoute(cfg, rng, StopNames.ForEnvironment(env));
             var d = wet == null ? new SpawnDirector(cfg, rng, sink, route, env) : new SpawnDirector(cfg, rng, sink, route, env, wet);
-            for (float dist = 0; dist < km * 1000f; dist += 5f) d.Update(dist, cfg.SpeedAt(dist));
+            d.IsNight = night;
+            for (float dist = 0; dist < km * 1000f; dist += 5f) { sink.Now = dist; d.Update(dist, cfg.SpeedAt(dist)); }
             return (d, sink, cfg);
         }
 
@@ -95,7 +99,7 @@ namespace JeepneyRush.Tests
         public void SectionsAndSpillwaysSitOnSceneryEdges()
         {
             Assert.IsTrue(RouteSections.Has(Nayon));
-            CollectionAssert.AreEqual(new[] { RouteSection.Barrio, RouteSection.Bukid, RouteSection.Spillway }, RouteSections.Sections(Nayon));
+            CollectionAssert.AreEqual(new[] { RouteSection.Barrio, RouteSection.Bukid, RouteSection.Spillway, RouteSection.Bridge }, RouteSections.Sections(Nayon));
             float w = 0f;
             int spillways = 0;
             for (int k = 0; k < 60; k++)
@@ -323,6 +327,209 @@ namespace JeepneyRush.Tests
                 Assert.GreaterOrEqual(StopRules.FarLineDistance(zoneZ, len, cfg), -0.05f, "front bumper stays inside the PABILI box from " + v0 + " m/s");
                 Assert.IsTrue(StopRules.InZone(zoneZ, 0f, 0f, cfg, len), "and the stall counts it");
             }
+        }
+            // ------------------------------------------------------------------ the five Sa Aming Nayon obstacles
+
+        [Test]
+        public void TheWoodenBridgeSitsBetweenTheSpillwaysOnSceneryEdges()
+        {
+            float b = RouteSections.BridgeFirst;
+            for (int k = 0; k < 20; k++, b += RouteSections.BridgePeriod)
+            {
+                Assert.AreEqual(0f, ((b + RouteSections.GridShift) % SceneryBuilder.ChunkLength + SceneryBuilder.ChunkLength) % SceneryBuilder.ChunkLength, 1e-3f, $"bridge at {b} starts on a slice edge");
+                Assert.AreEqual(RouteSection.Bridge, RouteSections.At(Nayon, b + 1f));
+                Assert.AreEqual(RouteSection.Bridge, RouteSections.At(Nayon, b + RouteSections.BridgeLength - 1f));
+                Assert.AreNotEqual(RouteSection.Bridge, RouteSections.At(Nayon, b + RouteSections.BridgeLength + 1f));
+                Assert.AreNotEqual(RouteSection.Bridge, RouteSections.At(Nayon, b - 1f));
+                // never on, or near, a spillway (its slab, its ramps, its river) and never touches the river cut
+                for (float w = b - 60f; w < b + RouteSections.BridgeLength + 60f; w += 1f)
+                {
+                    Assert.IsFalse(RouteSections.IsSpillway(Nayon, w), $"spillway at {w} next to the bridge at {b}");
+                    Assert.AreEqual(0f, RouteSections.RiverCut(w), 1e-4f, $"river cut at {w}");
+                }
+                Assert.IsTrue(RouteSections.OnDeck(Nayon, b + 20f));
+                Assert.IsFalse(RouteSections.OnDeck(Nayon, b + RouteSections.DeckFrom - 0.5f));
+                Assert.IsTrue(RouteSections.TouchesCrossing(Nayon, b + 15f, b + 25f), "no stop or stall on the bridge");
+                Assert.AreEqual(b, RouteSections.NextBridge(b - 100f), 1e-3f);
+                Assert.AreEqual(b, RouteSections.CurrentOrNextBridge(b + 20f), 1e-3f);
+                // the ravine: flat road at the deck ends, full depth under the deck
+                Assert.AreEqual(0f, RouteSections.RavineCut(b + RouteSections.DeckFrom - 0.1f), 1e-4f);
+                Assert.AreEqual(0f, RouteSections.RavineCut(b + RouteSections.DeckTo + 0.1f), 1e-4f);
+                Assert.AreEqual(RouteSections.RavineDepth, RouteSections.RavineCut(b + 20f), 1e-3f);
+            }
+            Assert.IsFalse(RouteSections.IsBridge(EnvironmentKind.Provincial, RouteSections.BridgeFirst + 1f), "Sa Aming Nayon only");
+            Assert.AreEqual(2, RouteSections.Pool(RouteSection.Bridge), "timber rails and rusty steel rails");
+            Assert.Less(RouteSections.DeckHalfWidth, SceneryBuilder.RoadHalfWidth);
+            Assert.Greater(RouteSections.DeckHalfWidth, 1.8f + 0.85f + 0.4f, "both lanes fit on the deck");
+        }
+
+        [Test]
+        public void BothBridgeDesignsBuildTheirRailsAndDeck()
+        {
+            var timber = new MeshBuilder();
+            SceneryNayon.Bridge(timber, new GameRandom(3), false);
+            var steel = new MeshBuilder();
+            SceneryNayon.Bridge(steel, new GameRandom(3), true);
+            Assert.Greater(timber.Data.Positions.Count, 2000);
+            Assert.Greater(steel.Data.Positions.Count, 2000);
+            Assert.AreNotEqual(timber.Data.Positions.Count, steel.Data.Positions.Count, "two different rail designs");
+            CollectionAssert.Contains(timber.Data.SubmeshKeys, "tex:bridge_sign");
+            CollectionAssert.Contains(timber.Data.SubmeshKeys, "tex:river_flow");
+            // nothing but the flat deck stands on the lanes (|x| < 3.3, above the road)
+            foreach (var m in new[] { timber.Data, steel.Data })
+            {
+                for (int i = 0; i < m.Positions.Count; i++)
+                {
+                    var p = m.Positions[i];
+                    if (Math.Abs(p.X) < 3.0f && p.Z > -14f && p.Z < 14f) Assert.Less(p.Y, 0.25f, $"something tall on the deck at {p}");
+                }
+            }
+        }
+
+        [Test]
+        public void BridgeRulesAreSpeedAndBrakingOnly()
+        {
+            Assert.IsFalse(RouteRules.BridgeTooFast(20f));
+            Assert.IsFalse(RouteRules.BridgeTooFast(RouteRules.BridgeLimitKmh + RouteRules.BridgeToleranceKmh));
+            Assert.IsTrue(RouteRules.BridgeTooFast(30f));
+            float cruise = 60f / 3.6f;
+            Assert.Less(Speedometer.Kmh(cruise * RouteRules.BridgeSpeedFactor(cruise)), RouteRules.BridgeLimitKmh, "the jeepney eases under the limit by itself");
+            Assert.AreEqual(1f, RouteRules.BridgeSpeedFactor(2f), 1e-4f, "never speeds you up");
+            Assert.AreEqual(1f, RouteRules.BridgeBrakeGrip(0f), 1e-4f);
+            Assert.Less(RouteRules.BridgeBrakeGrip(1f), 1f, "wet planks are slippery");
+            Assert.Greater(RouteRules.BridgeBrakeGrip(1f), 0.5f, "but the brakes still work");
+            Assert.Greater(RouteRules.BridgeClatter(40f), RouteRules.BridgeClatter(10f));
+            Assert.Less(RouteRules.BridgeClatter(80f), 0.1f, "a rattle, not a crash");
+        }
+
+        [Test]
+        public void NothingParkedNearTheBridgeAndOncomingTrafficMeetsYouThere()
+        {
+            int oncoming = 0, bridges = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var (d, sink, cfg) = Run(Nayon, seed, 8f);
+                foreach (var h in sink.Placed)
+                {
+                    if (Math.Abs(h.speed) > 0.01f || HazardCatalog.IsDecor(h.kind)) continue;
+                    var def = HazardCatalog.Get(h.kind);
+                    Assert.IsFalse(RouteSections.NearBridge(Nayon, h.w, def.HalfLength), $"{h.kind} parked at {h.w}, near a bridge");
+                }
+                oncoming += d.BridgeOncomingPlaced;
+                for (float b = RouteSections.BridgeFirst; b < 8000f - 200f; b += RouteSections.BridgePeriod) bridges++;
+            }
+            Assert.Greater(oncoming, bridges / 3, "something oncoming usually meets you at the bridge, so you wait your turn");
+        }
+
+        [Test]
+        public void PalayDriesOnlyOnSunnyDaysAndNeverInTheRain()
+        {
+            int sunny = 0;
+            for (int seed = 1; seed <= 8; seed++)
+            {
+                var (_, sink, _) = Run(Nayon, seed, 8f);
+                foreach (var h in sink.Placed) if (h.kind == HazardKind.Palay) sunny++;
+            }
+            Assert.Greater(sunny, 2, "palay drying on the road on a sunny day");
+            for (int seed = 1; seed <= 8; seed++)
+            {
+                var (_, wet, _) = Run(Nayon, seed, 8f, _ => 0.6f);
+                foreach (var h in wet.Placed)
+                {
+                    Assert.AreNotEqual(HazardKind.Palay, h.kind, "never in the rain");
+                    Assert.AreNotEqual(HazardKind.Videoke, h.kind, "the videoke party moves inside in the rain");
+                    Assert.AreNotEqual(HazardKind.Bayanihan, h.kind, "nobody carries a house in the rain");
+                }
+                var (_, night, _) = Run(Nayon, seed, 8f, null, () => true);
+                foreach (var h in night.Placed)
+                {
+                    Assert.AreNotEqual(HazardKind.Palay, h.kind, "never at night");
+                    Assert.AreNotEqual(HazardKind.Bayanihan, h.kind);
+                    Assert.AreNotEqual(HazardKind.BallKid, h.kind);
+                }
+            }
+            // rain anywhere near: patchy weather a little way off still rules it out
+            for (int seed = 1; seed <= 8; seed++)
+            {
+                var (_, sink, _) = Run(Nayon, seed, 8f, w => (int)(w / 400f) % 2 == 0 ? 0f : 0.5f);
+                foreach (var h in sink.Placed)
+                    if (h.kind == HazardKind.Palay)
+                        for (float o = -150f; o <= 150f; o += 10f) Assert.AreEqual(0f, (int)((h.w + o) / 400f) % 2 == 0 ? 0f : 0.5f, $"palay at {h.w} with rain at {h.w + o}");
+            }
+        }
+
+        [Test]
+        public void TheVillageEventsHappenInTheBarrio()
+        {
+            var seen = new HashSet<HazardKind>();
+            for (int seed = 1; seed <= 8; seed++)
+            {
+                var (_, sink, cfg) = Run(Nayon, seed, 8f);
+                foreach (var h in sink.Placed)
+                {
+                    seen.Add(h.kind);
+                    var at = RouteSections.At(Nayon, h.w);
+                    if (h.kind == HazardKind.Videoke || h.kind == HazardKind.Bayanihan || h.kind == HazardKind.BallKid)
+                        Assert.AreNotEqual(RouteSection.Bukid, at, $"{h.kind} at {h.w} out in the rice fields");
+                    if (h.kind == HazardKind.Videoke || h.kind == HazardKind.Bayanihan || h.kind == HazardKind.BallKid || h.kind == HazardKind.Palay)
+                        Assert.AreEqual(cfg.laneCount - 1, h.lane, $"{h.kind} in the jeepney's own lane, never oncoming");
+                }
+            }
+            foreach (var k in new[] { HazardKind.Videoke, HazardKind.VideokeTent, HazardKind.Bayanihan, HazardKind.BallKid, HazardKind.StreetHoop, HazardKind.Palay })
+                Assert.IsTrue(seen.Contains(k), k + " shows up");
+            // more videoke at night
+            int day = 0, night = 0;
+            for (int seed = 1; seed <= 8; seed++)
+            {
+                foreach (var h in Run(Nayon, seed, 8f).sink.Placed) if (h.kind == HazardKind.Videoke) day++;
+                foreach (var h in Run(Nayon, seed, 8f, null, () => true).sink.Placed) if (h.kind == HazardKind.Videoke) night++;
+            }
+            Assert.Greater(night, day, "the videoke goes on into the night");
+        }
+
+        [Test]
+        public void PeopleOnTheRoadAreNeverACrash()
+        {
+            foreach (var k in new[] { HazardKind.Videoke, HazardKind.Bayanihan, HazardKind.BallKid })
+            {
+                Assert.IsTrue(HazardCatalog.IsPeople(k));
+                var r = RouteRules.People(k);
+                Assert.Greater(r.Far, r.Near);
+                Assert.Greater(r.ThanksScore, 0);
+                Assert.IsNotEmpty(RoadEvents.Warning(RoadEvents.EventOf(k).Value));
+            }
+            Assert.IsTrue(RouteRules.People(HazardKind.Bayanihan).HornRude, "never honk at the bayanihan");
+            Assert.IsFalse(RouteRules.People(HazardKind.Bayanihan).HornClears);
+            Assert.IsTrue(RouteRules.People(HazardKind.Videoke).HornClears, "a toot and the dancers step back");
+            Assert.IsTrue(RouteRules.People(HazardKind.BallKid).HornClears);
+            Assert.IsTrue(RouteRules.People(HazardKind.Bayanihan).SlowEnough(0.5f, 15f), "stopped");
+            Assert.IsFalse(RouteRules.People(HazardKind.Bayanihan).SlowEnough(6f, 15f), "slowing down is not enough: stop");
+            Assert.IsTrue(RouteRules.People(HazardKind.Videoke).SlowEnough(6f, 15f), "slowing down is enough");
+            Assert.IsTrue(HazardCatalog.IsSoft(HazardKind.Palay), "palay is driven over, never a crash");
+            Assert.IsTrue(HazardCatalog.IsDecor(HazardKind.VideokeTent));
+            Assert.IsTrue(HazardCatalog.IsDecor(HazardKind.StreetHoop));
+        }
+
+        [Test]
+        public void TheVillageEventModelsBuild()
+        {
+            for (int v = 0; v < NayonEvents.VideokeVariants; v++) { Assert.Greater(NayonEvents.Videoke(v).Positions.Count, 0); Assert.Greater(NayonEvents.VideokeTent(v).Positions.Count, 0); }
+            for (int v = 0; v < NayonEvents.BayanihanVariants; v++) Assert.Greater(NayonEvents.Bayanihan(v).Positions.Count, 0);
+            for (int v = 0; v < NayonEvents.BallKidVariants; v++) Assert.Greater(NayonEvents.BallKid(v).Positions.Count, 0);
+            for (int v = 0; v < NayonEvents.PalayVariants; v++) Assert.Greater(NayonEvents.Palay(v).Positions.Count, 0);
+            Assert.Greater(NayonEvents.StreetHoop(0).Positions.Count, 0);
+            // the decor stays off the lanes (tent and hoop on the roadside; the banderitas high overhead)
+            foreach (var m in new[] { NayonEvents.VideokeTent(0), NayonEvents.VideokeTent(1), NayonEvents.StreetHoop(0), NayonEvents.StreetHoop(1) })
+                for (int i = 0; i < m.Positions.Count; i++)
+                {
+                    var p = m.Positions[i];
+                    // curb lane centre at local 0; lanes from -5.4 (far edge of the oncoming lane) to +1.8
+                    if (p.X > -5.4f && p.X < 1.8f) Assert.Greater(p.Y, 4.2f, $"decor in the lanes at {p}");
+                }
+            // the palay spans the curb lane and the shoulder, but leaves the oncoming lane clear
+            var (pmin, pmax) = NayonEvents.Palay(0).Bounds();
+            Assert.Greater(pmin.X, -1.8f, "oncoming lane clear");
+            Assert.Less(pmax.Y, 2.0f);
         }
     }
 }

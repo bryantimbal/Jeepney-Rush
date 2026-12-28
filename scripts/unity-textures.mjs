@@ -1327,6 +1327,13 @@ const textures = await page.evaluate(() => {
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1b1b'; fit(x, 'BABALA · SPILLWAY', 0, 0, 440, 36, (z) => `900 ${z}px ${B}`); x.fillText('BABALA · SPILLWAY', w / 2, 56);
       outlined(x, 'DAHAN-DAHAN', w / 2, 130, 460, 66, '#1b1b1b', '#ffc400', 2);
       x.fillStyle = '#0b6e99'; x.beginPath(); x.roundRect(50, 190, w - 100, 86, 14); x.fill(); x.fillStyle = '#ffffff'; fit(x, 'BAWAL KAPAG BAHA', 0, 0, w - 140, 50, (z) => `${z}px ${D}`); x.fillText('BAWAL KAPAG BAHA', w / 2, 234); });
+    // Sa Aming Nayon: the one-lane wooden bridge
+    icon('bridge_sign', 512, 328, (x, w, h) => { x.fillStyle = '#ffc400'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1b1b1b'; x.lineWidth = 14; x.strokeRect(10, 10, w - 20, h - 20);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; outlined(x, 'ISA-ISA LANG', w / 2, 72, 400, 64, '#1b1b1b', '#ffc400', 2);
+      x.fillStyle = '#1b1b1b'; fit(x, 'ONE LANE BRIDGE', 0, 0, 440, 40, (z) => `900 ${z}px ${B}`); x.fillText('ONE LANE BRIDGE', w / 2, 140);
+      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(w / 2, 238, 64, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#c8102e'; x.lineWidth = 16; x.stroke();
+      x.fillStyle = '#1b1b1b'; fit(x, '20', 0, 0, 90, 64, (z) => `900 ${z}px ${B}`); x.fillText('20', w / 2, 232); x.font = `800 18px ${B}`; x.fillText('km/h', w / 2, 270);
+      x.fillStyle = '#1b1b1b'; fit(x, 'MAX', 0, 0, 120, 44, (z) => `900 ${z}px ${B}`); x.fillText('MAX', 120, 238); x.fillText('TULAY', w - 120, 238); });
     // PABILI signs (stall boards facing the jeepney) and the floating marker
     const pabili = (key, item, bg, fg) => icon('pabili_' + key, 512, 192, (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, 10); x.fillRect(0, h - 10, w, 10);
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffe9a8'; fit(x, 'PABILI · TINDAHAN', 0, 0, 460, 34, (z) => `900 ${z}px ${B}`); x.fillText('PABILI · TINDAHAN', w / 2, 42);
