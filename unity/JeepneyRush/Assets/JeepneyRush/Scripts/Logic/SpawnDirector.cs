@@ -104,6 +104,23 @@ namespace JeepneyRush.Logic
         private RoadEventKind? _villageRetry;
         private int _villageRetries;
         private const int VillageMaxRetries = 6;
+
+        /// <summary>
+        /// Daylight is short (the run's first ~2.5 minutes, then again after the night), so the village
+        /// events that only happen by day and not yet met this run go first while it is light: palay
+        /// drying first (it also needs dry weather, its window is the rarest), then the bayanihan and
+        /// street basketball in either order. The videoke goes on into the night.
+        /// </summary>
+        private RoadEventKind? FirstDaylightVillage(bool dry, RouteSection section)
+        {
+            if (!_villageMet.Contains(RoadEventKind.Palay) && RoadEvents.Fits(RoadEventKind.Palay, false, dry, section)) return RoadEventKind.Palay;
+            bool a = !_villageMet.Contains(RoadEventKind.Bayanihan) && RoadEvents.Fits(RoadEventKind.Bayanihan, false, dry, section);
+            bool c = !_villageMet.Contains(RoadEventKind.StreetBasketball) && RoadEvents.Fits(RoadEventKind.StreetBasketball, false, dry, section);
+            if (a && c) return _eventRng.Chance(0.5) ? RoadEventKind.Bayanihan : RoadEventKind.StreetBasketball;
+            if (a) return RoadEventKind.Bayanihan;
+            if (c) return RoadEventKind.StreetBasketball;
+            return null;
+        }
         /// <summary>Gems this run may still place (per-run and daily caps; set by the session).</summary>
         public int GemBudget = RoadGems.MaxPerRun;
         public int GemsPlaced { get; private set; }
@@ -578,9 +595,9 @@ namespace JeepneyRush.Logic
                     if (kind == HazardKind.MudPatch && _routeRng.Chance(0.35)) lane2 = (lane + 1) % _cfg.laneCount;
                     break;
                 case RouteSection.Barrio:
-                    // the barrio: carts, chickens crossing, lubak
+                    // the barrio: carts, the odd chickens crossing, lubak
                     if (roll > 0.4f) return;
-                    kind = roll < 0.08f ? HazardKind.CarabaoCart : roll < 0.2f ? HazardKind.Chickens : HazardKind.Pothole;
+                    kind = roll < 0.08f ? HazardKind.CarabaoCart : roll < 0.12f ? HazardKind.Chickens : HazardKind.Pothole;
                     break;
                 default: return;
             }
@@ -962,6 +979,7 @@ namespace JeepneyRush.Logic
             var section = RouteSections.At(_env, at);
             RoadEventKind kind;
             if (_villageRetry is RoadEventKind again && RoadEvents.Fits(again, night, dry, section)) kind = again;
+            else if (_env == EnvironmentKind.Nayon && !night && FirstDaylightVillage(dry, section) is RoadEventKind first) kind = first;
             else
             {
                 _villageRetry = null;

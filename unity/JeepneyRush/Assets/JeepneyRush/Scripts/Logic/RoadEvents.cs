@@ -147,8 +147,8 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Nayon: // carabaos on the farm road, dogs and chickens in the barrio
                     // the barrio road: chickens and dogs on the road, a carabao, kids' ball, a broken-down jeep
                     // ...and the barrio's own: a videoke party, bayanihan, a kid chasing the ball off the street court, palay drying
-                    // (chickens also cross on ordinary rows, so the village events carry most of the weight here)
-                    return new[] { (RoadEventKind.Chickens, 1.0f), (RoadEventKind.Carabao, 1.1f), (RoadEventKind.StrayDog, 0.8f), (RoadEventKind.StalledJeepney, 0.3f),
+                    // (chickens also cross now and then on ordinary rows, so the village events carry most of the weight here)
+                    return new[] { (RoadEventKind.Chickens, 0.4f), (RoadEventKind.Carabao, 1.1f), (RoadEventKind.StrayDog, 0.8f), (RoadEventKind.StalledJeepney, 0.3f),
                                    (RoadEventKind.Videoke, 1.5f), (RoadEventKind.Bayanihan, 1.4f), (RoadEventKind.StreetBasketball, 1.5f), (RoadEventKind.Palay, 1.6f) };
                 default: // Manila streets
                     return new[] { (RoadEventKind.Taho, 1.3f), (RoadEventKind.Pedicab, 1.2f), (RoadEventKind.StalledJeepney, 1f), (RoadEventKind.StrayDog, 0.9f),

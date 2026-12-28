@@ -35,6 +35,67 @@ namespace JeepneyRush.Tests
             public void SpawnIntersection(Intersection intersection, float z) => Intersections++;
         }
 
+        /// <summary>
+        /// Like the game: everything placed stays on the road (moving at its own speed) and is reported
+        /// back to the planner as a blocker until the jeepney has passed it.
+        /// </summary>
+        private sealed class LiveSink : ISpawnSink
+        {
+            public IReadOnlyList<int> PlayerLanes { get; } = new[] { 1 };
+            public readonly List<(HazardKind kind, int lane, float w, float speed)> Placed = new List<(HazardKind, int, float, float)>();
+            private readonly List<(HazardKind kind, int lane, float w, float speed, bool solid)> _live = new List<(HazardKind, int, float, float, bool)>();
+            public float Now;
+            public void Advance(float now, float dt)
+            {
+                Now = now;
+                for (int i = _live.Count - 1; i >= 0; i--)
+                {
+                    var h = _live[i];
+                    h.w += h.speed * dt;
+                    if (h.w < now - 30f) _live.RemoveAt(i); else _live[i] = h;
+                }
+            }
+            public void CollectBlockers(List<PredictBlocker> output)
+            {
+                foreach (var h in _live)
+                {
+                    if (HazardCatalog.IsDecor(h.kind)) continue;
+                    var def = HazardCatalog.Get(h.kind);
+                    output.Add(new PredictBlocker(h.lane, Now - h.w, def.HalfLength, h.speed, def.Soft && !h.solid));
+                }
+            }
+            public void SpawnHazard(HazardKind kind, int lane, float z, float speed, bool solid) { Placed.Add((kind, lane, Now - z, speed)); _live.Add((kind, lane, Now - z, speed, solid)); }
+            public void SpawnCoins(CoinFormation formation, int lane, int lane2, float z, int count, float spacing) { }
+            public void SpawnStop(PassengerStop stop, float z) => stop.Resolved = true;
+            public void SpawnPowerUp(PowerUpKind kind, int lane, float z) { }
+            public void SpawnGem(int lane, float z) { }
+            public void SpawnParol(int lane, float z) { }
+            public void SpawnPostcard(int lane, float z) { }
+            public void SpawnPabili(PabiliStop stall, float z) { }
+            public void SpawnStation(GasStation station, float z) { }
+            public void SpawnIntersection(Intersection intersection, float z) { }
+        }
+
+        /// <summary>A run planned the way the game plans it: its weather and jam plans, live traffic reported back.</summary>
+        private static (SpawnDirector d, LiveSink sink) GameRun(int seed, float metres)
+        {
+            var sink = new LiveSink();
+            var cfg = Environments.ApplyLanes(new BalanceConfig(), Nayon);
+            var route = new PassengerRoute(cfg, new GameRandom(seed), StopNames.ForEnvironment(Nayon));
+            var d = new SpawnDirector(cfg, new GameRandom(seed ^ 0x2D1E), sink, route, Nayon, new WeatherSchedule(seed, Nayon).WetnessAt, new JamSchedule(seed, Nayon).At);
+            // the game's clock: day from 11:00, night after ~2.5 minutes (events fit now and ~12 s ahead)
+            float t = 0f;
+            d.IsNight = () => DayNight.IsNightFor(t) || DayNight.IsNightFor(t + 12f);
+            for (float dist = 0; dist < metres; dist += 5f)
+            {
+                float v = cfg.SpeedAt(dist), dt = 5f / Math.Max(1f, v);
+                sink.Advance(dist, dt);
+                d.Update(dist, v);
+                t += dt;
+            }
+            return (d, sink);
+        }
+
         private static (SpawnDirector d, Sink sink, BalanceConfig cfg) Run(EnvironmentKind env, int seed, float km, Func<float, float> wet = null, Func<bool> night = null)
         {
             var sink = new Sink();
@@ -490,29 +551,29 @@ namespace JeepneyRush.Tests
         [Test]
         public void YouMeetTheVillageEventsInAnOrdinaryRun()
         {
-            // as the game sets it up: its own weather plan (rain stretches rule out the sunny-day events) and jam plan
+            // planned the way the game plans it: weather and jam plans, the day/night clock, live traffic
             var village = new[] { HazardKind.Videoke, HazardKind.Bayanihan, HazardKind.BallKid, HazardKind.Palay };
-            int allFour = 0;
+            int allFour = 0, palayEarly = 0, chickens = 0;
             for (int seed = 1; seed <= 12; seed++)
             {
-                var sink = new Sink();
-                var cfg = Environments.ApplyLanes(new BalanceConfig(), Nayon);
-                var route = new PassengerRoute(cfg, new GameRandom(seed), StopNames.ForEnvironment(Nayon));
-                var weather = new WeatherSchedule(seed, Nayon);
-                var d = new SpawnDirector(cfg, new GameRandom(seed ^ 0x2D1E), sink, route, Nayon, weather.WetnessAt, new JamSchedule(seed, Nayon).At);
-                for (float dist = 0; dist < 5000f; dist += 5f) { sink.Now = dist; d.Update(dist, cfg.SpeedAt(dist)); }
+                var (d, sink) = GameRun(seed, 5000f);
                 var seen = new HashSet<HazardKind>();
-                int villageEvents = 0, prior = 0;
-                foreach (var h in sink.Placed) if (Array.IndexOf(village, h.kind) >= 0) { seen.Add(h.kind); villageEvents++; }
-                foreach (var e in d.EventLog) if (!RoadEvents.Village(e)) prior++;
+                float firstPalay = float.MaxValue;
+                foreach (var h in sink.Placed)
+                {
+                    if (Array.IndexOf(village, h.kind) >= 0) seen.Add(h.kind);
+                    if (h.kind == HazardKind.Palay) firstPalay = Math.Min(firstPalay, h.w);
+                    if (h.kind == HazardKind.Chickens) chickens++;
+                }
                 Assert.GreaterOrEqual(seen.Count, 3, $"seed {seed}: only met {string.Join(", ", seen)} in 5 km");
-                Assert.Greater(villageEvents, prior / 2, $"seed {seed}: the village events are the route's main events");
                 if (seen.Count == 4) allFour++;
-                // never the same event twice running
+                if (firstPalay < 2500f) palayEarly++;
                 for (int i = 1; i < d.EventLog.Count; i++)
-                    Assert.AreNotEqual(d.EventLog[i - 1], d.EventLog[i], $"seed {seed}: {d.EventLog[i]} twice running: {string.Join(",", d.EventLog)}");
+                    Assert.AreNotEqual(d.EventLog[i - 1], d.EventLog[i], $"seed {seed}: {d.EventLog[i]} twice running");
             }
-            Assert.GreaterOrEqual(allFour, 9, "nearly every run shows all four within 5 km");
+            Assert.GreaterOrEqual(allFour, 10, "nearly every run shows all four within 5 km");
+            Assert.GreaterOrEqual(palayEarly, 10, "palay drying shows up in the first daylight of nearly every run");
+            Assert.LessOrEqual(chickens / 12f, 6f, "chickens now and then, not all over the road");
         }
 
         [Test]

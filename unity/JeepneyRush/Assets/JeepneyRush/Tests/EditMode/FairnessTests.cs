@@ -262,7 +262,8 @@ namespace JeepneyRush.Tests
             var (hits, stops, coins, passengers, powerUps, intrusions, world) = Simulate(seed, 4000, env);
             CollectionAssert.IsEmpty(hits, string.Join(", ", hits));
             Assert.Greater(powerUps, 4);
-            Assert.Greater(stops, env == EnvironmentKind.Mountain ? 5 : 8); // mountain stops are far apart
+            // mountain stops are far apart; barrio stops too (8-10 in 4 km), and palay drying in the curb lane can push one along
+            Assert.Greater(stops, env == EnvironmentKind.Mountain ? 5 : env == EnvironmentKind.Nayon ? 7 : 8);
             Assert.Greater(coins, 40);
             Assert.Greater(passengers, env == EnvironmentKind.Mountain ? 6 : 10);
             CollectionAssert.IsEmpty(intrusions, "vehicles/obstacles in PARA zones: " + string.Join(", ", intrusions));

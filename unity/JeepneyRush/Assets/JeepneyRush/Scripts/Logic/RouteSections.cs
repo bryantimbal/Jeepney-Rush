@@ -248,8 +248,30 @@ namespace JeepneyRush.Logic
             if (w < BridgeFirst) return 0f;
             float u = Mod(w - BridgeFirst, BridgePeriod);
             if (u <= DeckFrom || u >= DeckTo) return 0f;
-            float t = Math.Min(1f, Math.Min((u - DeckFrom) / 1.5f, (DeckTo - u) / 1.5f));
+            float t = Math.Min(1f, Math.Min((u - DeckFrom) / RavineRamp, (DeckTo - u) / RavineRamp));
             return RavineDepth * t;
+        }
+
+        /// <summary>The ground drops to the full ravine depth this far in from each deck end (hidden in the abutment).</summary>
+        public const float RavineRamp = 0.4f;
+
+        /// <summary>
+        /// The road's ground strips have a row of vertices every <paramref name="row"/> metres, fixed to
+        /// the jeepney, so the sharp drop at a deck end would slide between rows and change shape as you
+        /// drive. This moves the row nearest each deck end onto the deck end, and the next row inward to
+        /// where the drop reaches full depth, so the drop always sits exactly at the abutment.
+        /// Returns the row's new world position (unchanged away from the bridge).
+        /// </summary>
+        public static float RavineSnap(float w, float row)
+        {
+            if (w < BridgeFirst - row) return w;
+            float b = w - Mod(w - BridgeFirst, BridgePeriod), h = row / 2f;
+            float e0 = b + DeckFrom, e1 = b + DeckTo;
+            if (w >= e0 - h && w < e0 + h) return e0;
+            if (w >= e0 + h && w < e0 + 3f * h) return e0 + RavineRamp;
+            if (w > e1 - h && w <= e1 + h) return e1;
+            if (w > e1 - 3f * h && w <= e1 - h) return e1 - RavineRamp;
+            return w;
         }
 
         /// <summary>

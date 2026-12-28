@@ -324,29 +324,29 @@ namespace JeepneyRush.Logic.Geometry
             float z0 = -L / 2 + RouteSections.DeckFrom, z1 = -L / 2 + RouteSections.DeckTo; // the deck, slice-local
             const float D = RouteSections.RavineDepth, W = RouteSections.DeckHalfWidth;
             const float wide = 70f; // the ravine runs out of sight on both sides
-            // ---- the ravine: rims at road level (just under the ground so it shows only where the ground dips), banks, floor, creek
+            // ---- the ravine: banks from the deck ends down to the floor, the floor, the creek (the road's ground
+            // strips drop away exactly at the deck ends: RouteSections.RavineSnap; nothing sits just under them)
             foreach (float e in Sides)
             {
                 float edge = e < 0 ? z0 : z1;              // top of this bank, at the deck end
                 float outer = e < 0 ? -L / 2 : L / 2;
-                b.Box("paint", "#5E8C3A", wide * 2, D - 0.08f, Math.Abs(outer - edge) + 0.2f, 0, -0.08f - (D - 0.08f) / 2, (outer + edge) / 2); // rim (top 8 cm under the ground)
                 float run = 6f, ang = (float)Math.Atan2(D, run), len = (float)Math.Sqrt(D * D + run * run), th = 5f;
-                float mz = edge - e * run / 2, my = -D / 2;
+                float mz = edge - e * run / 2, my = -D / 2 - 0.05f; // top edge meets the ground (-0.05) at the deck end
                 float a = e < 0 ? ang : -ang;
                 var n = new Rot(a, 0, 0).Apply(new V3(0, 1, 0));
                 b.Box("paint", "#4F7F4A", wide * 2, th, len, 0, my - n.Y * th / 2, mz - n.Z * th / 2, new Rot(a, 0, 0)); // the bank, overgrown
                 // bushes, ferns and young trees clinging to the bank, roots and stones
-                for (int i = 0; i < 13; i++)
+                for (int i = 0; i < 17; i++)
                 {
-                    float t = rng.Range(0.1f, 0.95f), x = (i % 2 == 0 ? -1f : 1f) * rng.Range(0f, i < 9 ? 22f : wide - 4f); // most of them near the bridge, where you see them
+                    float t = rng.Range(0.1f, 0.95f), x = (i % 2 == 0 ? -1f : 1f) * rng.Range(0f, i < 12 ? 22f : wide - 4f); // most of them near the bridge, where you see them
                     if (Math.Abs(x) < W + 2f) x = (x < 0 ? -1f : 1f) * (W + 2f + Math.Abs(x)); // never under the deck
                     float bz = edge - e * run * t, by = -D * t;
                     b.Sphere("paint", Leaves[rng.Int(0, 2)], rng.Range(0.7f, 1.5f), x, by + 0.2f, bz, 6, 1.3f, 0.8f, 1.2f);
                 }
                 for (int i = 0; i < 4; i++) b.Sphere("paint", rng.Pick(Stones), rng.Range(0.3f, 0.6f), rng.Range(-wide, wide), -D * rng.Range(0.2f, 0.8f), edge - e * run * rng.Range(0.2f, 0.8f), 5, 1.2f, 0.8f, 1f);
                 // concrete abutment at the deck end, down to the ravine floor
-                b.Box("paint", "#A9A398", W * 2 + 1.6f, D + 0.3f, 1.0f, 0, -D / 2 - 0.18f, edge - e * 0.2f); // top 3 cm under the road
-                b.Box("paint", "#8F897E", W * 2 + 1.8f, 0.25f, 1.1f, 0, -0.18f, edge - e * 0.2f);
+                b.Box("paint", "#A9A398", W * 2 + 1.6f, D + 0.2f, 1.0f, 0, -0.12f - (D + 0.2f) / 2, edge - e * 0.2f); // top 12 cm under the road: never fights it
+                b.Box("paint", "#8F897E", W * 2 + 1.8f, 0.25f, 1.1f, 0, -0.245f, edge - e * 0.2f);
             }
             float floorW = (z1 - z0) - 12f;
             b.Box("paint", "#7D8A4A", wide * 2, 0.1f, floorW + 0.4f, 0, -D + 0.02f, 0);                          // the ravine floor
@@ -366,7 +366,7 @@ namespace JeepneyRush.Logic.Geometry
                 b.Pop();
             }
             // ---- under the deck: timber stringers, cross beams and piers into the ravine
-            b.Box("paint", "#2E241A", W * 2, 0.01f, z1 - z0, 0, 0.012f, (z0 + z1) / 2);                              // dark under-deck (shows between the planks)
+            b.Box("paint", "#2E241A", W * 2, 0.1f, z1 - z0, 0, -0.03f, (z0 + z1) / 2);                               // dark sub-deck (shows between the planks; the road drops away under it)
             foreach (float sx in new[] { -2.9f, -1.45f, 0f, 1.45f, 2.9f }) b.Box("paint", Timber, 0.24f, 0.4f, z1 - z0 + 1.6f, sx, -0.24f, (z0 + z1) / 2);
             for (float z = z0; z <= z1 + 0.01f; z += 2f) b.Box("paint", Timber, W * 2 + 0.6f, 0.2f, 0.2f, 0, -0.52f, z);
             foreach (float pz in new[] { z0 + (z1 - z0) / 3f, z0 + 2f * (z1 - z0) / 3f })

@@ -23,7 +23,12 @@ namespace JeepneyRush
         private const float RowMetres = 5f;
         /// <summary>Sa Aming Nayon: which strips drop away at the river crossings (none; ground: spillway river and bridge ravine; edge: the ravine only).</summary>
         private enum SinkKind { None, Ground, Edge }
-        private struct Strip { public Mesh Mesh; public Vector3[] Base; public Vector3[] Work; public Vector3 Origin; public SinkKind Sink; }
+        private sealed class Strip
+        {
+            public Mesh Mesh; public Vector3[] Base; public Vector3[] Work; public Vector3 Origin; public SinkKind Sink;
+            // texture coordinates, kept in step when rows are moved onto the bridge's deck ends
+            public Vector2[] Uv, UvWork; public Vector2 UvPerMetre; public bool Moved;
+        }
         private readonly List<Strip> _strips = new List<Strip>();
         private bool _bent;
         private float _roadDry = 0.45f;
@@ -63,7 +68,7 @@ namespace JeepneyRush
             {
                 // three strips: the outer edges drop into the ravine beside the one-lane wooden bridge's deck
                 float dw = RouteSections.DeckHalfWidth, ew = SceneryBuilder.RoadHalfWidth - dw, u = dw / roadW;
-                Plane("Road", _road, new Vector3(0, 0, centre), new Vector2(dw * 2f, RoadLength), 0.5f - u, 0.5f + u);
+                Plane("RoadDeck", _road, new Vector3(0, 0, centre), new Vector2(dw * 2f, RoadLength), 0.5f - u, 0.5f + u); // under the deck it drops away too
                 Plane("RoadEdge", _road, new Vector3(-(dw + ew / 2f), 0, centre), new Vector2(ew, RoadLength), 0f, 0.5f - u);
                 Plane("RoadEdge", _road, new Vector3(dw + ew / 2f, 0, centre), new Vector2(ew, RoadLength), 0.5f + u, 1f);
             }
@@ -217,8 +222,9 @@ namespace JeepneyRush
             mesh.SetTriangles(tris, 0);
             // generous bounds: bending moves vertices far sideways / up on curves and hills
             mesh.bounds = new Bounds(new Vector3((a.x + b.x) / 2, 0, a.z + length / 2), new Vector3(Mathf.Abs(b.x - a.x) + 300f, 120f, length + 20f));
-            var sink = name == "Sidewalk" || name == "Ground" ? SinkKind.Ground : name == "RoadEdge" || name == "Curb" ? SinkKind.Edge : SinkKind.None;
-            _strips.Add(new Strip { Mesh = mesh, Base = verts, Work = (Vector3[])verts.Clone(), Origin = origin, Sink = sink });
+            var sink = name == "Sidewalk" || name == "Ground" ? SinkKind.Ground : name == "RoadEdge" || name == "RoadDeck" || name == "Curb" ? SinkKind.Edge : SinkKind.None;
+            var perMetre = rows > 0 && length > 0.01f ? (uv[2] - uv[0]) / (length / rows) : Vector2.zero;
+            _strips.Add(new Strip { Mesh = mesh, Base = verts, Work = (Vector3[])verts.Clone(), Origin = origin, Sink = sink, Uv = uv, UvWork = (Vector2[])uv.Clone(), UvPerMetre = perMetre });
             return mesh;
         }
 
@@ -228,7 +234,7 @@ namespace JeepneyRush
             if (!RoadCurve.Enabled)
             {
                 if (!_bent) return;
-                foreach (var st in _strips) st.Mesh.vertices = st.Base;
+                foreach (var st in _strips) { st.Mesh.vertices = st.Base; if (st.Moved) { st.Mesh.uv = st.Uv; st.Moved = false; } }
                 _bent = false;
                 return;
             }
@@ -237,17 +243,28 @@ namespace JeepneyRush
             foreach (var st in _strips)
             {
                 var sink = river ? st.Sink : SinkKind.None;
+                bool moved = false;
                 for (int i = 0; i < st.Base.Length; i++)
                 {
                     var v = st.Base[i];
-                    st.Work[i] = v + RoadCurve.Offset(st.Origin.z + v.z);
-                    if (sink == SinkKind.None) continue;
+                    if (sink == SinkKind.None) { st.Work[i] = v + RoadCurve.Offset(st.Origin.z + v.z); continue; }
                     // Sa Aming Nayon: the grass shoulders and the ground drop away where the river runs past the
-                    // spillway slab; at the wooden bridge they and the road's outer edges drop into the ravine
+                    // spillway slab; at the wooden bridge they and the road's outer edges drop into the ravine,
+                    // with the rows at the deck ends moved onto them so the drop never slides as you drive
                     float w = RoadCurve.Distance + st.Origin.z + v.z;
+                    float dz = RouteSections.RavineSnap(w, RowMetres) - w;
+                    if (dz != 0f) { v.z += dz; w += dz; moved = true; }
+                    st.Work[i] = v + RoadCurve.Offset(st.Origin.z + v.z);
                     st.Work[i].y -= sink == SinkKind.Ground ? Mathf.Max(RouteSections.RiverCut(w), RouteSections.RavineCut(w)) : RouteSections.RavineCut(w);
+                    st.UvWork[i] = st.Uv[i] + st.UvPerMetre * dz;
                 }
                 st.Mesh.vertices = st.Work;
+                if (moved || st.Moved)
+                {
+                    // texture stays put on the moved rows (and goes back once they are no longer moved)
+                    st.Mesh.uv = st.UvWork;
+                    st.Moved = moved;
+                }
             }
         }
 
