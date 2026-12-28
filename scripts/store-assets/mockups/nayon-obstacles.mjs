@@ -22,7 +22,7 @@ const MODES = String.raw`
   case 'n_ob': { // Sa Aming Nayon barrio road + one planned obstacle (q: ob)
     const ob = q.get('ob');
     await document.fonts.load('900 20px Nunito'); await document.fonts.load('800 20px Nunito'); // sign and screen textures use the game font
-    sky('#5aaef0', '#d6ecf6', 80, 260);
+    if (ob === 'bridge') sky('#9fb3c0', '#dde4e6', 60, 220); else sky('#5aaef0', '#d6ecf6', 80, 260);
     // ---- helpers in game coordinates (+z ahead of the jeepney, metres)
     const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o));
     const put = (mesh, x, y, z, ry = 0, rx = 0, rz = 0) => { mesh.position.set(x, y, -z); mesh.rotation.order = 'YXZ'; mesh.rotation.set(-rx, ry, rz); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); return mesh; };
@@ -42,7 +42,7 @@ const MODES = String.raw`
     // ---- the barrio road (as in the game: two-lane farm road, grass shoulders, fields)
     const surf = (name, rx, ry) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.9 }); tex(name).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); m.map = t; m.needsUpdate = true; }); return m; };
     const strip = (w, z0, z1, m, x, y) => { const len = z1 - z0; const p = new THREE.Mesh(new THREE.PlaneGeometry(w, len), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, -(z0 + len / 2)); p.receiveShadow = true; scene.add(p); };
-    const creek = ob === 'bridge' ? [13, 26] : null;
+    const creek = ob === 'bridge' ? [12, 28] : null;
     const spans = creek ? [[-40, creek[0]], [creek[1], 360]] : [[-40, 360]];
     for (const [z0, z1] of spans) {
       strip(11.2, z0, z1, surf('road_nayon', 1, (z1 - z0) / 12), 0, 0);
@@ -184,38 +184,69 @@ const MODES = String.raw`
       chase(); cam.fov = 55; cam.position.set(1.0, 8.2, 8.6); cam.lookAt(0.8, 0.2, -15);
     }
 
-    // =============================================================== 5. ONE-LANE WOODEN BRIDGE
+    // =============================================================== 5. ONE-LANE BAILEY BRIDGE OVER A RAVINE
+    // (reference: the steel-panel bridges on mountain barrio roads: rusty red lattice rails, steel deck plates)
     if (ob === 'bridge') {
-      const [ZA, ZB] = creek, BW = 3.6;
-      // the creek: banks dropping to brown-green water, rocks, bamboo and banana on the banks
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(240, ZB - ZA + 2), new THREE.MeshStandardMaterial({ color: '#4f8f86', roughness: 0.15, metalness: 0.1 }));
-      water.rotation.x = -Math.PI / 2; water.position.set(0, -1.85, -(ZA + ZB) / 2); scene.add(water);
-      for (const [z, d] of [[ZA, 1], [ZB, -1]]) { // earth banks sloping down to the water
-        const bank = new THREE.Mesh(new THREE.PlaneGeometry(240, 2.3), M('#7a5b3a', { side: THREE.DoubleSide }));
-        bank.position.set(0, -1.0, -(z + d * 0.75)); bank.rotation.x = d > 0 ? Math.atan2(-0.66, -0.75) : Math.atan2(-0.66, 0.75); bank.receiveShadow = true; scene.add(bank); }
-      for (let k = 0; k < 40; k++) { const rx = (k * 37 % 60) - 30, rz = ZA + 1.2 + (k * 13 % (ZB - ZA - 2)); if (Math.abs(rx) < 3) continue; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25 + (k % 3) * 0.15), M('#8d8a82')); st.position.set(rx, -2.0, -rz); scene.add(st); }
-      // the bridge: plank deck one lane wide on log piers, side curbs, handrails of bamboo
-      const planks = [M('#8b5e34'), M('#7a5230'), M('#946a3d')];
-      for (let z = ZA - 0.6, k = 0; z <= ZB + 0.6; z += 0.32, k++) box(BW, 0.1, 0.28, planks[k % 3], 0, 0.06, z, 0, 0, (k % 4 === 1 ? 0.012 : 0));
-      for (const sx of [-1, 1]) {
-        box(0.22, 0.22, ZB - ZA + 1.4, '#5d3f22', sx * (BW / 2 + 0.05), 0.18, (ZA + ZB) / 2);
-        for (let z = ZA; z <= ZB + 0.01; z += 2) { cyl(0.11, 0.12, 3.2, '#5d3f22', sx * (BW / 2 + 0.15), -1.1, z); cyl(0.06, 0.06, 1.05, '#c9a35f', sx * (BW / 2 + 0.12), 0.65, z); }
-        pole(sx * (BW / 2 + 0.12), 1.1, ZA - 0.4, sx * (BW / 2 + 0.12), 1.1, ZB + 0.4, 0.05, '#c9a35f');
-        pole(sx * (BW / 2 + 0.12), 0.65, ZA - 0.4, sx * (BW / 2 + 0.12), 0.65, ZB + 0.4, 0.04, '#c9a35f');
+      const [ZA, ZB] = creek, BW = 3.7, D = 9.5, L = ZB - ZA;
+      // the ravine: steep vegetated walls down to a rocky creek
+      const slopeTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#4f7a35'; g.fillRect(0, 0, w, h); let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 2600; i++) { const v = r(); g.fillStyle = v < 0.35 ? '#3d6b2a' : v < 0.6 ? '#6a9a3e' : v < 0.8 ? '#7d6a48' : '#2f5520'; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 9, 0, 7); g.fill(); } });
+      slopeTex.wrapS = slopeTex.wrapT = THREE.RepeatWrapping; slopeTex.repeat.set(30, 2);
+      const run = 4.2, len = Math.hypot(D, run);
+      for (const near of [true, false]) {
+        const w = new THREE.Mesh(new THREE.PlaneGeometry(240, len), new THREE.MeshStandardMaterial({ map: slopeTex, roughness: 1, side: THREE.DoubleSide }));
+        w.position.set(0, -D / 2, -(near ? ZA + run / 2 : ZB - run / 2)); w.rotation.x = near ? Math.atan2(-run / len, -D / len) : Math.atan2(-run / len, D / len); w.receiveShadow = true; scene.add(w);
+        // bushes and young trees clinging to the walls
+        for (let k = 0; k < 46; k++) { const f = 0.15 + ((k * 0.37) % 0.8), x = ((k * 53) % 70) - 35; if (Math.abs(x) < BW / 2 + 1) continue;
+          const y = -D * f, z = near ? ZA + run * f : ZB - run * f; const bsh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7 + (k % 4) * 0.35, 0), M(k % 3 ? '#3f7a2c' : '#5b8f36')); bsh.position.set(x, y + 0.4, -z); bsh.castShadow = true; scene.add(bsh); }
       }
-      // the road narrows to the bridge: painted hatching and barrier posts; ONE LANE sign on the right
-      for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { box(0.14, 0.9, 0.14, k % 2 ? '#ffffff' : '#e63946', sx * (BW / 2 + 0.55 + k * 0.9), 0.45, ZA - 1.2 - k * 1.6); box(0.14, 0.9, 0.14, k % 2 ? '#ffffff' : '#e63946', sx * (BW / 2 + 0.55 + k * 0.9), 0.45, ZB + 1.2 + k * 1.6); }
+      const bottom = new THREE.Mesh(new THREE.PlaneGeometry(240, L - 2 * run + 0.6), M('#6d6a5c')); bottom.rotation.x = -Math.PI / 2; bottom.position.set(0, -D, -(ZA + L / 2)); scene.add(bottom);
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(240, 2.2), new THREE.MeshStandardMaterial({ color: '#5d8f8a', roughness: 0.1, metalness: 0.15 })); water.rotation.x = -Math.PI / 2; water.position.set(0, -D + 0.08, -(ZA + L / 2)); scene.add(water);
+      for (let k = 0; k < 50; k++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + (k % 4) * 0.2), M(k % 2 ? '#8d8a82' : '#a29f95')); st.position.set(((k * 41) % 60) - 30, -D + 0.15, -(ZA + run + ((k * 17) % 100) / 100 * (L - 2 * run))); scene.add(st); }
+      // concrete abutments the bridge sits on
+      for (const z of [ZA, ZB]) box(BW + 1.4, 3.2, 1.6, '#a8a59c', 0, -1.7, z + (z === ZA ? 0.4 : -0.4));
+      // the deck: grey steel plates with seams, a little uneven, mud carried on at the ends
+      const plateM = [M('#8f918f', { roughness: 0.6, metalness: 0.35 }), M('#9b9d99', { roughness: 0.6, metalness: 0.35 }), M('#868884', { roughness: 0.6, metalness: 0.35 })];
+      const pl = 1.55, pw = BW / 2 - 0.03;
+      for (let z = ZA - 0.6, k = 0; z < ZB + 0.6; z += pl + 0.03, k++) for (const sx of [-1, 1]) box(pw, 0.08, pl, plateM[(k + (sx > 0 ? 1 : 0)) % 3], sx * (pw / 2 + 0.015), 0.04 + ((k * 7 + sx) % 3) * 0.006, z + pl / 2, 0, ((k % 3) - 1) * 0.004);
+      // steel cross beams and girders under the deck
+      for (let z = ZA - 0.3; z <= ZB + 0.3; z += 1.5) box(BW + 0.9, 0.3, 0.18, '#5a3a30', 0, -0.25, z);
+      for (const sx of [-0.9, 0.9]) box(0.22, 0.5, L + 1.2, '#5a3a30', sx, -0.55, ZA + L / 2);
+      // the side trusses: rusty red, verticals + X bracing, top rail, bottom chord
+      const rust = M('#8a3f2d', { roughness: 0.8, metalness: 0.3 }), rustD = M('#6e3324', { roughness: 0.85, metalness: 0.3 });
+      for (const sx of [-1, 1]) {
+        const x = sx * (BW / 2 + 0.12);
+        box(0.16, 0.3, L + 1.2, rustD, x, 0.05, ZA + L / 2);
+        box(0.18, 0.12, L + 1.2, rust, x, 1.15, ZA + L / 2);
+        for (let z = ZA - 0.6; z <= ZB + 0.61; z += 1.5) {
+          box(0.12, 1.1, 0.12, rust, x, 0.62, z);
+          if (z + 1.5 <= ZB + 0.61) { pole(x, 0.2, z, x, 1.1, z + 1.5, 0.035, rust); pole(x, 1.1, z, x, 0.2, z + 1.5, 0.035, rust); }
+        }
+        // end posts, a bit taller, and the white guard pipe of the approach
+        for (const z of [ZA - 0.6, ZB + 0.6]) box(0.2, 1.45, 0.2, rust, x, 0.75, z);
+      }
+      // muddy approaches, as in the reference photo
+      const mud = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7d705e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = ['#6a5d4c', '#8f826f', '#5c5142', '#9a8f7c'][i % 4]; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 3 + Math.random() * 8, 2 + Math.random() * 4, Math.random() * 3, 0, 7); g.fill(); } });
+      groundPatch(5.4, 6, mud, 0, ZA - 3.2, 0.02); groundPatch(5.4, 5, mud, 0, ZB + 2.8, 0.02);
+      // approach posts narrowing the road, ONE LANE sign; chevron where the road bends on the far side, stone wall
+      for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) box(0.14, 0.9, 0.14, k % 2 ? '#ffffff' : '#e63946', sx * (BW / 2 + 0.6 + k * 0.9), 0.45, ZA - 1.4 - k * 1.6);
       const sign = canvasTex(512, 384, (g, w, h) => { g.fillStyle = '#fcd116'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1b1033'; g.lineWidth = 18; g.strokeRect(9, 9, w - 18, h - 18);
         g.fillStyle = '#1b1033'; g.textAlign = 'center'; g.font = '900 78px Nunito'; g.fillText('ISA-ISA', w / 2, 112); g.fillText('LANG', w / 2, 192); g.font = '800 44px Nunito'; g.fillText('ONE LANE BRIDGE', w / 2, 262); g.fillText('MAX 20 km/h', w / 2, 330); });
-      cyl(0.05, 0.05, 2.4, '#777', 3.5, 1.2, ZA - 6); panel(1.6, 1.2, sign, 3.5, 2.6, ZA - 6.05, 0);
-      // an oncoming farm truck waiting its turn on the far side, flashing its lights
-      traffic([['farm_truck1', -1.6, ZB + 7, Math.PI], ['carabao_cart2', 1.8, ZB + 40, 0]]);
+      cyl(0.05, 0.05, 2.4, '#777', 3.6, 1.2, ZA - 6.5); panel(1.6, 1.2, sign, 3.6, 2.6, ZA - 6.55, 0);
+      const chev = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#e63946'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(70, 40); g.lineTo(150, 128); g.lineTo(70, 216); g.lineTo(110, 216); g.lineTo(190, 128); g.lineTo(110, 40); g.fill(); });
+      cyl(0.04, 0.04, 1.8, '#ddd', -2.6, 0.9, ZB + 6); panel(0.75, 0.75, chev, -2.6, 1.9, ZB + 5.97, 0);
+      const stoneTex = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#6f6a5e'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 34) for (let x = (y / 34 % 2) * 30; x < w; x += 62) { g.fillStyle = ['#8a857a', '#7a756a', '#958f82'][(x + y) % 3]; g.beginPath(); g.roundRect(x + 3, y + 3, 56, 28, 8); g.fill(); } g.fillStyle = 'rgba(70,110,50,0.5)'; g.fillRect(0, 0, w, 26); });
+      panel(30, 3.2, stoneTex, 6.0, 1.6, ZB + 18, -Math.PI / 2); panel(30, 3.2, stoneTex, -6.0, 1.6, ZB + 18, Math.PI / 2);
+      // an oncoming farm truck already on the far approach, flashing its lights: your turn to wait
+      traffic([['farm_truck1', -0.2, ZB + 8.5, Math.PI]]);
       const flashTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(1, 'rgba(255,255,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
-      for (const dx of [-0.75, 0.75]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false })); sp.scale.set(1.3, 1.3, 1); sp.position.set(-1.6 + dx, 1.0, -(ZB + 7 - 3.7)); scene.add(sp); }
-      // banana and bamboo on the banks
-      for (const [bx, bz] of [[-8, ZA - 2], [9, ZA - 2.5], [-11, ZB + 2], [12, ZB + 3]]) { cyl(0.12, 0.16, 3.5, '#6b8e23', bx, 1.75, bz); for (let k = 0; k < 6; k++) { const lf = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 1.6), M('#4c9a2a')); lf.position.set(bx + Math.cos(k) * 0.6, 3.4, -(bz + Math.sin(k) * 0.6)); lf.rotation.set(0.5, k, 0); scene.add(lf); } }
+      for (const dx of [-0.75, 0.75]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false })); sp.scale.set(1.3, 1.3, 1); sp.position.set(-0.2 + dx, 1.0, -(ZB + 8.5 - 3.7)); scene.add(sp); }
       banner = ['ISANG LANE NA TULAY!', 'Hintayin ang kasalubong · max 20 km/h'];
-      chase(); cam.fov = 55; cam.position.set(-0.3, 8.2, 8.6); cam.lookAt(0, 0.2, -15);
+      if (q.get('view') === 'eye') { // standing at the bridge entrance, like the reference photo
+        players.forEach(o => o.visible = false); banner = null; cam.fov = 62; cam.position.set(-0.3, 1.75, -(ZA - 4.5)); cam.lookAt(0.3, 0.2, -(ZB + 6));
+      } else if (q.get('view') === 'side') { // from the ravine edge: how deep it drops under the bridge
+        banner = null; cam.fov = 58; cam.position.set(-24, -2.5, -(ZA + L / 2 - 1.5)); cam.lookAt(0, -1.6, -(ZA + L / 2));
+      } else { chase(); cam.fov = 55; cam.position.set(-0.3, 8.2, 8.6); cam.lookAt(0, 0.2, -15); }
     }
     window.__banner = banner;
     break;
@@ -247,6 +278,7 @@ inject("document.title = 'ready';", HUD + "\ndocument.title = 'ready';");
 fs.writeFileSync(path.join(raw, 'nayon_obstacles_scene.html'), html);
 
 const shots = ['videoke', 'bayanihan', 'basketball', 'palay', 'bridge'].map(ob => [ob, `mode=n_ob&ob=${ob}&ctl=wheel`]);
+shots.push(['bridge_eye', 'mode=n_ob&ob=bridge&view=eye&hud=0'], ['bridge_side', 'mode=n_ob&ob=bridge&view=side&hud=0']);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf' };
 const server = http.createServer((req, res) => {
   const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));

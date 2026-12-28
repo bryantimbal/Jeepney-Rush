@@ -32,7 +32,15 @@ if os.environ.get('BOARD') == 'nayon':
         ('bayanihan', 'BAYANIHAN', ['6 neighbours carry an aparador across', 'Both lanes blocked: stop and wait', 'Honking = rating down ("Bastos!")', 'Wait patiently: "Salamat po!" +coins']),
         ('basketball', 'STREET BASKETBALL', ['Roadside court, a game in progress', 'Loose ball rolls into your lane', 'A kid chases it: brake hard', 'BUSINA: the kid stops at the edge']),
         ('palay', 'PALAY SA KALSADA', ['Rice drying on your lane for ~30 m', 'Use the oncoming lane when it is clear', 'Run it over: farmers angry, rating down', 'Sunny daytime only: no rain, no typhoon']),
-        ('bridge', 'WOODEN BRIDGE', ['One-lane plank bridge over a creek', 'Oncoming truck first? Wait your turn', 'Max 20 km/h: faster = rattle, jolts', 'Rain: slippery planks, longer braking']),
+        ('bridge', 'ONE-LANE BRIDGE', ['Steel-panel bridge over a ravine', 'Oncoming truck first? Wait your turn', 'Max 20 km/h: faster = clanks, jolts', 'Rain: slippery deck, longer braking']),
+    ]
+    PREFIX = 'nayon_'
+if os.environ.get('BOARD') == 'bridge':
+    TITLE, SUB = 'ISANG LANE NA TULAY', 'Sa Aming Nayon  ·  steel-panel bridge over a ravine (after your reference photo)  ·  design mockup'
+    panels = [
+        ('bridge', 'WHILE DRIVING', ['Road narrows past red-white posts', 'ISA-ISA LANG sign, max 20 km/h', 'Oncoming truck first: wait your turn', 'Muddy approaches at both ends']),
+        ('bridge_eye', 'ON THE BRIDGE', ['Rusty red lattice rails, X bracing', 'Grey steel deck plates with seams', 'Deck plates clank over 20 km/h', 'Chevron and stone walls beyond']),
+        ('bridge_side', 'THE RAVINE', ['~10 m drop under the deck', 'Steep green walls, rocky creek', 'Steel girders on concrete abutments', 'Rain: slippery deck, longer braking']),
     ]
     PREFIX = 'nayon_'
 W = GAP + len(panels) * (PW + GAP); H = TOP + PH + 300
