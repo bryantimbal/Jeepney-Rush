@@ -36,20 +36,23 @@ namespace JeepneyRush.Logic
         /// Events that only happen in dry, sunny weather: palay is never spread on the road when it rains
         /// (or in a typhoon), and the videoke party and the bayanihan don't go out on the road in the rain.
         /// </summary>
+        /// <summary>Does the event fit here and now (time of day, weather, section)?</summary>
+        public static bool Fits(RoadEventKind e, bool night, bool dry, RouteSection section) =>
+            !(night ? DaytimeOnly(e) : NightOnly(e)) && (dry || !DryOnly(e)) && FitsSection(e, section);
         public static bool DryOnly(RoadEventKind e) => e == RoadEventKind.Palay || e == RoadEventKind.Videoke || e == RoadEventKind.Bayanihan;
         /// <summary>The videoke party is in full swing after dark (twice as likely at night).</summary>
         public const float VideokeNightBoost = 2f;
         /// <summary>
-        /// Sa Aming Nayon: where on the route an event can happen (null = anywhere). The party, the
-        /// bayanihan and street basketball are in the barrio among the houses; palay dries in the barrio
-        /// and by the fields, never on the spillway or the bridge.
+        /// Sa Aming Nayon: where on the route an event can happen (None = anywhere). The village events
+        /// happen in the barrio and along the rice fields (farmhouses, a court by the fields, palay by the
+        /// paddies), never on the spillway or the bridge.
         /// </summary>
         public static bool FitsSection(RoadEventKind e, RouteSection s)
         {
             if (s == RouteSection.None) return true;
             switch (e)
             {
-                case RoadEventKind.Videoke: case RoadEventKind.Bayanihan: case RoadEventKind.StreetBasketball: return s == RouteSection.Barrio;
+                case RoadEventKind.Videoke: case RoadEventKind.Bayanihan: case RoadEventKind.StreetBasketball:
                 case RoadEventKind.Palay: return s == RouteSection.Barrio || s == RouteSection.Bukid;
                 default: return true;
             }
@@ -59,6 +62,24 @@ namespace JeepneyRush.Logic
         /// The route's events for the time of day, the weather where they would be (<paramref name="dry"/>:
         /// no rain anywhere near) and the section of the route (<see cref="FitsSection"/>).
         /// </summary>
+        /// <summary>Sa Aming Nayon's own village events (the ones each run should show you early).</summary>
+        public static bool Village(RoadEventKind e) => e == RoadEventKind.Videoke || e == RoadEventKind.Bayanihan || e == RoadEventKind.StreetBasketball || e == RoadEventKind.Palay;
+        /// <summary>A village event not yet met this run weighs this much more, so each one shows up within the first few kilometres.</summary>
+        public const float VillageFreshBoost = 3f;
+
+        /// <summary>As <see cref="For(EnvironmentKind, bool, bool, RouteSection)"/>, boosting the village events not yet met this run (<paramref name="met"/>).</summary>
+        /// <remarks>The event just placed (<paramref name="last"/>) is left out (unless it is the only one), so the same one never comes twice in a row.</remarks>
+        public static (RoadEventKind, float)[] For(EnvironmentKind env, bool night, bool dry, RouteSection section, ICollection<RoadEventKind> met, RoadEventKind? last = null)
+        {
+            var list = For(env, night, dry, section);
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (met != null && Village(list[i].Item1) && !met.Contains(list[i].Item1)) list[i].Item2 *= VillageFreshBoost;
+                if (last == list[i].Item1 && list.Length > 1) list[i].Item2 = 0f;
+            }
+            return list;
+        }
+
         public static (RoadEventKind, float)[] For(EnvironmentKind env, bool night, bool dry, RouteSection section)
         {
             var all = For(env, night);
@@ -126,8 +147,9 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Nayon: // carabaos on the farm road, dogs and chickens in the barrio
                     // the barrio road: chickens and dogs on the road, a carabao, kids' ball, a broken-down jeep
                     // ...and the barrio's own: a videoke party, bayanihan, a kid chasing the ball off the street court, palay drying
-                    return new[] { (RoadEventKind.Chickens, 2.4f), (RoadEventKind.Carabao, 1.8f), (RoadEventKind.StrayDog, 1.5f), (RoadEventKind.StalledJeepney, 0.3f),
-                                   (RoadEventKind.Videoke, 0.8f), (RoadEventKind.Bayanihan, 0.7f), (RoadEventKind.StreetBasketball, 0.9f), (RoadEventKind.Palay, 1.1f) };
+                    // (chickens also cross on ordinary rows, so the village events carry most of the weight here)
+                    return new[] { (RoadEventKind.Chickens, 1.0f), (RoadEventKind.Carabao, 1.1f), (RoadEventKind.StrayDog, 0.8f), (RoadEventKind.StalledJeepney, 0.3f),
+                                   (RoadEventKind.Videoke, 1.5f), (RoadEventKind.Bayanihan, 1.4f), (RoadEventKind.StreetBasketball, 1.5f), (RoadEventKind.Palay, 1.6f) };
                 default: // Manila streets
                     return new[] { (RoadEventKind.Taho, 1.3f), (RoadEventKind.Pedicab, 1.2f), (RoadEventKind.StalledJeepney, 1f), (RoadEventKind.StrayDog, 0.9f),
                                    (RoadEventKind.Basketball, 0.8f), (RoadEventKind.Construction, 1f) };
@@ -241,9 +263,9 @@ namespace JeepneyRush.Logic
                 case HazardKind.AshDrift: return RoadEventKind.AshDrift;
                 case HazardKind.CarabaoCart: return RoadEventKind.CarabaoCart;
                 case HazardKind.Chickens: return RoadEventKind.Chickens;
-                case HazardKind.Videoke: return RoadEventKind.Videoke;
+                case HazardKind.Videoke: case HazardKind.VideokeTent: return RoadEventKind.Videoke;
                 case HazardKind.Bayanihan: return RoadEventKind.Bayanihan;
-                case HazardKind.BallKid: return RoadEventKind.StreetBasketball;
+                case HazardKind.BallKid: case HazardKind.StreetHoop: return RoadEventKind.StreetBasketball;
                 case HazardKind.Palay: return RoadEventKind.Palay;
                 default: return null;
             }

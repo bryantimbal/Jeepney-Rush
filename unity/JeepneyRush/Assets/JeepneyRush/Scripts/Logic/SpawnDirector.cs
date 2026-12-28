@@ -98,6 +98,12 @@ namespace JeepneyRush.Logic
         private readonly List<RoadEvents.Piece> _pieces = new List<RoadEvents.Piece>();
         public int EventsPlaced { get; private set; }
         public readonly List<RoadEventKind> EventLog = new List<RoadEventKind>();
+        // Sa Aming Nayon: village events met this run (boosted until met), and one that did not fit its
+        // gap (kept and tried again at the next gaps instead of re-rolled, so the big ones still happen)
+        private readonly HashSet<RoadEventKind> _villageMet = new HashSet<RoadEventKind>();
+        private RoadEventKind? _villageRetry;
+        private int _villageRetries;
+        private const int VillageMaxRetries = 6;
         /// <summary>Gems this run may still place (per-run and daily caps; set by the session).</summary>
         public int GemBudget = RoadGems.MaxPerRun;
         public int GemsPlaced { get; private set; }
@@ -952,7 +958,15 @@ namespace JeepneyRush.Logic
             // the time of day when the jeepney gets there decides which events fit (no taho at night)
             bool night = IsNight != null && IsNight();
             float at = distance - z;
-            var kind = _eventRng.Weighted(_env == EnvironmentKind.Nayon ? RoadEvents.For(_env, night, DryAround(at), RouteSections.At(_env, at)) : RoadEvents.For(_env, night));
+            bool dry = _env != EnvironmentKind.Nayon || DryAround(at);
+            var section = RouteSections.At(_env, at);
+            RoadEventKind kind;
+            if (_villageRetry is RoadEventKind again && RoadEvents.Fits(again, night, dry, section)) kind = again;
+            else
+            {
+                _villageRetry = null;
+                kind = _eventRng.Weighted(_env == EnvironmentKind.Nayon ? RoadEvents.For(_env, night, dry, section, _villageMet, EventLog.Count > 0 ? EventLog[EventLog.Count - 1] : (RoadEventKind?)null) : RoadEvents.For(_env, night));
+            }
             // Chinese New Year in Binondo: dragon dances come down the street (decided on the route stream)
             if (ChineseNewYear && RouteSections.At(_env, distance - z) == RouteSection.Binondo && _routeRng.Chance(RoadEvents.DragonDanceShare)) kind = RoadEventKind.DragonDance;
             RoadEvents.Build(kind, _eventRng.Int(0, _cfg.laneCount - 1), _cfg.laneCount, _pieces);
@@ -963,9 +977,21 @@ namespace JeepneyRush.Logic
                 float v = def.IsMoving ? Math.Max(0.8f, Math.Min(_eventRng.Range(def.MinSpeed, def.MaxSpeed), speed * 0.5f)) : 0f;
                 _cands.Add(new Candidate { Kind = p.Kind, Lane = p.Lane, Dz = p.Dz, Speed = v, Solid = p.Solid });
             }
-            if (!Validate(z, distance, speed)) { _cands.Clear(); return false; }
+            if (!Validate(z, distance, speed))
+            {
+                _cands.Clear();
+                if (RoadEvents.Village(kind))
+                {
+                    // no room this time (oncoming traffic, a stop): try the same event again at the next gaps
+                    if (_villageRetry == kind) _villageRetries++; else { _villageRetry = kind; _villageRetries = 0; }
+                    if (_villageRetries >= VillageMaxRetries) _villageRetry = null;
+                }
+                return false;
+            }
             foreach (var c in _cands) _sink.SpawnHazard(c.Kind, c.Lane, z + c.Dz, c.Speed, c.Solid);
             _cands.Clear();
+            if (RoadEvents.Village(kind)) _villageMet.Add(kind);
+            _villageRetry = null;
             EventsPlaced++;
             EventLog.Add(kind);
             return true;

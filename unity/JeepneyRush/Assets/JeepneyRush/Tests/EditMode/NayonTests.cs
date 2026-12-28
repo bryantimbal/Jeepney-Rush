@@ -459,7 +459,7 @@ namespace JeepneyRush.Tests
         }
 
         [Test]
-        public void TheVillageEventsHappenInTheBarrio()
+        public void TheVillageEventsHappenInTheBarrioAndByTheFields()
         {
             var seen = new HashSet<HazardKind>();
             for (int seed = 1; seed <= 8; seed++)
@@ -469,8 +469,8 @@ namespace JeepneyRush.Tests
                 {
                     seen.Add(h.kind);
                     var at = RouteSections.At(Nayon, h.w);
-                    if (h.kind == HazardKind.Videoke || h.kind == HazardKind.Bayanihan || h.kind == HazardKind.BallKid)
-                        Assert.AreNotEqual(RouteSection.Bukid, at, $"{h.kind} at {h.w} out in the rice fields");
+                    if (h.kind == HazardKind.Videoke || h.kind == HazardKind.Bayanihan || h.kind == HazardKind.BallKid || h.kind == HazardKind.Palay)
+                        Assert.That(at == RouteSection.Barrio || at == RouteSection.Bukid, $"{h.kind} at {h.w} on the {at}");
                     if (h.kind == HazardKind.Videoke || h.kind == HazardKind.Bayanihan || h.kind == HazardKind.BallKid || h.kind == HazardKind.Palay)
                         Assert.AreEqual(cfg.laneCount - 1, h.lane, $"{h.kind} in the jeepney's own lane, never oncoming");
                 }
@@ -485,6 +485,34 @@ namespace JeepneyRush.Tests
                 foreach (var h in Run(Nayon, seed, 8f, null, () => true).sink.Placed) if (h.kind == HazardKind.Videoke) night++;
             }
             Assert.Greater(night, day, "the videoke goes on into the night");
+        }
+
+        [Test]
+        public void YouMeetTheVillageEventsInAnOrdinaryRun()
+        {
+            // as the game sets it up: its own weather plan (rain stretches rule out the sunny-day events) and jam plan
+            var village = new[] { HazardKind.Videoke, HazardKind.Bayanihan, HazardKind.BallKid, HazardKind.Palay };
+            int allFour = 0;
+            for (int seed = 1; seed <= 12; seed++)
+            {
+                var sink = new Sink();
+                var cfg = Environments.ApplyLanes(new BalanceConfig(), Nayon);
+                var route = new PassengerRoute(cfg, new GameRandom(seed), StopNames.ForEnvironment(Nayon));
+                var weather = new WeatherSchedule(seed, Nayon);
+                var d = new SpawnDirector(cfg, new GameRandom(seed ^ 0x2D1E), sink, route, Nayon, weather.WetnessAt, new JamSchedule(seed, Nayon).At);
+                for (float dist = 0; dist < 5000f; dist += 5f) { sink.Now = dist; d.Update(dist, cfg.SpeedAt(dist)); }
+                var seen = new HashSet<HazardKind>();
+                int villageEvents = 0, prior = 0;
+                foreach (var h in sink.Placed) if (Array.IndexOf(village, h.kind) >= 0) { seen.Add(h.kind); villageEvents++; }
+                foreach (var e in d.EventLog) if (!RoadEvents.Village(e)) prior++;
+                Assert.GreaterOrEqual(seen.Count, 3, $"seed {seed}: only met {string.Join(", ", seen)} in 5 km");
+                Assert.Greater(villageEvents, prior / 2, $"seed {seed}: the village events are the route's main events");
+                if (seen.Count == 4) allFour++;
+                // never the same event twice running
+                for (int i = 1; i < d.EventLog.Count; i++)
+                    Assert.AreNotEqual(d.EventLog[i - 1], d.EventLog[i], $"seed {seed}: {d.EventLog[i]} twice running: {string.Join(",", d.EventLog)}");
+            }
+            Assert.GreaterOrEqual(allFour, 9, "nearly every run shows all four within 5 km");
         }
 
         [Test]

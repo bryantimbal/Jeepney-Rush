@@ -613,6 +613,9 @@ namespace JeepneyRush
         /// <summary>Announces each road event once, ~95 m ahead, with a fitting line from it.</summary>
         private const float EventLookaheadSeconds = 12f;
 
+        /// <summary>An event piece not yet announced or touched (an event's roadside decor goes with it).</summary>
+        private static bool NotYetSeen(Hazard h) => HazardCatalog.IsDecor(h.Kind) || (!h.Hit && !h.Warned);
+
         private void UpdateRoadEvents()
         {
             WarnEvents(_traffic.Active);
@@ -620,12 +623,17 @@ namespace JeepneyRush
             // night fell after a daytime event was already placed far ahead: it quietly leaves before you see it
             if (DayNight.IsNightFor(ClockAt(_runTime)))
             {
-                _traffic.RemoveWhere(h => !h.Hit && !h.Warned && h.transform.localPosition.z > 45f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DaytimeOnly(e));
-                _obstacles.RemoveWhere(h => !h.Hit && !h.Warned && h.transform.localPosition.z > 45f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DaytimeOnly(e));
+                _traffic.RemoveWhere(h => NotYetSeen(h) && h.transform.localPosition.z > 45f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DaytimeOnly(e));
+                _obstacles.RemoveWhere(h => NotYetSeen(h) && h.transform.localPosition.z > 45f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DaytimeOnly(e));
             }
-            // rain coming (it never reaches a sunny-day event at its place, but never let one show in the rain)
-            if (_weather.Wetness > 0f)
-                _obstacles.RemoveWhere(h => !h.Hit && h.transform.localPosition.z > 30f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DryOnly(e));
+            // safety net: a sunny-day event (palay, videoke, bayanihan) is never left standing where the
+            // weather plan has rain at its own spot (the planner already keeps them 160 m clear of rain)
+            if (_weather.Schedule != null)
+            {
+                float w = _score.Distance;
+                _obstacles.RemoveWhere(h => NotYetSeen(h) && h.transform.localPosition.z > 30f && RoadEvents.EventOf(h.Kind) is RoadEventKind e && RoadEvents.DryOnly(e)
+                    && _weather.Schedule.WetnessAt(w + h.transform.localPosition.z) > 0f);
+            }
         }
 
         private void WarnEvents(IReadOnlyList<Hazard> list)
