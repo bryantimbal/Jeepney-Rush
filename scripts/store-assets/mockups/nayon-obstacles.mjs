@@ -22,7 +22,7 @@ const MODES = String.raw`
   case 'n_ob': { // Sa Aming Nayon barrio road + one planned obstacle (q: ob)
     const ob = q.get('ob');
     await document.fonts.load('900 20px Nunito'); await document.fonts.load('800 20px Nunito'); // sign and screen textures use the game font
-    if (ob === 'bridge') sky('#9fb3c0', '#dde4e6', 60, 220); else sky('#5aaef0', '#d6ecf6', 80, 260);
+    if (ob === 'bridge') sky('#4f9fe8', '#d9ecf7', 70, 240); else sky('#5aaef0', '#d6ecf6', 80, 260);
     // ---- helpers in game coordinates (+z ahead of the jeepney, metres)
     const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o));
     const put = (mesh, x, y, z, ry = 0, rx = 0, rz = 0) => { mesh.position.set(x, y, -z); mesh.rotation.order = 'YXZ'; mesh.rotation.set(-rx, ry, rz); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); return mesh; };
@@ -184,10 +184,10 @@ const MODES = String.raw`
       chase(); cam.fov = 55; cam.position.set(1.0, 8.2, 8.6); cam.lookAt(0.8, 0.2, -15);
     }
 
-    // =============================================================== 5. ONE-LANE BAILEY BRIDGE OVER A RAVINE
-    // (reference: the steel-panel bridges on mountain barrio roads: rusty red lattice rails, steel deck plates)
+    // =============================================================== 5. ONE-LANE WOODEN BRIDGE OVER A RAVINE
+    // (reference photos: weathered plank deck with lengthwise wheel tracks; timber rails, or rusty steel truss rails)
     if (ob === 'bridge') {
-      const [ZA, ZB] = creek, BW = 3.7, D = 9.5, L = ZB - ZA;
+      const [ZA, ZB] = creek, BW = 3.7, D = 7, L = ZB - ZA;
       // the ravine: steep vegetated walls down to a rocky creek
       const slopeTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#4f7a35'; g.fillRect(0, 0, w, h); let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
         for (let i = 0; i < 2600; i++) { const v = r(); g.fillStyle = v < 0.35 ? '#3d6b2a' : v < 0.6 ? '#6a9a3e' : v < 0.8 ? '#7d6a48' : '#2f5520'; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 9, 0, 7); g.fill(); } });
@@ -205,25 +205,53 @@ const MODES = String.raw`
       for (let k = 0; k < 50; k++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + (k % 4) * 0.2), M(k % 2 ? '#8d8a82' : '#a29f95')); st.position.set(((k * 41) % 60) - 30, -D + 0.15, -(ZA + run + ((k * 17) % 100) / 100 * (L - 2 * run))); scene.add(st); }
       // concrete abutments the bridge sits on
       for (const z of [ZA, ZB]) box(BW + 1.4, 3.2, 1.6, '#a8a59c', 0, -1.7, z + (z === ZA ? 0.4 : -0.4));
-      // the deck: grey steel plates with seams, a little uneven, mud carried on at the ends
-      const plateM = [M('#8f918f', { roughness: 0.6, metalness: 0.35 }), M('#9b9d99', { roughness: 0.6, metalness: 0.35 }), M('#868884', { roughness: 0.6, metalness: 0.35 })];
-      const pl = 1.55, pw = BW / 2 - 0.03;
-      for (let z = ZA - 0.6, k = 0; z < ZB + 0.6; z += pl + 0.03, k++) for (const sx of [-1, 1]) box(pw, 0.08, pl, plateM[(k + (sx > 0 ? 1 : 0)) % 3], sx * (pw / 2 + 0.015), 0.04 + ((k * 7 + sx) % 3) * 0.006, z + pl / 2, 0, ((k % 3) - 1) * 0.004);
-      // steel cross beams and girders under the deck
-      for (let z = ZA - 0.3; z <= ZB + 0.3; z += 1.5) box(BW + 0.9, 0.3, 0.18, '#5a3a30', 0, -0.25, z);
-      for (const sx of [-0.9, 0.9]) box(0.22, 0.5, L + 1.2, '#5a3a30', sx, -0.55, ZA + L / 2);
-      // the side trusses: rusty red, verticals + X bracing, top rail, bottom chord
-      const rust = M('#8a3f2d', { roughness: 0.8, metalness: 0.3 }), rustD = M('#6e3324', { roughness: 0.85, metalness: 0.3 });
-      for (const sx of [-1, 1]) {
-        const x = sx * (BW / 2 + 0.12);
-        box(0.16, 0.3, L + 1.2, rustD, x, 0.05, ZA + L / 2);
-        box(0.18, 0.12, L + 1.2, rust, x, 1.15, ZA + L / 2);
-        for (let z = ZA - 0.6; z <= ZB + 0.61; z += 1.5) {
-          box(0.12, 1.1, 0.12, rust, x, 0.62, z);
-          if (z + 1.5 <= ZB + 0.61) { pole(x, 0.2, z, x, 1.1, z + 1.5, 0.035, rust); pole(x, 1.1, z, x, 0.2, z + 1.5, 0.035, rust); }
+      // the deck (reference photos): weathered crosswise planks with gaps, and long planks laid lengthwise
+      // as wheel tracks; a few loose, crooked or patched
+      const grain = (base, seed) => canvasTex(256, 64, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); let sd = seed; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 26; i++) { g.strokeStyle = r() < 0.5 ? 'rgba(40,30,20,0.25)' : 'rgba(255,255,255,0.12)'; g.lineWidth = 1 + r() * 2; g.beginPath(); const y = r() * h; g.moveTo(0, y); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x * 0.05 + i) * 3); g.stroke(); }
+        g.fillStyle = 'rgba(30,20,10,0.35)'; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(r() * w, r() * h, 4, 2, 0, 0, 7); g.fill(); } });
+      const woods = ['#8f8574', '#9c9180', '#7d7364', '#a59a86', '#86796a'].map((c, k) => new THREE.MeshStandardMaterial({ map: grain(c, 11 + k * 7), roughness: 0.95 }));
+      let rs = 3; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+      for (let z = ZA - 0.6, k = 0; z < ZB + 0.6; z += 0.3, k++) {
+        if (k % 17 === 9) continue; // a missing slat: you can see the beams below
+        box(BW + (rnd() - 0.5) * 0.3, 0.07, 0.22, woods[k % 5], (rnd() - 0.5) * 0.12, 0.05, z, (rnd() - 0.5) * 0.05);
+      }
+      for (const tx of [-0.95, 0.95]) for (const lane of [-0.17, 0.17]) // two runner planks per wheel track
+        for (let z = ZA - 0.6 + (lane > 0 ? 1.1 : 0), k = 0; z < ZB + 0.5; k++) {
+          const len = 2.0 + rnd() * 1.2, l2 = Math.min(len, ZB + 0.6 - z);
+          box(0.3, 0.06, l2 - 0.05, woods[(k + (tx > 0 ? 2 : 0)) % 5], tx + lane + (rnd() - 0.5) * 0.06, 0.12, z + l2 / 2, (rnd() - 0.5) * 0.05, 0, (rnd() - 0.5) * 0.04);
+          z += len;
         }
-        // end posts, a bit taller, and the white guard pipe of the approach
-        for (const z of [ZA - 0.6, ZB + 0.6]) box(0.2, 1.45, 0.2, rust, x, 0.75, z);
+      // a loose plank lying crooked across a track, and a log patch, as in the photos
+      box(0.28, 0.06, 1.7, woods[3], 0.6, 0.18, ZA + 6.2, 0.45); cyl(0.12, 0.13, 1.5, '#6b5a45', -0.95, 0.2, ZA + 9.5, Math.PI / 2);
+      // timber stringers and cross beams under the deck
+      for (let z = ZA - 0.3; z <= ZB + 0.3; z += 1.5) box(BW + 0.7, 0.24, 0.22, '#4a3a2a', 0, -0.17, z);
+      for (const sx of [-1.4, -0.45, 0.45, 1.4]) box(0.24, 0.38, L + 1.2, '#4a3a2a', sx, -0.45, ZA + L / 2);
+      // timber piers down into the ravine (wood rails) / steel girders (steel rails)
+      if ((q.get('rail') || 'wood') === 'steel') {
+      // the side trusses: rusty red, verticals + X bracing, top rail, bottom chord
+        const rust = M('#8a3f2d', { roughness: 0.8, metalness: 0.3 }), rustD = M('#6e3324', { roughness: 0.85, metalness: 0.3 });
+        for (const sx of [-1, 1]) {
+          const x = sx * (BW / 2 + 0.12);
+          box(0.16, 0.3, L + 1.2, rustD, x, 0.05, ZA + L / 2);
+          box(0.18, 0.12, L + 1.2, rust, x, 1.15, ZA + L / 2);
+          for (let z = ZA - 0.6; z <= ZB + 0.61; z += 1.5) {
+            box(0.12, 1.1, 0.12, rust, x, 0.62, z);
+            if (z + 1.5 <= ZB + 0.61) { pole(x, 0.2, z, x, 1.1, z + 1.5, 0.035, rust); pole(x, 1.1, z, x, 0.2, z + 1.5, 0.035, rust); }
+          }
+          // end posts, a bit taller, and the white guard pipe of the approach
+          for (const z of [ZA - 0.6, ZB + 0.6]) box(0.2, 1.45, 0.2, rust, x, 0.75, z);
+        }
+      } else { // weathered timber rails: square posts, a top rail plank, a mid rail and the odd diagonal brace
+        const tw = M('#8a8173', { roughness: 0.95 }), tw2 = M('#776e61', { roughness: 0.95 });
+        for (const sx of [-1, 1]) {
+          const x = sx * (BW / 2 + 0.1);
+          box(0.2, 0.22, L + 1.2, tw2, x, 0.06, ZA + L / 2);
+          for (let z = ZA - 0.6, k = 0; z <= ZB + 0.61; z += 1.8, k++) { box(0.14, 1.15, 0.14, k % 2 ? tw : tw2, x, 0.6, z, 0, (k % 3 - 1) * 0.03); if (k % 2 === 0 && z + 1.8 <= ZB + 0.61) pole(x, 0.2, z, x, 0.95, z + 1.8, 0.035, tw2); }
+          box(0.1, 0.14, L + 1.3, tw, x, 1.12, ZA + L / 2, 0, 0, sx * 0.02);
+          box(0.06, 0.1, L + 1.3, tw2, x, 0.68, ZA + L / 2);
+        }
+        for (let z = ZA + 3; z < ZB - 2; z += 5) for (const sx of [-1, 1]) pole(sx * 1.4, -0.5, z, sx * 1.6, -6.5, z, 0.16, '#4a3a2a');
       }
       // muddy approaches, as in the reference photo
       const mud = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7d705e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = ['#6a5d4c', '#8f826f', '#5c5142', '#9a8f7c'][i % 4]; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 3 + Math.random() * 8, 2 + Math.random() * 4, Math.random() * 3, 0, 7); g.fill(); } });
@@ -238,10 +266,11 @@ const MODES = String.raw`
       const stoneTex = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#6f6a5e'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 34) for (let x = (y / 34 % 2) * 30; x < w; x += 62) { g.fillStyle = ['#8a857a', '#7a756a', '#958f82'][(x + y) % 3]; g.beginPath(); g.roundRect(x + 3, y + 3, 56, 28, 8); g.fill(); } g.fillStyle = 'rgba(70,110,50,0.5)'; g.fillRect(0, 0, w, 26); });
       panel(30, 3.2, stoneTex, 6.0, 1.6, ZB + 18, -Math.PI / 2); panel(30, 3.2, stoneTex, -6.0, 1.6, ZB + 18, Math.PI / 2);
       // an oncoming farm truck already on the far approach, flashing its lights: your turn to wait
-      traffic([['farm_truck1', -0.2, ZB + 8.5, Math.PI]]);
-      const flashTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(1, 'rgba(255,255,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
-      for (const dx of [-0.75, 0.75]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false })); sp.scale.set(1.3, 1.3, 1); sp.position.set(-0.2 + dx, 1.0, -(ZB + 8.5 - 3.7)); scene.add(sp); }
-      banner = ['ISANG LANE NA TULAY!', 'Hintayin ang kasalubong · max 20 km/h'];
+      traffic([['tricycle', 0.25, ZB - 3.5, Math.PI], ['farm_truck1', -1.8, ZB + 14, Math.PI]]);
+      // coconut palms and banana on the rims of the ravine
+      const palm = (px, pz, h) => { pole(px, 0, pz, px + 0.6, h, pz + 0.3, 0.16, '#8b7355'); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, lf = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 2.6), M(k % 2 ? '#3f8a2e' : '#5a9e36')); lf.position.set(px + 0.6 + Math.cos(a) * 1.1, h - 0.3, -(pz + 0.3 + Math.sin(a) * 1.1)); lf.rotation.order = 'YXZ'; lf.rotation.set(0.55, -a + Math.PI / 2, 0); scene.add(lf); } };
+      for (const [px, pz, h] of [[-6.5, ZA - 3, 7.5], [7.5, ZA - 4, 8.5], [-9, ZB + 4, 8], [6.8, ZB + 3, 7], [-14, ZA - 1.5, 9], [13, ZB + 6, 8.5]]) palm(px, pz, h);
+      banner = ['TULAY NA KAHOY!', 'Isa-isa lang · max 20 km/h'];
       if (q.get('view') === 'eye') { // standing at the bridge entrance, like the reference photo
         players.forEach(o => o.visible = false); banner = null; cam.fov = 62; cam.position.set(-0.3, 1.75, -(ZA - 4.5)); cam.lookAt(0.3, 0.2, -(ZB + 6));
       } else if (q.get('view') === 'side') { // from the ravine edge: how deep it drops under the bridge
@@ -278,7 +307,7 @@ inject("document.title = 'ready';", HUD + "\ndocument.title = 'ready';");
 fs.writeFileSync(path.join(raw, 'nayon_obstacles_scene.html'), html);
 
 const shots = ['videoke', 'bayanihan', 'basketball', 'palay', 'bridge'].map(ob => [ob, `mode=n_ob&ob=${ob}&ctl=wheel`]);
-shots.push(['bridge_eye', 'mode=n_ob&ob=bridge&view=eye&hud=0'], ['bridge_side', 'mode=n_ob&ob=bridge&view=side&hud=0']);
+shots.push(['bridge_eye', 'mode=n_ob&ob=bridge&view=eye&hud=0'], ['bridge_eye_steel', 'mode=n_ob&ob=bridge&view=eye&hud=0&rail=steel'], ['bridge_side', 'mode=n_ob&ob=bridge&view=side&hud=0']);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf' };
 const server = http.createServer((req, res) => {
   const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));

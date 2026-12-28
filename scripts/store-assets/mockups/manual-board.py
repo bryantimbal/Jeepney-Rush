@@ -32,15 +32,16 @@ if os.environ.get('BOARD') == 'nayon':
         ('bayanihan', 'BAYANIHAN', ['6 neighbours carry an aparador across', 'Both lanes blocked: stop and wait', 'Honking = rating down ("Bastos!")', 'Wait patiently: "Salamat po!" +coins']),
         ('basketball', 'STREET BASKETBALL', ['Roadside court, a game in progress', 'Loose ball rolls into your lane', 'A kid chases it: brake hard', 'BUSINA: the kid stops at the edge']),
         ('palay', 'PALAY SA KALSADA', ['Rice drying on your lane for ~30 m', 'Use the oncoming lane when it is clear', 'Run it over: farmers angry, rating down', 'Sunny daytime only: no rain, no typhoon']),
-        ('bridge', 'ONE-LANE BRIDGE', ['Steel-panel bridge over a ravine', 'Oncoming truck first? Wait your turn', 'Max 20 km/h: faster = clanks, jolts', 'Rain: slippery deck, longer braking']),
+        ('bridge', 'WOODEN BRIDGE', ['One-lane plank bridge over a ravine', 'Oncoming first? Wait your turn', 'Max 20 km/h: faster = clatter, jolts', 'Rain: slippery deck, longer braking']),
     ]
     PREFIX = 'nayon_'
 if os.environ.get('BOARD') == 'bridge':
-    TITLE, SUB = 'ISANG LANE NA TULAY', 'Sa Aming Nayon  ·  steel-panel bridge over a ravine (after your reference photo)  ·  design mockup'
+    TITLE, SUB = 'TULAY NA KAHOY', 'Sa Aming Nayon  ·  one-lane wooden bridge over a ravine (after your photos)  ·  design mockup'
     panels = [
-        ('bridge', 'WHILE DRIVING', ['Road narrows past red-white posts', 'ISA-ISA LANG sign, max 20 km/h', 'Oncoming truck first: wait your turn', 'Muddy approaches at both ends']),
-        ('bridge_eye', 'ON THE BRIDGE', ['Rusty red lattice rails, X bracing', 'Grey steel deck plates with seams', 'Deck plates clank over 20 km/h', 'Chevron and stone walls beyond']),
-        ('bridge_side', 'THE RAVINE', ['~10 m drop under the deck', 'Steep green walls, rocky creek', 'Steel girders on concrete abutments', 'Rain: slippery deck, longer braking']),
+        ('bridge', 'WHILE DRIVING', ['Road narrows past red-white posts', 'ISA-ISA LANG sign, max 20 km/h', 'A tricycle is crossing: wait your turn', 'Muddy approaches at both ends']),
+        ('bridge_eye', 'TIMBER RAILS (PHOTO 1)', ['Weathered crosswise planks, gaps', 'Long planks laid as wheel tracks', 'A loose plank, a log patch', 'Grey timber posts and rails']),
+        ('bridge_eye_steel', 'STEEL RAILS (PHOTO 2)', ['Same wooden deck', 'Rusty red steel truss rails', 'with X bracing', 'Pick one, or mix them per bridge']),
+        ('bridge_side', 'THE RAVINE', ['~7 m drop, rocky creek below', 'Timber stringers on timber piers', 'Over 20 km/h: planks clatter, jolts', 'Rain: slippery planks, longer braking']),
     ]
     PREFIX = 'nayon_'
 W = GAP + len(panels) * (PW + GAP); H = TOP + PH + 300
