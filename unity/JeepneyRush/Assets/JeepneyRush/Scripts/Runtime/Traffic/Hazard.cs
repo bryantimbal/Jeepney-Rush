@@ -20,6 +20,10 @@ namespace JeepneyRush
         public float LaneT;
         public float SignalTime;
         public float Speed;
+        /// <summary>The speed it actually drives at: <see cref="Speed"/>, or less while following what's ahead (TrafficFlow).</summary>
+        public float Drive;
+        /// <summary>Sa Aming Nayon: stopped at the far end of the wooden bridge, waiting for the jeepney to cross first.</summary>
+        public bool HoldAtBridge;
         public bool Solid;
         public bool Hit;
         /// <summary>Unique per spawn (pooled objects get a new one each time) – used to track near misses / overtakes.</summary>
@@ -83,6 +87,8 @@ namespace JeepneyRush
             LaneT = 0;
             SignalTime = 0;
             Speed = speed;
+            Drive = speed;
+            HoldAtBridge = false;
             Solid = solid;
             Hit = false;
             SteppedAside = false;

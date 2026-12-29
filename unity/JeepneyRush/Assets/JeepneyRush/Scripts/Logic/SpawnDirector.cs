@@ -670,7 +670,7 @@ namespace JeepneyRush.Logic
             _cands.Add(new Candidate { Kind = k, Lane = lane, Speed = v });
             if (Validate(z, distance, speed))
             {
-                _sink.SpawnHazard(k, lane, z, v, false);
+                _sink.SpawnHazard(k, lane, z, _cands[0].Speed, false);
                 HighwayFlowPlaced++;
             }
             _cands.Clear();
@@ -698,7 +698,7 @@ namespace JeepneyRush.Logic
             _cands.Add(new Candidate { Kind = k, Lane = lane, Speed = v });
             if (Validate(z, distance, speed))
             {
-                _sink.SpawnHazard(k, lane, z, v, false);
+                _sink.SpawnHazard(k, lane, z, _cands[0].Speed, false);
                 BridgeQueuePlaced++;
             }
             _cands.Clear();
@@ -711,13 +711,17 @@ namespace JeepneyRush.Logic
         private float _extraChance => Environments.ExtraTrafficChance(_env);
 
         // ---- Sa Aming Nayon: the one-lane wooden bridge
-        /// <summary>Share of bridges where an oncoming vehicle is crossing as you get there (you wait your turn).</summary>
+        /// <summary>Share of bridges with an oncoming vehicle: whoever gets there first crosses first (see BridgeLate).</summary>
         public const float BridgeOncomingChance = 0.7f;
         private static readonly HazardKind[] BridgeOncoming = { HazardKind.Tricycle, HazardKind.Tricycle, HazardKind.Motorcycle, HazardKind.Truck };
         private float _bridgeHandled = -1f, _bridgeRolled = -1f;
         private bool _bridgeWanted;
         private HazardKind _bridgeKind;
         public int BridgeOncomingPlaced { get; private set; }
+        /// <summary>On these bridges the oncoming vehicle arrives after you (every other bridge; no random draw, so the rest of the road is unchanged).</summary>
+        public static bool BridgeLate(float bridgeStart) => ((int)Math.Round((bridgeStart - RouteSections.BridgeFirst) / RouteSections.BridgePeriod)) % 2 == 1;
+        /// <summary>How much later than the jeepney the oncoming vehicle reaches the bridge on those (s).</summary>
+        public const float BridgeLateBy = 2.5f;
 
         /// <summary>
         /// No rain anywhere near <paramref name="w"/> (and so no typhoon): sunny-day events can happen there.
@@ -732,11 +736,12 @@ namespace JeepneyRush.Logic
         public const float DryMargin = 160f;
 
         /// <summary>
-        /// Once per bridge, maybe an oncoming vehicle (a tricycle, a motorbike or a farm truck) timed to
-        /// reach the far end of the deck when the jeepney, at its current speed, is about to reach the
-        /// near end: it is on the bridge as you arrive, so you wait your turn. Placed at the spawn
-        /// horizon (never popping up in view) and validated like any oncoming vehicle; if it can't be
-        /// placed fairly it is simply skipped.
+        /// Once per bridge, maybe an oncoming vehicle (a tricycle, a motorbike or a farm truck). Whoever reaches
+        /// the bridge first crosses first: on every other bridge it is timed to reach the far end as the jeepney
+        /// is about to reach the near end (it is on the bridge as you arrive, so you wait your turn); on the
+        /// others it gets there <see cref="BridgeLateBy"/> s after you, so it stops at the far end and waits for
+        /// you (runtime: TrafficFlow hold). Placed at the spawn horizon (never popping up in view) and validated
+        /// like any oncoming vehicle; if it can't be placed fairly it is simply skipped.
         /// </summary>
         private void TryBridgeOncoming(float distance, float speed)
         {
@@ -754,6 +759,7 @@ namespace JeepneyRush.Logic
             float near = b + RouteSections.DeckFrom, far = b + RouteSections.DeckTo;
             float t = (near - 8f - distance - _cfg.playerHalfLength) / Math.Max(4f, speed);
             if (t < 3f) { _bridgeHandled = b; return; } // too late for this one
+            if (BridgeLate(b)) t += BridgeLateBy; // you get there first this time: it will wait for you
             float w0 = far + HazardCatalog.Get(_bridgeKind).HalfLength + v * t;
             if (w0 - distance > _cfg.spawnAhead) return; // not yet: it appears at the spawn horizon
             _cands.Clear();
@@ -761,7 +767,7 @@ namespace JeepneyRush.Logic
             float z = -(w0 - distance);
             if (Validate(z, distance, speed))
             {
-                _sink.SpawnHazard(_bridgeKind, Environments.OncomingLane, z, -v, false);
+                _sink.SpawnHazard(_bridgeKind, Environments.OncomingLane, z, _cands[0].Speed, false);
                 BridgeOncomingPlaced++;
                 OncomingPlaced++;
                 _bridgeHandled = b;
@@ -786,7 +792,7 @@ namespace JeepneyRush.Logic
             _cands.Add(new Candidate { Kind = k, Lane = lane, Speed = v });
             if (Validate(z, distance, speed))
             {
-                _sink.SpawnHazard(k, lane, z, v, false);
+                _sink.SpawnHazard(k, lane, z, _cands[0].Speed, false);
                 ExtraTrafficPlaced++;
             }
             _cands.Clear();
@@ -810,7 +816,7 @@ namespace JeepneyRush.Logic
             _cands.Add(new Candidate { Kind = k, Lane = Environments.OncomingLane, Speed = -OncomingSpeed(k) });
             if (Validate(z, distance, speed))
             {
-                _sink.SpawnHazard(k, Environments.OncomingLane, z, -OncomingSpeed(k), false);
+                _sink.SpawnHazard(k, Environments.OncomingLane, z, _cands[0].Speed, false);
                 OncomingPlaced++;
             }
             _cands.Clear();
@@ -958,8 +964,102 @@ namespace JeepneyRush.Logic
             }
         }
 
+        private readonly List<PredictBlocker> _flowBlockers = new List<PredictBlocker>();
+        public int FlowRejected { get; private set; }
+
+        private static bool SameLane(int a, int a2, int b, int b2) => a == b || (b2 >= 0 && a == b2) || (a2 >= 0 && (a2 == b || a2 == b2));
+
+        /// <summary>
+        /// No vehicle drives into another or into an obstacle where the player can see it (TrafficFlow): a
+        /// vehicle that would catch a slower one going its way takes that one's pace; anything else that would
+        /// meet in a lane ahead of the player is not placed.
+        /// </summary>
+        private readonly List<PredictBlocker> _queued = new List<PredictBlocker>();
+
+        private bool FlowClear(float rowZ, float speed)
+        {
+            _queued.Clear();
+            _flowBlockers.Clear();
+            _sink.CollectBlockers(_flowBlockers);
+            for (int i = 0; i < _cands.Count; i++)
+            {
+                var c = _cands[i];
+                var def = HazardCatalog.Get(c.Kind);
+                if ((def.Soft && !c.Solid) || HazardCatalog.IsDecor(c.Kind)) continue;
+                float x = -(rowZ + c.Dz);
+                if (Math.Abs(c.Speed) > 0.01f)
+                {
+                    // take the pace of a slower vehicle going the same way ahead of it
+                    float dir = Math.Sign(c.Speed);
+                    for (int pass = 0; pass < 2; pass++)
+                    {
+                        for (int j = 0; j < _cands.Count; j++)
+                        {
+                            if (j == i) continue;
+                            var o = _cands[j];
+                            if (o.Lane != c.Lane || Math.Sign(o.Speed) != dir || Math.Abs(o.Speed) < 1f) continue;
+                            if ((-(rowZ + o.Dz) - x) * dir > 0 && Math.Abs(o.Speed) < Math.Abs(c.Speed)) c.Speed = o.Speed;
+                        }
+                        foreach (var b in _flowBlockers)
+                        {
+                            if (b.Soft || !SameLane(c.Lane, -1, b.Lane, b.Lane2) || Math.Sign(b.Speed) != dir || Math.Abs(b.Speed) < 1f) continue;
+                            bool ahead = (-b.Z - x) * dir > 0;
+                            if (ahead && Math.Abs(b.Speed) < Math.Abs(c.Speed)) c.Speed = b.Speed;
+                            // a faster one already behind it: it keeps that pace (if it can go that fast) instead of being caught
+                            else if (!ahead && Math.Abs(b.Speed) > Math.Abs(c.Speed) && Math.Abs(b.Speed) <= def.MaxSpeed) c.Speed = b.Speed;
+                        }
+                    }
+                    _cands[i] = c;
+                }
+            }
+            for (int i = 0; i < _cands.Count; i++)
+            {
+                var c = _cands[i];
+                var def = HazardCatalog.Get(c.Kind);
+                if ((def.Soft && !c.Solid) || HazardCatalog.IsDecor(c.Kind)) continue;
+                float x = -(rowZ + c.Dz);
+                for (int j = i + 1; j < _cands.Count; j++)
+                {
+                    var o = _cands[j];
+                    var od = HazardCatalog.Get(o.Kind);
+                    if (o.Lane != c.Lane || (od.Soft && !o.Solid) || HazardCatalog.IsDecor(o.Kind)) continue;
+                    if (TrafficFlow.MeetsAhead(x, def.HalfLength, c.Speed, -(rowZ + o.Dz), od.HalfLength, o.Speed, speed)) { FlowRejected++; return false; }
+                }
+                foreach (var b in _flowBlockers)
+                {
+                    if (b.Soft || !SameLane(c.Lane, -1, b.Lane, b.Lane2)) continue;
+                    if (!TrafficFlow.MeetsAhead(x, def.HalfLength, c.Speed, -b.Z, b.HalfLength, b.Speed, speed)) continue;
+                    bool cMoves = Math.Abs(c.Speed) > 0.01f, bMoves = Math.Abs(b.Speed) > 0.01f;
+                    if (!cMoves && !bMoves) continue; // (never: two obstacles don't move)
+                    if (cMoves && bMoves)
+                    {
+                        // a slower new vehicle ahead of a faster one going the same way: that one catches up and
+                        // follows at its pace (the fairness check also sees it there), if it has room to slow down
+                        float xb2 = -b.Z, dir2 = Math.Sign(c.Speed);
+                        bool bBehind = Math.Sign(b.Speed) == dir2 && (xb2 - x) * dir2 < 0 && Math.Abs(b.Speed) > Math.Abs(c.Speed);
+                        float room = Math.Abs(xb2 - x) - def.HalfLength - b.HalfLength - TrafficFlow.MinGap;
+                        if (!bBehind || room < (b.Speed * b.Speed - c.Speed * c.Speed) / (2f * TrafficFlow.Brake) + 1f) { FlowRejected++; return false; }
+                        float slot = x - dir2 * (def.HalfLength + TrafficFlow.MinGap + TrafficFlow.Headway * Math.Abs(c.Speed) + b.HalfLength);
+                        _queued.Add(new PredictBlocker(c.Lane, -slot, b.HalfLength, c.Speed, false));
+                        continue;
+                    }
+                    // one vehicle and one obstacle (an event, road works, a parked car): the vehicle stops behind
+                    // the obstacle and waits, so the fairness check sees it standing there, provided it has room to
+                    // stop (nothing is put down on top of a vehicle, or closer in front of it than it can stop)
+                    float xs = cMoves ? -b.Z : x, hs = cMoves ? b.HalfLength : def.HalfLength;   // the obstacle
+                    float xm = cMoves ? x : -b.Z, hm = cMoves ? def.HalfLength : b.HalfLength;   // the vehicle
+                    float vm = cMoves ? c.Speed : b.Speed;
+                    if (Math.Abs(xs - xm) - hs - hm < TrafficFlow.MinGap + vm * vm / (2f * TrafficFlow.Brake) + 1f) { FlowRejected++; return false; }
+                    float xq = xm < xs ? xs - hs - TrafficFlow.MinGap - hm : xs + hs + TrafficFlow.MinGap + hm;
+                    _queued.Add(new PredictBlocker(c.Lane, -xq, hm, 0f, false));
+                }
+            }
+            return true;
+        }
+
         private bool Validate(float rowZ, float distance, float speed)
         {
+            if (!FlowClear(rowZ, speed)) return false;
             // slowest speed the jeepney will have before it reaches this row (jams): traffic then
             // has longer to drive on, so zone checks must also hold at that speed
             float slow = speed;
@@ -1000,6 +1100,7 @@ namespace JeepneyRush.Logic
                 var def = HazardCatalog.Get(c.Kind);
                 _blockers.Add(new PredictBlocker(c.Lane, rowZ + c.Dz, def.HalfLength, c.Speed, def.Soft && !c.Solid));
             }
+            _blockers.AddRange(_queued); // vehicles that will stop and wait behind a new obstacle (FlowClear)
             // The player keeps accelerating, which changes when slow traffic arrives relative to
             // static obstacles. Validate at the current speed and at the speed reached by the
             // time the row arrives; both must be survivable.

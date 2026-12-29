@@ -983,6 +983,8 @@ namespace JeepneyRush
             _coins.MagnetTarget = _player.transform.position;
             _road.Scroll(dz);
             _traffic.PlayerX = _obstacles.PlayerX = _player.Lanes.X;
+            var waiting = HazardManagerBase.Flow(_traffic, _obstacles, dt, _bridgeHoldZ); // nothing drives through anything
+            if (waiting != null) BridgeGaveWay(waiting);
             _traffic.Tick(dt, _speed);
             _obstacles.Tick(dt, _speed);
             _coins.Tick(dt, _speed);

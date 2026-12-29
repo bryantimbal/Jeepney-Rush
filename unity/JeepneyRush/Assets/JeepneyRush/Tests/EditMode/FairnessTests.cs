@@ -12,7 +12,25 @@ namespace JeepneyRush.Tests
     /// </summary>
     public class FairnessTests
     {
-        private sealed class Obj { public float W; public HazardKind Kind; public int Lane; public float Z; public float Speed; public bool Solid; public bool Hit; }
+        private sealed class Obj { public float W; public HazardKind Kind; public int Lane; public float Z; public float Speed; public float Drive; public bool Solid; public bool Hit; }
+
+        private static TrafficFlow.Car[] _flow = new TrafficFlow.Car[64];
+
+        /// <summary>Like the game (HazardManagerBase.Flow): every vehicle keeps its gap to what's ahead in its lane.</summary>
+        private static void Follow(List<Obj> objs, float dt)
+        {
+            if (_flow.Length < objs.Count) _flow = new TrafficFlow.Car[objs.Count * 2];
+            for (int i = 0; i < objs.Count; i++)
+            {
+                var o = objs[i];
+                var d = HazardCatalog.Get(o.Kind);
+                bool decor = HazardCatalog.IsDecor(o.Kind);
+                _flow[i] = new TrafficFlow.Car { Lane = o.Lane, Lane2 = -1, Pos = -o.Z, HalfLength = d.HalfLength, Speed = o.Speed, Drive = o.Drive,
+                    Blocks = !o.Hit && !decor && !(d.Soft && !o.Solid), Moves = !o.Hit && !decor };
+            }
+            TrafficFlow.Step(_flow, objs.Count, dt, float.NaN);
+            for (int i = 0; i < objs.Count; i++) objs[i].Drive = _flow[i].Drive;
+        }
 
         private sealed class MockWorld : ISpawnSink
         {
@@ -29,7 +47,7 @@ namespace JeepneyRush.Tests
                 {
                     if (o.Hit) continue;
                     var d = HazardCatalog.Get(o.Kind);
-                    output.Add(new PredictBlocker(o.Lane, o.Z, d.HalfLength, o.Speed, d.Soft && !o.Solid));
+                    output.Add(new PredictBlocker(o.Lane, o.Z, d.HalfLength, o.Drive, d.Soft && !o.Solid));
                 }
             }
 
@@ -38,7 +56,7 @@ namespace JeepneyRush.Tests
             public readonly Dictionary<HazardKind, int> Spawned = new Dictionary<HazardKind, int>();
             public void SpawnHazard(HazardKind kind, int lane, float z, float speed, bool solid)
             {
-                Objs.Add(new Obj { W = Distance - z, Kind = kind, Lane = lane, Z = z, Speed = speed, Solid = solid });
+                Objs.Add(new Obj { W = Distance - z, Kind = kind, Lane = lane, Z = z, Speed = speed, Drive = speed, Solid = solid });
                 if (Environment.GetEnvironmentVariable("DEBUG_SPAWN") is string ds && Distance > float.Parse(ds) && Distance < float.Parse(ds) + 40) Console.WriteLine($"SPAWN @{Distance:0.0} {kind} L{lane} z={z:0.0} v={speed:0.0} lanes={string.Join("/", Lanes)}");
                 Spawned[kind] = Spawned.TryGetValue(kind, out var n) ? n + 1 : 1;
                 if (speed < 0) Oncoming.Add((kind, lane));
@@ -107,8 +125,10 @@ namespace JeepneyRush.Tests
                     foreach (var rs in route.Stops)
                         if (rs.Rival >= 0 && front >= rs.At - cfg.stopZoneLength / 2f + 1f && front < rs.At + cfg.stopZoneLength) o.Speed = RivalRules.LeaveSpeed;
                 }
-                // like the game (FollowRules): only traffic directly behind the jeepney waits, other lanes drive on
-                foreach (var o in world.Objs) o.Z += (speed - (o.Z > 0 && o.Speed > 0 && FollowRules.BlockedBehind(cfg.LaneX(o.Lane), HazardCatalog.Get(o.Kind).HalfWidth, x, cfg.playerHalfWidth) ? Math.Min(o.Speed, speed) : o.Speed)) * dt;
+                // like the game (TrafficFlow): nothing drives through anything; (FollowRules) only traffic directly
+                // behind the jeepney waits, other lanes drive on
+                Follow(world.Objs, dt);
+                foreach (var o in world.Objs) o.Z += (speed - (o.Z > 0 && o.Drive > 0 && FollowRules.BlockedBehind(cfg.LaneX(o.Lane), HazardCatalog.Get(o.Kind).HalfWidth, x, cfg.playerHalfWidth) ? Math.Min(o.Drive, speed) : o.Drive)) * dt;
                 world.Objs.RemoveAll(o => o.Z > cfg.despawnBehind + 6);
                 for (int i = 0; i < world.Stops.Count; i++)
                 {
@@ -121,6 +141,7 @@ namespace JeepneyRush.Tests
                     foreach (var o in world.Objs)
                     {
                         if (o.Kind == HazardKind.RivalJeepney && (s.Rival >= 0 || o.Speed >= RivalRules.LeaveSpeed)) continue; // agawan: racing you to this stop is its whole point
+                        if (o.Z > cfg.playerHalfLength) continue; // behind the jeepney: it waits behind you (FollowRules), it can't be in your way
                         var d = HazardCatalog.Get(o.Kind);
                         bool fullWidth = d.HalfWidth >= HazardCatalog.FullRoadHalfWidth - 0.01f;
                         if ((o.Lane == s.Lane || fullWidth) && Math.Abs(o.Z - z) < cfg.stopZoneLength / 2 + d.HalfLength)

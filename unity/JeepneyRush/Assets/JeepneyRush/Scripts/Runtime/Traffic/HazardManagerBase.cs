@@ -80,7 +80,7 @@ namespace JeepneyRush
             {
                 if (h.Hit) continue;
                 int lane = h.TargetLane >= 0 ? h.Lane : h.Lane;
-                output.Add(new PredictBlocker(lane, h.LogicZ, h.Def.HalfLength, h.Speed, h.Def.Soft && !h.Solid, h.TargetLane));
+                output.Add(new PredictBlocker(lane, h.LogicZ, h.Def.HalfLength, h.Drive, h.Def.Soft && !h.Solid, h.TargetLane));
             }
         }
 
@@ -95,7 +95,7 @@ namespace JeepneyRush
                 // stops); vehicles in the other lanes keep their own speed and drive past
                 // (parked cars and road works stay put – the reversing sensor stops the jeepney before them)
                 bool behind = p.z < 0 && FollowRules.BlockedBehind(p.x, h.Def.HalfWidth, PlayerX, Cfg.playerHalfWidth);
-                float vs = FollowRules.EffectiveSpeed(h.Speed, p.z, playerSpeed, behind);
+                float vs = FollowRules.EffectiveSpeed(h.Hit ? h.Speed : h.Drive, p.z, playerSpeed, behind);
                 p.z -= (playerSpeed - vs) * dt;
                 if (h.KnockVelocity != Vector3.zero || h.KnockSpin != 0)
                 {
@@ -120,6 +120,39 @@ namespace JeepneyRush
         }
 
         protected virtual void Animate(Hazard h, float dt, ref Vector3 pos) { }
+
+        private static readonly List<Hazard> FlowItems = new List<Hazard>();
+        private static TrafficFlow.Car[] FlowCars = new TrafficFlow.Car[64];
+
+        /// <summary>
+        /// Every frame, before the managers move their items: each moving vehicle keeps its gap to whatever is
+        /// ahead of it in its lane (vehicle or obstacle, from both managers), slowing to its pace or stopping
+        /// behind it (TrafficFlow), so nothing drives through anything. <paramref name="holdLineZ"/> (Unity z, or
+        /// NaN): Sa Aming Nayon's wooden bridge is the jeepney's: oncoming vehicles that haven't reached the
+        /// far end yet stop before this line and wait. Returns a vehicle that is waiting there, or null.
+        /// </summary>
+        public static Hazard Flow(HazardManagerBase a, HazardManagerBase b, float dt, float holdLineZ)
+        {
+            FlowItems.Clear();
+            FlowItems.AddRange(a.Items);
+            FlowItems.AddRange(b.Items);
+            int n = FlowItems.Count;
+            if (FlowCars.Length < n) FlowCars = new TrafficFlow.Car[n * 2];
+            for (int i = 0; i < n; i++)
+            {
+                var h = FlowItems[i];
+                bool off = h.Hit || h.SteppedAside;
+                FlowCars[i] = new TrafficFlow.Car
+                {
+                    Lane = h.Lane, Lane2 = h.TargetLane, Pos = h.transform.localPosition.z, HalfLength = h.Def.HalfLength,
+                    Speed = h.Speed, Drive = h.Drive, Hold = h.HoldAtBridge,
+                    Blocks = !off && !(h.Def.Soft && !h.Solid), Moves = !off,
+                };
+            }
+            int w = TrafficFlow.Step(FlowCars, n, dt, holdLineZ);
+            for (int i = 0; i < n; i++) { FlowItems[i].Drive = FlowCars[i].Drive; FlowItems[i].HoldAtBridge = FlowCars[i].Hold; }
+            return w >= 0 ? FlowItems[w] : null;
+        }
 
         /// <summary>Knock a hit hazard aside so the jeepney never gets stuck inside it.</summary>
         public void Knock(Hazard h, float fromX)

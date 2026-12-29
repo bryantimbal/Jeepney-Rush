@@ -42,6 +42,10 @@ namespace JeepneyRush
         private float _spillSoakT, _spillSprayT, _dustT, _flowT, _spillBumpM;
         // Sa Aming Nayon: the wooden bridge (waited your turn, cut in, too fast), people on the road
         private bool _onBridge, _bridgeWaited, _bridgeCut, _bridgeFast;
+        /// <summary>The wooden bridge is the jeepney's (it got there first): oncoming vehicles stop before this Unity z (NaN = no hold).</summary>
+        private float _bridgeHoldZ = float.NaN;
+        /// <summary>Start of the bridge whose oncoming driver already waved you on.</summary>
+        private float _bridgeGaveWayAt = -1f;
         private float _bridgeBumpM, _bridgeFastT;
         private Hazard _bridgeLast;
         private int _peopleSerial;
@@ -67,6 +71,8 @@ namespace JeepneyRush
             _onSpill = _spillSplashed = false;
             _spillSoakT = _spillSprayT = _dustT = _flowT = _spillBumpM = 0f;
             _onBridge = _bridgeWaited = _bridgeCut = _bridgeFast = false;
+            _bridgeHoldZ = float.NaN;
+            _bridgeGaveWayAt = -1f;
             _bridgeBumpM = _bridgeFastT = 0f;
             _bridgeLast = null;
             _peopleSerial = 0;
@@ -340,8 +346,15 @@ namespace JeepneyRush
             float d0 = b + RouteSections.DeckFrom, d1 = b + RouteSections.DeckTo;
             float front = w + _cfg.playerHalfLength, back = w - _cfg.playerHalfLength;
             bool onDeck = front > d0 && back < d1;
-            if (!onDeck && d0 - front > RouteSections.BridgeWaitZone + 60f) { _onBridge = false; return; } // nowhere near a bridge
+            if (!onDeck && d0 - front > RouteSections.BridgeWaitZone + 60f) { _onBridge = false; _bridgeHoldZ = float.NaN; return; } // nowhere near a bridge
             var taken = BridgeTaken(d0, d1, w);
+            // whoever gets to the bridge first crosses first: the jeepney has it once it is at the mouth or on
+            // the deck, or when it stands waiting at the approach with the deck clear; oncoming vehicles that
+            // haven't reached the far end then stop there and wait (HazardManagerBase.Flow)
+            bool mine = (front > d0 - BridgeClaimMargin && back < d1)
+                || (taken == null && front <= d0 && d0 - front < RouteSections.BridgeWaitZone && v < 1f);
+            _bridgeHoldZ = mine ? d1 + BridgeHoldPast - w : float.NaN;
+            _bridgeHoldAt = b;
             if (taken != null) _bridgeLast = taken;
             float kmh = Logic.Speedometer.Kmh(v);
             if (!onDeck && front <= d0 && d0 - front < RouteSections.BridgeWaitZone && taken != null && v <= RouteRules.BridgeWaitSpeed) _bridgeWaited = true;
@@ -668,6 +681,21 @@ namespace JeepneyRush
                 var t = who.transform;
                 Services.UI.Say(line, () => t.position + Vector3.up * 2.2f, true);
             }
+        }
+
+        /// <summary>The jeepney "has" the bridge from this far before the deck (m).</summary>
+        private const float BridgeClaimMargin = 3f;
+        /// <summary>An oncoming vehicle waiting for you stops this far past the far end of the deck (m).</summary>
+        private const float BridgeHoldPast = 1.5f;
+        private float _bridgeHoldAt = -1f;
+
+        /// <summary>You got to the bridge first: the oncoming driver stops at the far end and waves you on (once per bridge).</summary>
+        private void BridgeGaveWay(Hazard h)
+        {
+            if (_bridgeHoldAt == _bridgeGaveWayAt) return;
+            _bridgeGaveWayAt = _bridgeHoldAt;
+            var t = h.transform;
+            Services.UI.Say(_rng.Chance(0.5) ? "SIGE, MAUNA KA NA!" : "DAAN NA, BOSS!", () => t.position + Vector3.up * 2.2f);
         }
 
         /// <summary>You slowed down or waited for them: thanks, score, a tip.</summary>
