@@ -168,7 +168,6 @@ namespace JeepneyRush
             _jeep.localRotation = Quaternion.Euler(0, yaw, 0);
             float spin = TerminalIntro.ExitDistance(t) / 0.44f * Mathf.Rad2Deg;
             foreach (var w in _wheels) w.localRotation = Quaternion.Euler(spin, 0, 0);
-            if (t >= TerminalIntro.FrontEnd) Services.Audio?.SetEngineLoad(0.6f);
 
             // boarding: the head of the line walks to the rear step and climbs on; the rest shuffle up
             int seated = TerminalIntro.SeatedAt(t, _seats);

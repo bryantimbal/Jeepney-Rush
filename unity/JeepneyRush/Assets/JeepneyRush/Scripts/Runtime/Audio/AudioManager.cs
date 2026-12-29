@@ -215,13 +215,13 @@ namespace JeepneyRush
             switch (to)
             {
                 case GameState.MainMenu: PlayMusic(false); StopEngine(); SetRain(0); break;
-                case GameState.Intro: PlayMusic(true); StartEngine(); SetEngineLoad(0.1f); SetRain(0); break; // idling in the terminal
+                case GameState.Intro: PlayMusic(true); StopEngine(); SilenceRevs(); SetRain(0); break; // terminal scene: no engine or revs (the honk and roof slap still play)
                 case GameState.Starting:
                 case GameState.Playing:
                     PlayMusic(true);
                     StartEngine();
                     break;
-                case GameState.Paused: _engineAudio.Pause(true); _rainSrc.Pause(); break;
+                case GameState.Paused: _engineAudio.Pause(true); SilenceRevs(); _rainSrc.Pause(); break;
                 case GameState.GameOver: StopEngine(); SetRain(0); break;
             }
             if (from == GameState.Paused && to == GameState.Playing) { _engineAudio.Pause(false); _rainSrc.UnPause(); }
@@ -309,7 +309,7 @@ namespace JeepneyRush
 
         public void StartEngine() { if (_engineAudio != null && !_engineAudio.Running) _engineAudio.Run(true); }
 
-        public void StopEngine() { if (_engineAudio != null) _engineAudio.Run(false); if (_pullSrc != null) _pullSrc.Stop(); }
+        public void StopEngine() { if (_engineAudio != null) _engineAudio.Run(false); if (_pullSrc != null) _pullSrc.Stop(); if (_revSrc != null) _revSrc.Stop(); }
 
         /// <summary>
         /// Feeds the engine: road speed (m/s) and pedals. Revs follow a 5-speed manual
@@ -331,6 +331,7 @@ namespace JeepneyRush
         /// <summary>GAS from a standstill: the recorded pull-away (falls back to the rev).</summary>
         public void PullAway()
         {
+            if (!Driving) return;
             var clip = _engineAudio != null ? _engineAudio.RecordedStart : null;
             if (clip == null || !_sfxOn || !_engineAudio.UsingRecording) { Rev(); return; } // modern: the synth revs by itself; electric: silent
             if (_pullSrc == null) _pullSrc = NewSource("PullAway", false);
@@ -361,13 +362,29 @@ namespace JeepneyRush
             _pullFade = null;
         }
 
+        /// <summary>The revs' own source (not a shared SFX voice), so pausing can cut just them.</summary>
+        private AudioSource _revSrc;
+
+        /// <summary>Revs only while actually driving (never on the pause screen or in the terminal scene).</summary>
+        private static bool Driving => Services.Game == null || Services.Game.State == GameState.Playing || Services.Game.State == GameState.Starting;
+
+        /// <summary>Cuts a rev or pull-away that is still sounding (pause, terminal scene).</summary>
+        private void SilenceRevs()
+        {
+            if (_revSrc != null) _revSrc.Stop();
+            if (_pullFade != null) { StopCoroutine(_pullFade); _pullFade = null; }
+            if (_pullSrc != null) _pullSrc.Stop();
+            _engineAudio?.Duck(0f);
+        }
+
         /// <summary>Stepping on the accelerator: the engine itself revs; a recorded rev is layered on top if provided.</summary>
         public void Rev()
         {
+            if (!Driving) return;
             if (_engineAudio != null && _engineAudio.UsingRecording && _engineAudio.RecordedRev != null && _sfxOn)
             {
-                var v = _voices[_nextVoice];
-                _nextVoice = (_nextVoice + 1) % _voices.Count;
+                if (_revSrc == null) _revSrc = NewSource("Rev", false);
+                var v = _revSrc;
                 v.pitch = 1f;
                 v.PlayOneShot(_engineAudio.RecordedRev, 0.6f * Mathf.Clamp01(_engineAudio.Volume / 0.9f)); // modern / electric jeeps are quieter
             }
