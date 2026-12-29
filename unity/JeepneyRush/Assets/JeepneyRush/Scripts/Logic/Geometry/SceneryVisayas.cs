@@ -38,8 +38,11 @@ namespace JeepneyRush.Logic.Geometry
             }
         }
 
-        /// <summary>A row of city buildings along one side, from z0 to z1.</summary>
-        private static void Blocks(MeshBuilder b, GameRandom rng, float side, float z0, float z1, float[] heights)
+        /// <summary>
+        /// A row of city buildings along one side, from z0 to z1. <paramref name="city"/> (Davao): a city that
+        /// shines at night: more windows lit, neon blade signs, fairy lights along the awnings and red lights on the roofs.
+        /// </summary>
+        private static void Blocks(MeshBuilder b, GameRandom rng, float side, float z0, float z1, float[] heights, bool city = false)
         {
             float z = z0;
             while (z < z1 - 2f)
@@ -47,10 +50,52 @@ namespace JeepneyRush.Logic.Geometry
                 float w = Math.Min(rng.Range(8f, 12f), z1 - z);
                 float h = rng.Pick(heights), d = rng.Range(9f, 13f), cx = side * (BL + 0.6f + d / 2);
                 SceneryBuilder.FacadeBox(b, "tex:facade|" + rng.Pick(SceneryBuilder.Walls), d, h, w - 0.3f, cx, SY + h / 2, z + w / 2, 6f);
-                NightKit.Windows(b, rng, side * (BL + 0.6f), side < 0, z + w / 2, w - 1.2f, SY + 4.5f, h - 5f);
+                NightKit.Windows(b, rng, side * (BL + 0.6f), side < 0, z + w / 2, w - 1.2f, SY + 4.5f, h - 5f, city ? 0.8f : 0.55f);
                 // ground-floor awning
                 b.Box("paint", rng.Pick(new[] { "#2A9D8F", "#E76F51", "#457B9D", "#F4A261", "#8D99AE" }), 1.4f, 0.08f, w - 1f, side * (BL - 0.1f), SY + 3.1f, z + w / 2, new Rot(0, 0, side * 0.12f));
+                if (city) CityLights(b, rng, side, z, w, h, d, cx);
                 z += w;
+            }
+        }
+
+        private static readonly string[] Neon = { "#FF4FA3", "#3FE0FF", "#FFE45C", "#7CFF6B", "#FF7A3D", "#B57BFF" };
+
+        /// <summary>Davao at night, on one building: a neon blade sign, fairy lights on the awning's edge, red roof lights.</summary>
+        private static void CityLights(MeshBuilder b, GameRandom rng, float side, float z, float w, float h, float d, float cx)
+        {
+            float face = side * (BL + 0.6f);
+            // a neon blade sign sticking out over the walkway (a coloured panel by day, glowing at night)
+            if (rng.Chance(0.6))
+            {
+                string c = rng.Pick(Neon);
+                float sz = z + rng.Range(1.2f, w - 1.2f), sh = rng.Range(2.2f, 3.4f), sy = SY + 4.2f + sh / 2;
+                b.Box("paint", "#2B2B2B", 0.9f, 0.08f, 0.08f, face - side * 0.45f, sy + sh / 2 - 0.1f, sz);                 // bracket
+                b.Box("paint", Palette.Shade(c, 0.55f), 0.1f, sh, 0.7f, face - side * 0.75f, sy, sz);
+                b.Box("nightglow", c, 0.14f, sh + 0.06f, 0.76f, face - side * 0.75f, sy, sz);
+            }
+            // fairy lights along the awning's front edge
+            string bulb = rng.Chance(0.5) ? "#FFE4A3" : rng.Pick(Neon);
+            for (float bz = z + 0.6f; bz < z + w - 0.6f; bz += 0.9f)
+                b.Box("nightglow", bulb, 0.09f, 0.09f, 0.09f, side * (BL - 0.78f), SY + 2.98f, bz);
+            // a lit band under the roof line, and red lights on the taller roofs
+            if (h >= 11f) b.Box("nightglow", rng.Chance(0.5) ? "#CFE8FF" : "#FFD98A", 0.06f, 0.25f, w - 0.6f, face - side * 0.04f, SY + h - 0.6f, z + w / 2);
+            if (h >= 14f) foreach (float e in Sides) b.Box("nightglow", "#FF3B30", 0.22f, 0.22f, 0.22f, cx + side * (d / 2 - 0.5f), SY + h + 0.15f, z + w / 2 + e * (w / 2 - 0.8f));
+        }
+
+        /// <summary>
+        /// Davao's skyline behind the street: taller towers further back, a dark mass by day under the haze and
+        /// a wall of lit windows at night, so the city glows beyond the first row of buildings.
+        /// </summary>
+        private static void Skyline(MeshBuilder b, GameRandom rng, float side)
+        {
+            float z = -L / 2 + rng.Range(0f, 6f);
+            while (z < L / 2 - 6f)
+            {
+                float w = rng.Range(10f, 15f), h = rng.Range(26f, 44f), x = side * (BL + rng.Range(20f, 23f)), dd = 12f; // just behind the street's first row
+                b.Box("paint", rng.Pick(new[] { "#9AA3B2", "#B9B4A8", "#8D99AE", "#A39A8C" }), dd, h, w, x, SY + h / 2, z + w / 2);
+                NightKit.WindowGrid(b, rng, x - side * dd / 2, side < 0, z + w / 2, w - 1f, SY + 4f, SY + h - 1.5f, 2.8f, 0.62f);
+                b.Box("nightglow", "#FF3B30", 0.4f, 0.4f, 0.4f, x, SY + h + 0.3f, z + w / 2);                                   // aviation light
+                z += w + rng.Range(6f, 14f);
             }
         }
 
@@ -447,9 +492,10 @@ namespace JeepneyRush.Logic.Geometry
             foreach (float side in Sides)
             {
                 if (park && side < 0) PeoplesPark(b, rng);
-                else Blocks(b, rng, side, -L / 2, L / 2, design % 2 == 0 ? new[] { 9f, 12f, 16f, 20f } : new[] { 8f, 11f, 14f });
+                else { Blocks(b, rng, side, -L / 2, L / 2, design % 2 == 0 ? new[] { 9f, 12f, 16f, 20f } : new[] { 8f, 11f, 14f }, city: true); Skyline(b, rng, side); }
                 for (int k = 0; k < 2; k++) Tree(b, rng, side * (R + 1.5f), -12f + k * 24f + rng.Range(-2f, 2f), 0.8f);
-                StreetLamp(b, side, 0f, R + 0.6f);
+                StreetLamp(b, side, -10f, R + 0.6f);                                                                            // well-lit streets: a lamp every 20 m each side
+                StreetLamp(b, side, 10f, R + 0.6f);
                 SceneryCities.Pedestrians(b, rng, side, R + 0.8f, BL - 0.6f, rng.Int(1, 3));
             }
             if (design == RouteSections.DvZoneStart) { PostSign(b, "speed_limit_sign", R + 1.4f, -4f, 1.5f, 1.9f, 1.4f); PostSign(b, "speed_limit_sign", -(R + 1.4f), -4f, 1.5f, 1.9f, 1.4f); }
@@ -478,6 +524,27 @@ namespace JeepneyRush.Logic.Geometry
                 b.Sphere("paint", rng.Pick(new[] { "#8A6A44", "#4F7731", "#CA7F3F" }), 0.5f, sx, SY + 3.6f, sz, 6, 1f, 1.2f, 1f);
             }
             for (int i = 0; i < 4; i++) Tree(b, rng, -(BL + rng.Range(6f, 26f)), rng.Range(-L / 2 + 2, L / 2 - 2), rng.Range(1f, 1.3f));
+            // the park at night: globe lamps along the paths, the dome lit from below, fairy lights in the trees
+            for (int i = 0; i < 4; i++)
+            {
+                float lx = -(BL + 3f + (i % 2) * 9f), lz = -16f + i * 10f;
+                b.Cylinder("paint", "#33353A", 0.06f, 0.08f, 3.2f, 6, lx, SY + 1.6f, lz);
+                b.Sphere("paint", "#E8E4DA", 0.28f, lx, SY + 3.35f, lz, 6);
+                b.Sphere("nightglow", "#FFF0C8", 0.31f, lx, SY + 3.35f, lz, 6);
+                NightKit.Pool(b, lx, SY + 0.03f, lz, 3.2f);
+            }
+            for (int k = 0; k < 16; k++)
+            {
+                double a = k * Math.PI * 2 / 16;
+                b.Box("nightglow", k % 2 == 0 ? "#FFE4A3" : "#3FE0FF", 0.5f, 0.3f, 0.5f, -(BL + 20f) + (float)Math.Cos(a) * 9.2f, SY + 0.2f, 2f + (float)Math.Sin(a) * 9.2f);
+            }
+            for (int t = 0; t < 3; t++)
+            {
+                float tx = -(BL + 7f + t * 7f), tz = rng.Range(-14f, 14f);
+                Tree(b, rng, tx, tz, 1.1f);
+                for (int k = 0; k < 10; k++)
+                    b.Box("nightglow", Neon[(k + t) % Neon.Length], 0.12f, 0.12f, 0.12f, tx + rng.Range(-1.6f, 1.6f), SY + rng.Range(3.2f, 5.4f), tz + rng.Range(-1.6f, 1.6f));
+            }
             b.Box("paint", "#1F4D3A", 0.1f, 0.9f, 5f, fx - 0.2f, SY + 2.2f, -8f);                                       // PEOPLE'S PARK board
             b.Box("glow", "#FFD166", 0.11f, 0.15f, 4.6f, fx - 0.21f, SY + 2.5f, -8f);
         }
@@ -499,8 +566,9 @@ namespace JeepneyRush.Logic.Geometry
                     FruitStall(b, rng, side, z + 2.4f);
                     z += rng.Range(5.6f, 7.5f);
                 }
-                Blocks(b, rng, side, -L / 2, L / 2, new[] { 6f, 8f });
+                Blocks(b, rng, side, -L / 2, L / 2, new[] { 6f, 8f }, city: true);
                 SceneryCities.Pedestrians(b, rng, side, R + 0.8f, BL - 2.4f, rng.Int(1, 3));
+                StreetLamp(b, side, side < 0 ? -10f : 10f, R + 0.6f);
             }
             if (rng.Chance(0.4)) b.Append(RouteProps.Kariton(rng.Int(0, 2)), new V3(-(BL - 1.4f), SY, rng.Range(-10f, 10f)), Rot.None, 1f);
             if (landmark)
@@ -531,6 +599,11 @@ namespace JeepneyRush.Logic.Geometry
             b.Box("paint", "#8A6A44", 1.6f, 0.8f, 3.6f, x, SY + 0.4f, z);                                               // table
             foreach (float e in Sides) foreach (float f in Sides) b.Box("paint", "#6B5034", 0.07f, 2.6f, 0.07f, x + f * 0.8f, SY + 1.3f, z + e * 1.8f);
             b.Box("paint", rng.Pick(new[] { "#2E86AB", "#E76F51", "#F4D35E", "#2A9D8F" }), 2.1f, 0.05f, 4.2f, x, SY + 2.65f, z, new Rot(0, 0, side * 0.12f)); // tarp
+            // a bare bulb hanging under the tarp: the stalls stay open into the night
+            b.Box("paint", "#2B2B2B", 0.02f, 0.5f, 0.02f, x, SY + 2.35f, z);
+            b.Sphere("paint", "#E8E4DA", 0.1f, x, SY + 2.05f, z, 5);
+            b.Sphere("nightglow", "#FFD98A", 0.13f, x, SY + 2.05f, z, 5);
+            NightKit.Pool(b, x, SY + 0.9f, z, 1.7f);
             for (int i = 0; i < 4; i++)
             {
                 float fz = z - 1.3f + i * 0.85f, fy = SY + 0.95f;

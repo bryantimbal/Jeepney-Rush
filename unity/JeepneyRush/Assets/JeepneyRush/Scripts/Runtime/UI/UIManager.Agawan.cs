@@ -26,13 +26,17 @@ namespace JeepneyRush
             return j;
         }
 
-        /// <summary>Built into the right HUD column (BuildHud), hidden until a race starts.</summary>
+        /// <summary>
+        /// Built into the HUD (BuildHud), hidden until a race starts. It sits low on the screen, centred between
+        /// the TURBO and BUSINA buttons (<see cref="PlaceRace"/>), so it never pushes the pop-ups down over the road.
+        /// </summary>
         private VisualElement BuildRace()
         {
             _race = UiKit.Box("agawan");
             _race.pickingMode = PickingMode.Ignore;
-            _race.style.width = 400;
-            _race.style.marginTop = 10;
+            _race.style.position = Position.Absolute;
+            _race.style.width = RaceWidth;
+            _race.style.left = 0; _race.style.top = 0;
             _race.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.82f);
             UiKit.Border(_race.style, 4, RaceRed, 18);
             UiKit.Pad(_race.style, 6, 14);
@@ -95,6 +99,7 @@ namespace JeepneyRush
             _raceLead.text = ahead ? "NAUUNA KA!" : "HABOL!";
             _raceLead.style.color = ahead ? RaceGreen : UiKit.Yellow;
             _raceLeft.text = $"PARA x{waiting} · {Mathf.Max(0, Mathf.RoundToInt(metresLeft))}m";
+            PlaceRace();
             // small see-through tag just above the rival's roof
             var p = rivalHead != null ? WorldToPanel(rivalHead()) : null;
             if (p.HasValue && !float.IsNaN(p.Value.x))
@@ -106,6 +111,33 @@ namespace JeepneyRush
                 _racePlate.style.top = p.Value.y - 30f;
             }
             else _racePlate.style.display = DisplayStyle.None;
+        }
+
+        private const float RaceWidth = 400f;
+
+        /// <summary>Centres the race strip between TURBO and BUSINA (on their row), narrowing it to fit the gap.</summary>
+        private void PlaceRace()
+        {
+            var hb = _hud.worldBound;
+            if (float.IsNaN(hb.width) || hb.width <= 0) return;
+            bool turbo = _boostBtn != null && _boostBtn.resolvedStyle.display == DisplayStyle.Flex && _boostBtn.worldBound.width > 0;
+            bool horn = _hornBtn != null && _hornBtn.resolvedStyle.display == DisplayStyle.Flex && _hornBtn.worldBound.width > 0;
+            float cy, w = RaceWidth;
+            if (turbo && horn)
+            {
+                var t = _boostBtn.worldBound; var h = _hornBtn.worldBound;
+                cy = (t.center.y + h.center.y) / 2f;
+                float gap = Mathf.Abs(h.center.x - t.center.x) - (t.width + h.width) / 2f - 24f;
+                w = Mathf.Clamp(gap, 300f, RaceWidth);
+            }
+            else if (horn) cy = _hornBtn.worldBound.center.y;
+            else if (turbo) cy = _boostBtn.worldBound.center.y;
+            else cy = hb.yMin + hb.height * 0.72f;
+            if (Mathf.Abs(_race.resolvedStyle.width - w) > 1f) _race.style.width = w;
+            float rh = _race.resolvedStyle.height;
+            if (float.IsNaN(rh) || rh <= 0) rh = 70f;
+            _race.style.left = (hb.width - w) / 2f;
+            _race.style.top = cy - hb.yMin - rh / 2f;
         }
 
         public void HideRace()

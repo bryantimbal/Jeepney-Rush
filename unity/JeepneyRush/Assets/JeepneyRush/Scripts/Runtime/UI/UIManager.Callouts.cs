@@ -34,8 +34,10 @@ namespace JeepneyRush
         private long _pillSince;
         private readonly Queue<Callout> _pillQueue = new Queue<Callout>();
 
-        private const float LaneGap = 8f, ChipRowHeight = 66f, PillRowHeight = 58f;
-        private const float HypeMaxHeight = 200f, HypeMinHeight = 110f, HypeDesign = 170f;
+        private const float LaneGap = 4f, ChipRowHeight = 56f, PillRowHeight = 50f;
+        private const float HypeMaxHeight = 150f, HypeMinHeight = 90f, HypeDesign = 170f;
+        /// <summary>The big callout stops this far above the horizon, so the road far ahead stays in view.</summary>
+        private const float HorizonClear = 70f;
         private const long HypeHoldMs = 1500, PillHoldMs = 1900, PillMinMs = 800;
 
         private static long NowMs => (long)(Time.realtimeSinceStartupAsDouble * 1000.0);
@@ -132,7 +134,7 @@ namespace JeepneyRush
             // the big callout ends at the horizon
             float horizon = HorizonY(pb);
             float avail = horizon - (_laneY + ChipRowHeight + PillRowHeight + (_banner != null && _banner.resolvedStyle.display == DisplayStyle.Flex ? _banner.layout.height : 0));
-            float h = Mathf.Clamp(avail, HypeMinHeight, HypeMaxHeight);
+            float h = Mathf.Clamp(avail - HorizonClear, HypeMinHeight, HypeMaxHeight);
             if (Mathf.Abs(_hypeArea.resolvedStyle.height - h) > 1f) _hypeArea.style.height = h;
         }
 
@@ -717,7 +719,7 @@ namespace JeepneyRush
             if (old != null) Animate(old, 0.15f, k => old.style.opacity = 1 - k, old.RemoveFromHierarchy);
             var (_, _, ray) = LookColors(c.Look);
             var fg = c.Look == CalloutLook.Red ? UiKit.Hex("#FF8A8A") : c.Look == CalloutLook.Green ? UiKit.Hex("#7EF0A0") : UiKit.Hex("#FFE27A");
-            var label = UiKit.Text(c.Title, 32 * TextScale, fg, true, 1.5f);
+            var label = UiKit.Text(c.Title, 28 * TextScale, fg, true, 1.5f);
             label.style.whiteSpace = WhiteSpace.Normal;
             var inner = MarkFor(c.Kind == PopKind.Good ? FloatKind.Good : c.Kind == PopKind.Bad ? FloatKind.Bad : FloatKind.Info, label);
             var pill = UiKit.Box("pill");
@@ -727,7 +729,7 @@ namespace JeepneyRush
             pill.style.alignItems = Align.Center;
             pill.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.88f);
             UiKit.Border(pill.style, 4, ray, 28);
-            UiKit.Pad(pill.style, 5, 22);
+            UiKit.Pad(pill.style, 4, 20);
             pill.Add(inner);
             _pillRow.Add(pill);
             _pillEl = pill;
