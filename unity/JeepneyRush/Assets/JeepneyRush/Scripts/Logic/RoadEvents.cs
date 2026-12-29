@@ -28,6 +28,8 @@ namespace JeepneyRush.Logic
         public const float DragonDanceShare = 0.45f;
         /// <summary>Kadayawan floats join Davao's daytime events in August (share of event rows).</summary>
         public const float KadayawanShare = 0.4f;
+        /// <summary>The rest of the year Davao still has the odd Kadayawan parade float on the road (share of daytime event rows).</summary>
+        public const float KadayawanOffSeasonShare = 0.2f;
         /// <summary>Distance ahead at which the HUD announces an event.</summary>
         public const float WarnAt = 95f;
 

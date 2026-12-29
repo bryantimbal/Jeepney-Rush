@@ -71,9 +71,13 @@ namespace JeepneyRush.Logic.Geometry
             return b.Data;
         }
 
-        /// <summary>Fiesta parade float: decorated flatbed with giant flowers, a sun and dancers.</summary>
+        /// <summary>The parade float variant that is Davao's Kadayawan float (variants below it are fiesta floats).</summary>
+        public const int KadayawanFloat = 3;
+
+        /// <summary>Fiesta parade float: decorated flatbed with giant flowers, a sun and dancers (v = <see cref="KadayawanFloat"/>: Kadayawan).</summary>
         public static MeshData ParadeFloat(int v)
         {
+            if (v == KadayawanFloat) return Kadayawan();
             var b = new MeshBuilder();
             string[] skirts = { "#E63946", "#FFD166", "#06D6A0", "#118AB2", "#F78C6B", "#9B5DE5" };
             b.Box("paint", "#2B2B2B", 2.3f, 0.5f, 7.0f, 0, 0.55f, 0);                   // chassis
@@ -109,6 +113,69 @@ namespace JeepneyRush.Logic.Geometry
             foreach (float z in new[] { -3.4f, 3.4f }) b.Box("paint", "#6B4226", 0.1f, 2.6f, 0.1f, 0, 2.3f, z);
             // dancers in festival colours
             for (int i = 0; i < 3; i++) Person(b, i * 3 + v, (i - 1) * 0.65f, 1.06f, 1.3f + (i % 2) * 0.6f, (float)Math.PI);
+            return b.Data;
+        }
+
+        /// <summary>
+        /// Davao's Kadayawan float, the harvest festival: a flatbed skirted in the red, black and gold of the
+        /// tribes' woven cloth, heaped with the season's fruit (a giant durian, pomelos, mangosteens, bananas),
+        /// a giant waling-waling orchid at the back, and dancers in tribal costume with feathered headdresses.
+        /// </summary>
+        private static MeshData Kadayawan()
+        {
+            var b = new MeshBuilder();
+            string[] weave = { "#B71C1C", "#1E1E1E", "#E0A01C", "#B71C1C", "#F1E3D3", "#1E1E1E" };
+            b.Box("paint", "#2B2B2B", 2.3f, 0.5f, 7.0f, 0, 0.55f, 0);                   // chassis
+            foreach (float z in new[] { -2.6f, 2.6f }) foreach (float x in new[] { -1.0f, 1.0f })
+                b.CylinderX("paint", "#1A1A1A", 0.42f, 0.3f, 12, x, 0.42f, z, true);
+            for (int i = 0; i < 12; i++)                                                 // the woven skirt
+            {
+                float z = -3.3f + i * 0.6f;
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    b.Box("paint", weave[i % weave.Length], 0.06f, 0.7f, 0.6f, sx * 1.2f, 0.62f, z);
+                    b.Box("paint", "#E0A01C", 0.07f, 0.08f, 0.6f, sx * 1.2f, 0.75f, z);   // a gold band through it
+                }
+            }
+            b.Box("paint", "#3F6B2A", 2.4f, 0.12f, 7.1f, 0, 1.0f, 0);                    // a stage of banana leaves
+            // the fruit heap in the middle: the giant durian on top, pomelos, mangosteens, bananas round it
+            b.Sphere("paint", "#6E9630", 0.75f, 0, 1.75f, 0.4f, 8, 1f, 0.95f, 1.15f);
+            for (int k = 0; k < 14; k++)                                                  // its spikes
+            {
+                double a = k * 2.4, e = (k % 5 - 2) * 0.45;
+                float sx = (float)(Math.Cos(a) * Math.Cos(e)), sy = (float)Math.Sin(e), sz = (float)(Math.Sin(a) * Math.Cos(e));
+                b.Box("paint", "#4F7731", 0.12f, 0.12f, 0.12f, sx * 0.76f, 1.75f + sy * 0.72f, 0.4f + sz * 0.86f, new Rot(0.6f, (float)a, 0.6f));
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                double a = i * Math.PI / 3;
+                float x = (float)Math.Cos(a) * 0.95f, z = 0.4f + (float)Math.Sin(a) * 1.2f;
+                b.Sphere("paint", i % 2 == 0 ? "#C5D86D" : "#A8C34A", 0.32f, x, 1.32f, z, 7);   // pomelos
+                b.Sphere("paint", "#4B2E5C", 0.17f, x * 0.7f, 1.22f, z + 0.35f, 6);              // mangosteens
+            }
+            foreach (float sx in new[] { -1f, 1f })                                        // banana bunches
+                for (int k = 0; k < 4; k++) b.Box("paint", "#F6D743", 0.12f, 0.12f, 0.5f, sx * 0.9f, 1.25f + k * 0.08f, -0.9f + k * 0.1f, new Rot(0.4f, sx * 0.3f, 0));
+            // the giant waling-waling orchid at the back
+            b.Box("paint", "#3F6B2A", 0.14f, 1.6f, 0.14f, 0, 1.85f, -2.6f);
+            for (int r = 0; r < 5; r++)
+            {
+                double a = r * Math.PI * 2 / 5 + 0.3;
+                b.Box("paint", r % 2 == 0 ? "#E5568E" : "#E5568E", 0.55f, 0.95f, 0.08f, (float)Math.Sin(a) * 0.55f, 2.95f + (float)Math.Cos(a) * 0.55f, -2.6f, new Rot(0, 0, -(float)a));
+            }
+            b.Sphere("paint", "#F6D743", 0.22f, 0, 2.95f, -2.52f, 7);
+            // banderitas in the woven colours
+            for (int i = 0; i < 14; i++)
+                b.Box("paint", weave[i % weave.Length], 0.02f, 0.22f, 0.22f, 0, 3.55f - (i % 2) * 0.05f, -3.2f + i * 0.48f, new Rot(0, 0, 0.785f));
+            b.Box("paint", "#444444", 0.03f, 0.03f, 6.8f, 0, 3.6f, 0);
+            foreach (float z in new[] { -3.4f, 3.4f }) b.Box("paint", "#6B4226", 0.1f, 2.6f, 0.1f, 0, 2.3f, z);
+            // dancers at the front and the back in tribal costume, feathered headdresses
+            float[][] spots = { new[] { -0.6f, 2.4f }, new[] { 0.6f, 2.4f }, new[] { -0.7f, -1.7f }, new[] { 0.7f, -1.7f } };
+            for (int i = 0; i < spots.Length; i++)
+            {
+                Person(b, 2 + i * 3, spots[i][0], 1.06f, spots[i][1], (float)Math.PI);
+                b.Box("paint", weave[i * 2 % weave.Length], 0.48f, 0.46f, 0.3f, spots[i][0], 2.12f, spots[i][1]);          // woven vest
+                for (int f = 0; f < 3; f++) b.Box("paint", f == 1 ? "#E0A01C" : "#B71C1C", 0.07f, 0.42f, 0.04f, spots[i][0] + (f - 1) * 0.12f, 2.92f, spots[i][1], new Rot(0, 0, (f - 1) * 0.35f));
+            }
             return b.Data;
         }
 

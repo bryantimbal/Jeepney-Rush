@@ -375,6 +375,7 @@ namespace JeepneyRush
             _traffic.Init(_cfg, _rng);
             _obstacles.Init(_cfg, _rng);
             _traffic.FarmTrucks = _obstacles.FarmTrucks = _env == EnvironmentKind.Nayon; // farm trucks on the barrio road
+            _traffic.KadayawanFloats = _obstacles.KadayawanFloats = _env == EnvironmentKind.Davao; // Davao's parade floats are Kadayawan floats
             _coins.Init(_cfg);
             _difficulty.Init(_cfg);
             _score.Init(_cfg);
@@ -720,7 +721,8 @@ namespace JeepneyRush
                 float z = h.transform.localPosition.z;
                 if (z <= 0f || z > RoadEvents.WarnAt) continue;
                 h.Warned = true;
-                Services.UI.Float(RoadEvents.Warning(ev.Value), UIManager.FloatKind.Info);
+                if (ev.Value == RoadEventKind.ParadeFloat && _env == EnvironmentKind.Davao) Services.UI.Float("KADAYAWAN PARADE! SUNDAN NANG DAHAN-DAHAN", UIManager.FloatKind.Info);
+                else Services.UI.Float(RoadEvents.Warning(ev.Value), UIManager.FloatKind.Info);
                 var t = h.transform;
                 string line = null;
                 switch (ev.Value)
@@ -729,7 +731,7 @@ namespace JeepneyRush
                     case RoadEventKind.Carabao: line = "HOOO! DAHAN-DAHAN, KALABAW!"; break;
                     case RoadEventKind.Construction: line = "DAHAN-DAHAN! ISANG LANE LANG!"; break;
                     case RoadEventKind.StalledJeepney: line = "PATULAK NAMAN, PARE!"; break;
-                    case RoadEventKind.ParadeFloat: line = "VIVA! FIESTA NA!"; break;
+                    case RoadEventKind.ParadeFloat: line = _env == EnvironmentKind.Davao ? "MADAYAW! KADAYAWAN NA!" : "VIVA! FIESTA NA!"; break;
                     case RoadEventKind.Pedicab: line = "PADYAK, PADYAK!"; break;
                     case RoadEventKind.Videoke: line = "KANTAHAN NA! TAGAY PA!"; break;
                     case RoadEventKind.Bayanihan: line = "ISA, DALAWA, TATLO... BUHAT!"; break;

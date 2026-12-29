@@ -22,13 +22,16 @@ namespace JeepneyRush
         public void SetRandom(GameRandom rng) => Rng = rng;
         /// <summary>Sa Aming Nayon: trucks are drawn as farm trucks (same size and behaviour).</summary>
         public bool FarmTrucks;
+        /// <summary>Davao City: parade floats are Kadayawan floats (fruit, orchids and tribal dancers).</summary>
+        public bool KadayawanFloats;
         /// <summary>The jeepney's sideways position (set every frame by the session).</summary>
         public float PlayerX;
 
         public Hazard Spawn(HazardKind kind, int lane, float unityZ, float speed, bool solid)
         {
             bool farm = FarmTrucks && kind == HazardKind.Truck;
-            int variant = Rng.Int(0, (farm ? Logic.Geometry.NayonTraffic.FarmTruckVariants : ModelLibrary.VariantCount(kind)) - 1);
+            int variant = Rng.Int(0, (farm ? Logic.Geometry.NayonTraffic.FarmTruckVariants : kind == HazardKind.ParadeFloat ? Logic.Geometry.EventBuilder.KadayawanFloat : ModelLibrary.VariantCount(kind)) - 1);
+            if (kind == HazardKind.ParadeFloat && KadayawanFloats) variant = Logic.Geometry.EventBuilder.KadayawanFloat; // (the same draw either way)
             string key = farm ? $"hz:FarmTruck:{variant}" : $"hz:{kind}:{variant}";
             var pools = Services.Pools;
             if (!pools.Has(key)) pools.Register(key, () => Hazard.Create(kind, variant, key, farm));

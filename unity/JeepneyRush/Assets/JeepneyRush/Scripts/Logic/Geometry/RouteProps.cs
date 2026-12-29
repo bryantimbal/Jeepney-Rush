@@ -326,6 +326,44 @@ namespace JeepneyRush.Logic.Geometry
             return b.Data;
         }
 
+        /// <summary>
+        /// Mount Apo, the Philippines' highest peak, above Davao City: not a lone cone like Mayon but a broad,
+        /// forested massif with a rugged twin summit and shoulders either side, the top often in cloud.
+        /// Built at backdrop scale (see MayonBackdrop with Apo set).
+        /// </summary>
+        public static MeshData MountApo(float height = 92f, float radius = 70f)
+        {
+            var b = new MeshBuilder();
+            // the main massif: broad and gently sloped, darker forest low down, grey-green rock near the top
+            float R(float t) => radius * (float)Math.Pow(1 - t, 1.15) + radius * 0.04f;
+            var bands = new (float from, float to, string col)[] { (0f, 0.45f, "#3F6B2A"), (0.45f, 0.75f, "#4E7A44"), (0.75f, 0.97f, "#77736A") };
+            foreach (var (from, to, col) in bands)
+            {
+                var prof = new List<V2>();
+                for (int i = 0; i <= 8; i++) { float t = from + (to - from) * i / 8f; prof.Add(new V2(R(t), t * height)); }
+                b.Lathe("paint", col, prof, 32, 0, -2f, 0, default, true, false, to > 0.9f);
+            }
+            // the twin summit and the long shoulders (Mount Talomo's ridge on one side)
+            b.Sphere("paint", "#77736A", height * 0.12f, -height * 0.12f, height * 0.93f, 0, 8, 1.3f, 0.7f, 1f);
+            b.Sphere("paint", "#6B6860", height * 0.1f, height * 0.14f, height * 0.9f, height * 0.04f, 8, 1.2f, 0.65f, 1f);
+            b.Sphere("paint", "#4E7A44", height * 0.5f, -height * 1.05f, height * 0.05f, 0, 10, 1.7f, 0.62f, 0.8f);
+            b.Sphere("paint", "#4A7343", height * 0.42f, height * 1.1f, 0f, -height * 0.05f, 10, 1.8f, 0.6f, 0.8f);
+            // ridges down the face
+            for (int k = 0; k < 10; k++)
+            {
+                double a = k * Math.PI * 2 / 10 + 0.15;
+                float t0 = 0.2f, t1 = 0.8f, r0 = R(t0) + 0.4f, r1 = R(t1) + 0.4f;
+                float x0 = (float)Math.Cos(a) * r0, z0 = (float)Math.Sin(a) * r0, x1 = (float)Math.Cos(a) * r1, z1 = (float)Math.Sin(a) * r1;
+                float y0 = t0 * height - 2f, y1 = t1 * height - 2f, len = (float)Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
+                float yaw = (float)Math.Atan2(x1 - x0, z1 - z0), pitch = -(float)Math.Asin((y1 - y0) / len);
+                b.Box("paint", "#4A7343", 2.2f, 0.4f, len, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, new Rot(pitch, yaw, 0));
+            }
+            // a cloud cap across the summit
+            for (int i = 0; i < 7; i++)
+                b.Sphere("paint", "#F4F6F8", height * 0.07f, height * (-0.2f + i * 0.07f), height * (0.98f + (i % 2) * 0.03f), height * 0.03f * (i % 3), 8, 1.9f, 0.5f, 1f);
+            return b.Data;
+        }
+
         /// <summary>Ash plume rising from Mayon's crater during an ashfall (dark, drifting downwind).</summary>
         public static MeshData AshPlume(float height = 80f)
         {

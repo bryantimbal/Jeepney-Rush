@@ -456,8 +456,7 @@ namespace JeepneyRush.Logic.Geometry
             if (design == RouteSections.DvZoneEnd) { PostSign(b, "speed_end_sign", R + 1.4f, -4f, 1.5f, 1.9f, 1.4f); PostSign(b, "speed_end_sign", -(R + 1.4f), -4f, 1.5f, 1.9f, 1.4f); }
             if (design == 1) PostSign(b, "durian_sign", R + 1.4f, 9f, 2.2f, 1.2f, 1.6f);
             if (rng.Chance(0.4)) VendorBuilder.Random(b, rng, EnvironmentKind.Davao, rng.Chance(0.5) ? -1f : 1f, SY, rng.Range(-L / 2 + 4, L / 2 - 4));
-            // Mount Apo behind the city now and then
-            if (design == 0 || design == 3) SceneryProvinces.Mountain(b, -rng.Range(150f, 190f), rng.Range(-L / 2, L / 2), 70f, 60f, "#6E8FB5");
+            // (Mount Apo stands on the horizon: MayonBackdrop with Apo set)
         }
 
         /// <summary>People's Park: a low fence, trees, the big white dome and the sculptures of its garden.</summary>
@@ -503,7 +502,6 @@ namespace JeepneyRush.Logic.Geometry
                 Blocks(b, rng, side, -L / 2, L / 2, new[] { 6f, 8f });
                 SceneryCities.Pedestrians(b, rng, side, R + 0.8f, BL - 2.4f, rng.Int(1, 3));
             }
-            if (design == 0) SceneryProvinces.Mountain(b, rng.Range(150f, 190f), rng.Range(-L / 2, L / 2), 70f, 60f, "#6E8FB5"); // Mount Apo
             if (rng.Chance(0.4)) b.Append(RouteProps.Kariton(rng.Int(0, 2)), new V3(-(BL - 1.4f), SY, rng.Range(-10f, 10f)), Rot.None, 1f);
             if (landmark)
             {

@@ -21,7 +21,7 @@ namespace JeepneyRush
     {
         private PabiliManager _pabili;
         private AshfallBanks _ash;
-        private MayonBackdrop _mayon;
+        private MayonBackdrop _mayon, _apo; // Mayon on the Bicol horizon, Mount Apo above Davao City
         private RouteSection _section;
         /// <summary>Speed factor from the wind (1 = none). Multiplies the target speed only.</summary>
         private float _routeSpeed = 1f;
@@ -89,7 +89,17 @@ namespace JeepneyRush
                 _mayon = new GameObject("Mayon").AddComponent<MayonBackdrop>();
                 _mayon.transform.SetParent(transform, false);
             }
-            if (_mayon != null) _mayon.Init(_camera.transform, _env == EnvironmentKind.Bicol);
+            if (_apo == null && _env == EnvironmentKind.Davao)
+            {
+                _apo = new GameObject("MountApo").AddComponent<MayonBackdrop>();
+                _apo.Apo = true;
+                _apo.transform.SetParent(transform, false);
+            }
+            // the one that goes away first (it hands the camera's far clip back), then the one that shows
+            var first = _env == EnvironmentKind.Davao ? _mayon : _apo;
+            var then = _env == EnvironmentKind.Davao ? _apo : _mayon;
+            if (first != null) first.Init(_camera.transform, false);
+            if (then != null) then.Init(_camera.transform, then == _apo ? _env == EnvironmentKind.Davao : _env == EnvironmentKind.Bicol);
             _director.Ash = AshfallBanks.Has(_env) ? new AshfallBanks(_seed, _env) : null; // same banks, its own copy
         }
 
@@ -99,7 +109,7 @@ namespace JeepneyRush
         {
             _routeSpeed = 1f;
             _brakeGrip = 1f;
-            if (_dying) { if (_mayon != null) _mayon.Tick(0f); return; }
+            if (_dying) { if (_mayon != null) _mayon.Tick(0f); if (_apo != null) _apo.Tick(0f); return; }
             float w = _score.Distance, v = Mathf.Max(0f, _speed), baseV = Mathf.Max(1f, _difficulty.BaseSpeed * _jamCap);
             bool playing = Services.Game.State == GameState.Playing;
 
@@ -126,6 +136,7 @@ namespace JeepneyRush
             }
 
             if (_mayon != null) _mayon.Tick(_ash != null ? _ash.DensityAt(w) : 0f);
+            if (_apo != null) _apo.Tick(0f);
             if (!RouteSections.Has(_env)) return;
 
             // ---- section changes: a sign on the HUD

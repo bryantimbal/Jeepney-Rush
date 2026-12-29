@@ -74,6 +74,8 @@ namespace JeepneyRush.Logic.Geometry
             yield return ("ev_balut", EventBuilder.BalutVendor(0));
             yield return ("ev_pedicab", EventBuilder.Pedicab(0));
             yield return ("ev_float", EventBuilder.ParadeFloat(0));
+            yield return ("ev_float_kadayawan", EventBuilder.ParadeFloat(EventBuilder.KadayawanFloat));
+            yield return ("mount_apo", RouteProps.MountApo()); // Davao City's backdrop (in the game, so in the palette check)
             yield return ("ev_carabao", EventBuilder.Carabao(0));
             yield return ("ev_flagman", EventBuilder.Flagman());
             yield return ("ev_stalled", EventBuilder.StalledJeepney(1));

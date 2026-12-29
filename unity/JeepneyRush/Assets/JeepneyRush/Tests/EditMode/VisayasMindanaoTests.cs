@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using JeepneyRush.Logic;
 using JeepneyRush.Logic.Geometry;
 using NUnit.Framework;
@@ -240,6 +241,67 @@ namespace JeepneyRush.Tests
             float cruise = 20f; // m/s
             Assert.AreEqual(RouteRules.ZoneCruiseKmh, cruise * RouteRules.ZoneSpeedFactor(cruise) * 3.6f, 0.01f, "eases down to just under the limit by itself");
             Assert.AreEqual(1f, RouteRules.ZoneSpeedFactor(5f), "never speeds you up");
+        }
+
+        private sealed class Sink : ISpawnSink
+        {
+            public IReadOnlyList<int> PlayerLanes { get; } = new[] { 1 };
+            public readonly List<(HazardKind kind, int lane, float z, float speed)> Hazards = new List<(HazardKind, int, float, float)>();
+            public void CollectBlockers(List<PredictBlocker> output) { }
+            public void SpawnHazard(HazardKind kind, int lane, float z, float speed, bool solid) => Hazards.Add((kind, lane, z, speed));
+            public void SpawnCoins(CoinFormation formation, int lane, int lane2, float z, int count, float spacing) { }
+            public void SpawnStop(PassengerStop stop, float z) { }
+            public void SpawnPowerUp(PowerUpKind kind, int lane, float z) { }
+            public void SpawnGem(int lane, float z) { }
+            public void SpawnParol(int lane, float z) { }
+            public void SpawnPostcard(int lane, float z) { }
+            public void SpawnPabili(PabiliStop stall, float z) { }
+            public void SpawnStation(GasStation station, float z) { }
+            public void SpawnIntersection(Intersection intersection, float z) { }
+        }
+
+        private static (SpawnDirector d, Sink sink) Drive(EnvironmentKind env, int seed, float km, bool kadayawan = false)
+        {
+            var sink = new Sink();
+            var cfg = Environments.ApplyLanes(new BalanceConfig(), env);
+            var rng = new GameRandom(seed);
+            var d = new SpawnDirector(cfg, rng, sink, new PassengerRoute(cfg, rng, StopNames.ForEnvironment(env)), env) { Kadayawan = kadayawan };
+            for (float dist = 0; dist < km * 1000f; dist += 5f) d.Update(dist, cfg.SpeedAt(dist));
+            return (d, sink);
+        }
+
+        [Test]
+        public void SamarLeyteHasABusyOncomingLaneOfTrucksBusesJeepsAndCars()
+        {
+            int sl = 0, prov = 0;
+            var kinds = new HashSet<HazardKind>();
+            foreach (int seed in new[] { 11, 23, 777 })
+            {
+                var (d, sink) = Drive(Sl, seed, 4f);
+                sl += d.OncomingPlaced;
+                foreach (var h in sink.Hazards) if (h.speed < 0f) { kinds.Add(h.kind); Assert.AreEqual(Environments.OncomingLane, h.lane, "oncoming traffic keeps to its own lane"); }
+                prov += Drive(EnvironmentKind.Provincial, seed, 4f).d.OncomingPlaced;
+            }
+            Assert.Greater(sl, prov * 1.6f, "far more oncoming traffic than an ordinary two-way road");
+            Assert.Greater(sl / 12f, 25f, "a steady stream: dozens of vehicles per kilometre-and-a-third");
+            foreach (var k in new[] { HazardKind.Truck, HazardKind.Bus, HazardKind.ParkedJeepney, HazardKind.Sedan, HazardKind.Suv })
+                Assert.Contains(k, kinds.ToList(), "oncoming " + k);
+        }
+
+        [Test]
+        public void KadayawanFloatsComeByAllYearInDavaoAndMostInAugust()
+        {
+            int off = 0, on = 0;
+            foreach (int seed in new[] { 5, 9, 31, 64 })
+            {
+                off += Drive(Dv, seed, 5f).d.EventLog.Count(e => e == RoadEventKind.ParadeFloat);
+                on += Drive(Dv, seed, 5f, kadayawan: true).d.EventLog.Count(e => e == RoadEventKind.ParadeFloat);
+            }
+            Assert.Greater(off, 0, "a parade float now and then outside August");
+            Assert.Greater(on, off, "the festival month has the most");
+            Assert.AreEqual(EventBuilder.KadayawanFloat + 0, 3);
+            var m = EventBuilder.ParadeFloat(EventBuilder.KadayawanFloat);
+            Assert.Greater(m.Positions.Count, 500, "its own model: fruit, orchid and tribal dancers");
         }
 
         [Test]

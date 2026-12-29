@@ -55,7 +55,7 @@ namespace JeepneyRush.Logic
             k == EnvironmentKind.Mountain ? 0.3f : k == EnvironmentKind.Edsa ? 1.9f : k == EnvironmentKind.Cebu ? 1.15f : k == EnvironmentKind.Baguio ? 0.8f
             : k == EnvironmentKind.Fiesta ? 1.2f : k == EnvironmentKind.Manila ? 1.3f : k == EnvironmentKind.Quiapo ? 1.25f
             : k == EnvironmentKind.Intramuros ? 0.75f : k == EnvironmentKind.Ilocos ? 0.7f : k == EnvironmentKind.Bicol ? 0.85f : k == EnvironmentKind.Nayon ? 0.5f
-            : k == EnvironmentKind.SamarLeyte ? 0.8f : k == EnvironmentKind.Davao ? 1.1f : 1f; // Nayon: a quiet barrio road
+            : k == EnvironmentKind.SamarLeyte ? 1.15f : k == EnvironmentKind.Davao ? 1.1f : 1f; // Samar-Leyte: the busy Maharlika Highway // Nayon: a quiet barrio road
         /// <summary>Chance of an extra vehicle between two rows (busy city roads: Manila streets, EDSA).</summary>
         public static float ExtraTrafficChance(EnvironmentKind k) => k == EnvironmentKind.Edsa ? 0.6f : k == EnvironmentKind.Manila ? 0.55f : 0f;
         /// <summary>Rows come closer together on the busiest city roads (never below the reaction-time gap).</summary>

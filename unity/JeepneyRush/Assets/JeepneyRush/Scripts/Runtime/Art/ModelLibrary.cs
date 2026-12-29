@@ -199,7 +199,7 @@ namespace JeepneyRush
                 case HazardKind.TahoVendor: return 3;
                 case HazardKind.BalutVendor: return 3;
                 case HazardKind.Pedicab: return 5;
-                case HazardKind.ParadeFloat: return 3;
+                case HazardKind.ParadeFloat: return EventBuilder.KadayawanFloat + 1; // 0..2 fiesta floats, 3 Davao's Kadayawan float
                 case HazardKind.Carabao: return 2;
                 case HazardKind.StalledJeepney: return 3;
                 case HazardKind.StrayDog: return 4;

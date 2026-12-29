@@ -443,7 +443,11 @@ namespace JeepneyRush.Logic
 
             bool placed = false;
             Pattern lastPattern = Pattern.Breather;
-            for (int attempt = 0; attempt < 4 && !placed; attempt++)
+            // the San Juanico Bridge: no overtaking and no stopping, so no obstacles or slow movers in your lane;
+            // the bridge carries a moving queue in your lane and a steady stream the other way instead
+            bool sanJuanico = _env == EnvironmentKind.SamarLeyte && RouteSections.NearSanJuanico(_env, rowAt, BridgeTrafficMargin);
+            if (sanJuanico) { TryBridgeQueue(z, distance, speed); _cands.Clear(); }
+            for (int attempt = 0; attempt < 4 && !placed && !sanJuanico; attempt++)
             {
                 var pattern = attempt == 3 ? Pattern.Single : PickPattern(d, rowAt);
                 lastPattern = pattern;
@@ -458,12 +462,13 @@ namespace JeepneyRush.Logic
                 foreach (var c in _cands) _sink.SpawnHazard(c.Kind, c.Lane, z + c.Dz, c.Speed, c.Solid);
             }
             else _cands.Clear();
-            if (Cursor >= _nextEventAt && rowAt > RoadEvents.FirstAt)
+            if (Cursor >= _nextEventAt && rowAt > RoadEvents.FirstAt && !sanJuanico)
             {
                 // halfway between this row and the next; a failed attempt simply waits for the next gap
                 if (TryEventRow(z - gap * 0.5f, distance, speed)) _nextEventAt = Cursor + _eventRng.Range(RoadEvents.SpacingMin, RoadEvents.SpacingMax) * RoadEvents.SpacingScale(_env);
             }
-            if (_twoWay) TryOncoming(z - gap * (_oncomingRng.Chance(0.5) ? 0.25f : 0.75f), distance, speed);
+            if (_env == EnvironmentKind.SamarLeyte) foreach (float at in SamarLeyteOncomingAt) TryOncoming(z - gap * at, distance, speed); // the highway's (and the bridge's) busy stream
+            else if (_twoWay) TryOncoming(z - gap * (_oncomingRng.Chance(0.5) ? 0.25f : 0.75f), distance, speed);
             if (_extraChance > 0 && _rowJam < 0.15f) TryExtraTraffic(z - gap * (_cityRng.Chance(0.5) ? 0.3f : 0.7f), distance, speed);
             TryRouteExtra(z - gap * (_routeRng.Chance(0.5) ? 0.4f : 0.6f), distance, speed);
             PlaceCoins(z, distance, speed, gap, placed && lastPattern == Pattern.HumpRow);
@@ -627,6 +632,46 @@ namespace JeepneyRush.Logic
 
         private static readonly HazardKind[] OncomingKinds =
             { HazardKind.Motorcycle, HazardKind.Motorcycle, HazardKind.Sedan, HazardKind.Truck, HazardKind.Bus, HazardKind.Tricycle, HazardKind.Suv };
+        /// <summary>
+        /// Samar-Leyte (the Maharlika Highway and the bridge): cargo trucks and provincial buses, cars and vans,
+        /// jeepneys going the other way, tricycles and motorbikes.
+        /// </summary>
+        private static readonly HazardKind[] HighwayOncoming =
+            { HazardKind.Truck, HazardKind.Truck, HazardKind.Truck, HazardKind.Bus, HazardKind.Bus, HazardKind.Sedan, HazardKind.Sedan, HazardKind.Suv, HazardKind.Suv,
+              HazardKind.ParkedJeepney, HazardKind.ParkedJeepney, HazardKind.Tricycle, HazardKind.Motorcycle, HazardKind.Motorcycle };
+        /// <summary>Samar-Leyte is a busy highway: a steady stream the other way, up to three vehicles between two rows (0.6 elsewhere, one).</summary>
+        public const float SamarLeyteOncomingChance = 0.9f;
+        /// <summary>Where between two rows (share of the gap) Samar-Leyte's oncoming vehicles are tried.</summary>
+        private static readonly float[] SamarLeyteOncomingAt = { 0.2f, 0.5f, 0.8f };
+        /// <summary>The bridge's own traffic starts this far before the deck and ends this far after it.</summary>
+        public const float BridgeTrafficMargin = 30f;
+        /// <summary>How often a row on the bridge carries a vehicle ahead in your lane, and how fast it goes (× your speed).</summary>
+        public const float BridgeQueueChance = 0.7f, BridgeQueueMin = 0.92f, BridgeQueueMax = 1f;
+        private static readonly (HazardKind, float)[] BridgeQueueKinds =
+            { (HazardKind.Sedan, 3f), (HazardKind.Suv, 2.5f), (HazardKind.Bus, 1.5f), (HazardKind.Truck, 1.5f), (HazardKind.Motorcycle, 1f) };
+        public int BridgeQueuePlaced { get; private set; }
+
+        /// <summary>
+        /// San Juanico: a car, van, bus or truck ahead in your lane that keeps pace with you (92–100% of your
+        /// speed), so you follow it across instead of overtaking; if you catch up you ease off, never stop.
+        /// Validated like any traffic; skipped if it can't be placed fairly.
+        /// </summary>
+        private void TryBridgeQueue(float z, float distance, float speed)
+        {
+            if (!_routeRng.Chance(BridgeQueueChance)) return;
+            var k = _routeRng.Weighted(BridgeQueueKinds);
+            float v = Math.Max(4f, speed * _routeRng.Range(BridgeQueueMin, BridgeQueueMax));
+            int lane = _cfg.laneCount - 1; // your side of the road
+            _cands.Clear();
+            _cands.Add(new Candidate { Kind = k, Lane = lane, Speed = v });
+            if (Validate(z, distance, speed))
+            {
+                _sink.SpawnHazard(k, lane, z, v, false);
+                BridgeQueuePlaced++;
+            }
+            _cands.Clear();
+        }
+
         /// <summary>Sa Aming Nayon: motorbikes, tricycles and the odd cargo truck; never a bus or a car.</summary>
         private static readonly HazardKind[] NayonOncoming =
             { HazardKind.Motorcycle, HazardKind.Motorcycle, HazardKind.Motorcycle, HazardKind.Tricycle, HazardKind.Tricycle, HazardKind.Truck };
@@ -718,8 +763,9 @@ namespace JeepneyRush.Logic
         /// <summary>Two-way road: an oncoming vehicle in the left lane between two rows, only if it stays fair.</summary>
         private void TryOncoming(float z, float distance, float speed)
         {
-            if (!_oncomingRng.Chance(OncomingChance)) return;
-            var kinds = _env == EnvironmentKind.Nayon ? NayonOncoming : OncomingKinds;
+            bool sl = _env == EnvironmentKind.SamarLeyte;
+            if (!_oncomingRng.Chance(sl ? SamarLeyteOncomingChance : OncomingChance)) return;
+            var kinds = _env == EnvironmentKind.Nayon ? NayonOncoming : sl ? HighwayOncoming : OncomingKinds;
             var k = kinds[_oncomingRng.Int(0, kinds.Length - 1)];
             if (BlindBend != null)
             {
@@ -997,7 +1043,8 @@ namespace JeepneyRush.Logic
             // Chinese New Year in Binondo: dragon dances come down the street (decided on the route stream)
             if (ChineseNewYear && RouteSections.At(_env, distance - z) == RouteSection.Binondo && _routeRng.Chance(RoadEvents.DragonDanceShare)) kind = RoadEventKind.DragonDance;
             // Kadayawan in Davao (August): the festival floats and street dancers come down the road
-            if (Kadayawan && _env == EnvironmentKind.Davao && !night && _routeRng.Chance(RoadEvents.KadayawanShare)) kind = RoadEventKind.ParadeFloat;
+            // (the festival is all of August; the rest of the year a parade float still comes by now and then)
+            if (_env == EnvironmentKind.Davao && !night && _routeRng.Chance(Kadayawan ? RoadEvents.KadayawanShare : RoadEvents.KadayawanOffSeasonShare)) kind = RoadEventKind.ParadeFloat;
             RoadEvents.Build(kind, _eventRng.Int(0, _cfg.laneCount - 1), _cfg.laneCount, _pieces);
             _cands.Clear();
             foreach (var p in _pieces)

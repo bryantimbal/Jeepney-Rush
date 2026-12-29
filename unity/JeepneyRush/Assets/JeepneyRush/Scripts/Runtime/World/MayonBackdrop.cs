@@ -14,8 +14,20 @@ namespace JeepneyRush
     /// volcanic lightning flickers in the plume (with thunder). The plume, lava and bolts use their
     /// own thin-haze materials so they read through the ash.
     /// </summary>
+    /// <remarks>
+    /// With <see cref="Apo"/> set before the first <see cref="Init"/>, it is Mount Apo on Davao City's horizon
+    /// instead: the country's highest peak, a broad green massif with its summit in cloud, ahead and to the
+    /// right of the road above the city. No plume, lava or lightning.
+    /// </remarks>
     public sealed class MayonBackdrop : MonoBehaviour
     {
+        /// <summary>Mount Apo (Davao City) instead of Mayon. Set before the first Init.</summary>
+        public bool Apo;
+        public static readonly Vector3 ApoOffset = new Vector3(30f, 0f, 248f);
+        /// <summary>Mount Apo's size: its back stays inside the same far clip as Mayon's (no longer depth range: no flicker).</summary>
+        public const float ApoHeight = 92f, ApoRadius = 70f;
+        private Vector3 Off => Apo ? ApoOffset : Offset;
+        private float H => Apo ? ApoHeight : Height;
         /// <summary>Offset from the camera (left of the road, well ahead), and the cone's size.</summary>
         public static readonly Vector3 Offset = new Vector3(-85f, 0f, 220f);
         public const float Height = 75f, Radius = 65f;
@@ -25,6 +37,7 @@ namespace JeepneyRush
         private Transform _camera, _plume;
         private Camera _cam;
         private float _defaultFar = -1f;
+        private bool _ownsFar;
         private GameObject _body, _lava;
         private readonly GameObject[] _bolts = new GameObject[2];
         private Material _mat, _plumeMat, _glowMat, _boltMat;
@@ -34,6 +47,13 @@ namespace JeepneyRush
         {
             _camera = camera;
             _cam = camera != null ? camera.GetComponent<Camera>() : null;
+            if (_body == null && Apo)
+            {
+                _body = ModelLibrary.Instantiate(ModelLibrary.Get("apo_v1", () => RouteProps.MountApo(ApoHeight, ApoRadius)), "Apo", transform, castShadows: false);
+                _mat = CreateMaterial("JR_Backdrop");
+                _glowMat = CreateMaterial("JR_BackdropGlow");
+                Assign(_body, _mat, _glowMat);
+            }
             if (_body == null)
             {
                 _body = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_v2", () => RouteProps.Mayon(Height, Radius)), "Cone", transform, castShadows: false);
@@ -68,14 +88,15 @@ namespace JeepneyRush
                 {
                     if (_defaultFar < 0f) _defaultFar = _cam.farClipPlane;
                     _cam.farClipPlane = Mathf.Max(_defaultFar, FarClip);
+                    _ownsFar = true;
                 }
-                else if (_defaultFar > 0f) _cam.farClipPlane = _defaultFar;
+                else if (_defaultFar > 0f && _ownsFar) { _cam.farClipPlane = _defaultFar; _ownsFar = false; } // only hand back what this one changed
             }
             _ash = _boltT = _boltOnT = _eruptT = 0f;
             _nextBolt = 2f;
-            _plume.gameObject.SetActive(false);
-            _lava.SetActive(false);
-            foreach (var b in _bolts) b.SetActive(false);
+            if (_plume != null) _plume.gameObject.SetActive(false);
+            if (_lava != null) _lava.SetActive(false);
+            foreach (var b in _bolts) if (b != null) b.SetActive(false);
             UpdateLook();
             Follow();
         }
@@ -100,13 +121,13 @@ namespace JeepneyRush
         /// </summary>
         public void Erupt()
         {
-            if (!gameObject.activeSelf) return;
+            if (!gameObject.activeSelf || Apo) return;
             _eruptT = 3f;
             _nextBolt = 0f;
             Services.Audio.Thunder(0.4f);
         }
 
-        private static Material CreateMaterial(string name)
+        private Material CreateMaterial(string name)
         {
             var sh = Shader.Find("JeepneyRush/Backdrop");
             if (sh == null || !sh.isSupported)
@@ -116,7 +137,7 @@ namespace JeepneyRush
             }
             var m = new Material(sh) { name = name };
             m.SetTexture("_BaseMap", MaterialLibrary.PaletteTexture);
-            m.SetFloat("_Height", Height);
+            m.SetFloat("_Height", H);
             return m;
         }
 
@@ -124,6 +145,7 @@ namespace JeepneyRush
         public void Tick(float ash)
         {
             if (!gameObject.activeSelf) return;
+            if (Apo) { UpdateLook(); Follow(); return; }
             _ash = Mathf.MoveTowards(_ash, ash > 0.02f ? 1f : 0f, Time.deltaTime * 0.5f);
             bool show = _ash > 0.01f;
             if (_plume.gameObject.activeSelf != show) _plume.gameObject.SetActive(show);
@@ -196,7 +218,8 @@ namespace JeepneyRush
         {
             if (_camera == null) return;
             var p = _camera.position;
-            transform.position = new Vector3(p.x + Offset.x, Offset.y, p.z + Offset.z);
+            var o = Off;
+            transform.position = new Vector3(p.x + o.x, o.y, p.z + o.z);
         }
     }
 }
