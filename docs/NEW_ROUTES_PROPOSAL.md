@@ -38,7 +38,7 @@ The big city of Mindanao, under Mount Apo.
 ### What the riders speak
 - **Cebu**: Cebuano (Sinugbuanong Binisaya).
 - **Davao City**: Davao Bisaya, which is Cebuano mixed with Tagalog words. People really talk this way in Davao.
-- **Samar–Leyte**: Tacloban and Samar mostly speak **Waray-Waray**, not Cebuano. Waray is a Bisayan language too, but its words differ (*diri* "here", *la* "only", *ak* "I", *maupay* "good", *alayon* "please"). Western and southern Leyte (Ormoc, Maasin) speak Cebuano. **Recommendation:** use Waray for this route, with a small share of Cebuano lines for riders from Ormoc.
+- **Samar–Leyte**: Tacloban and Samar mostly speak **Waray-Waray**, not Cebuano. Waray is a Bisayan language too, but its words differ (*diri* "here", *la* "only", *ak* "I", *maupay* "good", *alayon* "please"). Western and southern Leyte (Ormoc, Maasin) speak Cebuano. **Decision:** this route uses Waray, with a small share of Cebuano lines for riders from Ormoc.
 
 ### How it would work
 - Each route gets a dialect: `Tagalog` (default), `Cebuano`, `DavaoBisaya` or `Waray`.
