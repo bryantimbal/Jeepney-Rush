@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lays the manual-transmission mockups (manual-transmission.mjs) out on one labelled design board."""
+"""Lays mockups out on one labelled design board (BOARD selects which; default: manual transmission)."""
 import os, sys
 from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
@@ -44,6 +44,24 @@ if os.environ.get('BOARD') == 'bridge':
         ('bridge_side', 'THE RAVINE', ['~7 m drop, rocky creek below', 'Timber stringers on timber piers', 'Over 20 km/h: planks clatter, jolts', 'Rain: slippery planks, longer braking']),
     ]
     PREFIX = 'nayon_'
+if os.environ.get('BOARD') == 'samar':
+    TITLE, SUB = 'SAMAR-LEYTE: SAN JUANICO', 'Proposed route  ·  Tacloban to Samar over the longest bridge in the Philippines  ·  design mockup'
+    panels = [
+        ('sj_aerial', 'THE S-CURVE', ['2.16 km across San Juanico Strait', 'The bridge bends right, then left', 'Dozens of green islets below', 'Run starts in Tacloban, ends in Samar']),
+        ('sj_chase', 'ON THE BRIDGE', ['Two-way, one lane each direction', 'No overtaking, no stops on the span', 'Steel arch truss over the main span', 'Crossing it: +bonus, rating up']),
+        ('sj_low', 'SUNSET CROSSING', ['Golden-hour shift, bangkas below', 'Sea wind on the arch: speed cap,', 'not steering (steering unchanged)', 'Photo-mode spot for the Album']),
+        ('sj_samar', 'SAMAR SIDE', ['Coastal two-way road, coconut groves', 'PABILI stalls: binagol, moron,', 'banig mats, tinapa', 'WELCOME TO SAMAR arch sign']),
+    ]
+    PREFIX = 'nr_'
+if os.environ.get('BOARD') == 'davao':
+    TITLE, SUB = 'DAVAO CITY', 'Proposed route  ·  the big city of Mindanao, under Mount Apo  ·  design mockup'
+    panels = [
+        ('dv_city', 'CITY STREETS', ['Mount Apo over the skyline', 'Strict speed-limit zones', 'Speed-gun enforcer: over = fine', 'and a rating hit (braking only)']),
+        ('dv_fruit', 'FRUIT CAPITAL', ['Durian, pomelo, mangosteen,', 'lanzones and marang stands', 'PABILI: durian for a passenger', 'NO DURIAN INSIDE sign: rating check']),
+        ('dv_kadayawan', 'KADAYAWAN', ['August festival event', 'Street dancers and a flower float', 'Slow down and follow the parade', 'Festival bonus for patience']),
+        ('dv_park', "PEOPLE'S PARK", ['The durian-shaped dome by the road', 'I-love-Davao letters, palms', 'Davao livery jeepney', 'Landmark stop for the Album']),
+    ]
+    PREFIX = 'nr_'
 W = GAP + len(panels) * (PW + GAP); H = TOP + PH + 300
 board = Image.new('RGB', (W, H), (30, 22, 56)); d = ImageDraw.Draw(board)
 d.text((GAP, 40), TITLE, font=lucky(78), fill=GOLD, stroke_width=6, stroke_fill=INK)
