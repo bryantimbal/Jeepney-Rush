@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JeepneyRush.Logic;
+using JeepneyRush.Logic.Geometry;
 using NUnit.Framework;
 
 namespace JeepneyRush.Tests
@@ -96,6 +97,97 @@ namespace JeepneyRush.Tests
             Assert.IsFalse(RouteSections.OnSanJuanico(EnvironmentKind.Nayon, b + 500f));
             Assert.IsTrue(RouteSections.OnArch(Sl, b + RouteSections.ArchFrom + 10f));
             Assert.IsFalse(RouteSections.OnArch(Sl, b + RouteSections.ArchFrom - 10f));
+        }
+
+        [Test]
+        public void TheDeckIsLowAtTheEndsAndClimbsToTheArchWhileTheSeaStaysLevel()
+        {
+            float b = RouteSections.NextSanJuanico(0f);
+            // the abutment slices and the land are at the abutments' level (their slices are built for it)
+            for (float w = b - 300f; w < b + 40f; w += 5f) Assert.AreEqual(0f, RouteSections.DeckRise(Sl, w), 1e-4, "Leyte end at " + w);
+            for (float w = b + RouteSections.SjLength - 40f; w < b + RouteSections.SjLength + 300f; w += 5f) Assert.AreEqual(0f, RouteSections.DeckRise(Sl, w), 1e-4, "Samar end at " + w);
+            // the four arch slices are all at the top (the arch and its piers are built for the deepest water)
+            for (float w = b + RouteSections.ArchFrom; w <= b + RouteSections.ArchFrom + RouteSections.ArchLength; w += 4f)
+                Assert.AreEqual(RouteSections.DeckRiseMax, RouteSections.DeckRise(Sl, w), 1e-4, "over the arch at " + w);
+            Assert.AreEqual(0f, RouteSections.DeckRise(EnvironmentKind.Nayon, b + RouteSections.ArchFrom));
+            foreach (int seed in new[] { 1, 7, 42, 2026 })
+            {
+                var shape = new RoadShape(seed, Sl);
+                float level = shape.Height(b + 30f) - RouteSections.DeckRise(Sl, b + 30f);
+                float maxGrade = 0f;
+                for (float w = b + RouteSections.SpanFrom; w < b + RouteSections.SjLength - RouteSections.SpanFrom; w += 3f)
+                {
+                    Assert.AreEqual(level, shape.Height(w) - RouteSections.DeckRise(Sl, w), 1e-3, "the water under the deck stays level at " + w);
+                    maxGrade = Math.Max(maxGrade, Math.Abs(shape.Slope(w)));
+                }
+                Assert.Less(maxGrade, 0.065f, "a gentle climb, like a real bridge");
+                Assert.Greater(maxGrade, 0.01f, "but you see it climb");
+            }
+        }
+
+        [Test]
+        public void TheBridgeSweepsInABigSAndTheRoadNeverDriftsOff()
+        {
+            float b = RouteSections.NextSanJuanico(0f), p0 = b - RouteSections.SjFrom; // the start of the period
+            // periodic: back to the same offset and heading every period, so a long run never drifts off
+            Assert.AreEqual(RouteSections.SanJuanicoSweep(Sl, p0), RouteSections.SanJuanicoSweep(Sl, p0 + RouteSections.SjPeriod), 0.05f);
+            Assert.AreEqual(RouteSections.SanJuanicoSweep(Sl, p0 + 100f), RouteSections.SanJuanicoSweep(Sl, p0 + 5 * RouteSections.SjPeriod + 100f), 0.2f);
+            Assert.Less(Math.Abs(RouteSections.SanJuanicoSweep(Sl, p0 + RouteSections.SjPeriod - 0.01f) - RouteSections.SanJuanicoSweep(Sl, p0 + RouteSections.SjPeriod + 0.01f)), 0.02f, "continuous at the wrap");
+            // the offset is the integral of the heading
+            for (float w = p0 - 200f; w < p0 + RouteSections.SjPeriod + 200f; w += 13f)
+            {
+                float d = (RouteSections.SanJuanicoSweep(Sl, w + 0.5f) - RouteSections.SanJuanicoSweep(Sl, w - 0.5f));
+                Assert.AreEqual(RouteSections.SanJuanicoHeading(w), d, 2e-3, "heading at " + w);
+            }
+            // the big curve is on the Leyte approach, over the water; the arch is on the straight
+            Assert.Less(RouteSections.SanJuanicoHeading(b - 20f), 0f);
+            Assert.Greater(RouteSections.SanJuanicoHeading(b + 1100f), 0f);
+            Assert.AreEqual(RouteSections.SanJuanicoHeading(b + RouteSections.ArchFrom), RouteSections.SanJuanicoHeading(b + RouteSections.ArchFrom + RouteSections.ArchLength), 1e-5, "straight through the arch");
+            Assert.Greater(RouteSections.ThetaBridge + RouteSections.ThetaLand, 0.6f, "a sweeping curve (about 40°)");
+            // gentle enough that the rigid 40 m slices and the lanes stay readable
+            var shape = new RoadShape(3, Sl);
+            float maxK = 0f;
+            for (float w = b + RouteSections.SpanFrom; w < b + RouteSections.SjLength - RouteSections.SpanFrom; w += 5f) maxK = Math.Max(maxK, Math.Abs(shape.Curvature(w)));
+            Assert.Less(maxK, 1.25e-3f, "radius over 800 m on the bridge");
+            for (float w = b - 1200f; w < b + RouteSections.SjLength + 1200f; w += 5f) Assert.Less(Math.Abs(shape.RelLateral(w, 10f)), RoadShape.NearDrift(Sl), "near field stays straight at " + w);
+            Assert.AreEqual(0f, RouteSections.SanJuanicoSweep(EnvironmentKind.Cebu, b + 900f));
+        }
+
+        [Test]
+        public void TheArchSpringsBelowTheDeckAndArchesHighOverTheRoad()
+        {
+            Assert.Less(SceneryVisayas.ArchTop(0f), -5f, "the arch springs from its piers below the deck");
+            Assert.Less(SceneryVisayas.ArchBottom(0f), SceneryVisayas.ArchTop(0f));
+            Assert.Greater(SceneryVisayas.ArchBottom(0f), -RouteSections.StraitDeepest, "its piers stand above the water");
+            Assert.Greater(SceneryVisayas.ArchTop(0.5f), 18f, "and rises high above the road");
+            Assert.Greater(SceneryVisayas.ArchTop(0.5f) - SceneryVisayas.ArchBottom(0.5f), 5f, "a deep truss band");
+            Assert.Greater(SceneryVisayas.ArchBottom(0.5f), SceneryVisayas.ArchClear + 4f, "well clear of the traffic");
+        }
+
+        [Test]
+        public void TheArchLightsChangeColourAtNight()
+        {
+            var seen = new HashSet<string>();
+            for (double t = 0; t < 120; t += 0.5)
+                for (int g = 0; g < SceneryVisayas.ShowGroups; g++)
+                {
+                    SceneryVisayas.BridgeShow(g, t, out float r, out float gg, out float bl);
+                    foreach (float c in new[] { r, gg, bl }) Assert.IsTrue(c >= 0f && c <= 1.0001f, "colour in range");
+                    Assert.Greater(Math.Max(r, Math.Max(gg, bl)), 0.6f, "always bright");
+                    seen.Add((r > 0.6f ? "R" : "") + (gg > 0.6f ? "G" : "") + (bl > 0.6f ? "B" : ""));
+                }
+            Assert.GreaterOrEqual(seen.Count, 5, "many colours, not just blue: " + string.Join(",", seen));
+            // the colour changes smoothly (no flashing between frames)
+            for (double t = 0; t < 120; t += 0.1)
+            {
+                SceneryVisayas.BridgeShow(1, t, out float r0, out float g0, out float b0);
+                SceneryVisayas.BridgeShow(1, t + 1.0 / 30, out float r1, out float g1, out float b1);
+                Assert.Less(Math.Abs(r1 - r0) + Math.Abs(g1 - g0) + Math.Abs(b1 - b0), 0.12f, "smooth at " + t);
+            }
+            // the chase: the groups along the arch show different colours at once
+            SceneryVisayas.BridgeShow(0, 25, out float ra, out float ga, out float ba);
+            SceneryVisayas.BridgeShow(1, 25, out float rb, out float gb, out float bb);
+            Assert.Greater(Math.Abs(ra - rb) + Math.Abs(ga - gb) + Math.Abs(ba - bb), 0.3f);
         }
 
         [Test]

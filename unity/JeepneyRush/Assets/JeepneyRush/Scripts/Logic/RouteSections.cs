@@ -345,8 +345,75 @@ namespace JeepneyRush.Logic
         /// (the abutments); the steel arch is the four slices from <see cref="ArchFrom"/>.
         /// </summary>
         public const float SjFrom = 640f, SjLength = 2160f, SjPeriod = 3800f, SpanFrom = 16f, ArchFrom = 1600f, ArchLength = 160f;
-        /// <summary>The water of the strait lies this far below the deck.</summary>
-        public const float StraitDepth = 34f;
+        /// <summary>
+        /// The water of the strait lies this far below the deck at the abutments. Like the real bridge, the long
+        /// approach spans are low over the water and the deck climbs <see cref="DeckRiseMax"/> m to the steel arch.
+        /// </summary>
+        public const float StraitDepth = 9f;
+        public const float DeckRiseMax = 12f;
+        /// <summary>The deepest the water ever lies below the deck (under the arch).</summary>
+        public const float StraitDeepest = StraitDepth + DeckRiseMax;
+        // the climb (bridge metres): up over the middle of the approach, level over the arch, down before Samar
+        private const float RiseUpFrom = 300f, RiseUpTo = 1300f, RiseDownFrom = 1800f, RiseDownTo = 2110f;
+
+        private static float Smooth(float t) { t = Math.Max(0f, Math.Min(1f, t)); return t * t * (3f - 2f * t); }
+
+        /// <summary>
+        /// How far the deck has climbed above the abutments at <paramref name="w"/> (0 on land and in the two
+        /// abutment slices, <see cref="DeckRiseMax"/> over the arch). Added to the road's height; the water and
+        /// the ground under the bridge stay level.
+        /// </summary>
+        public static float DeckRise(EnvironmentKind env, float w)
+        {
+            float u = SanJuanicoU(env, w);
+            if (u < 0f) return 0f;
+            return DeckRiseMax * (u < RiseDownFrom ? Smooth((u - RiseUpFrom) / (RiseUpTo - RiseUpFrom)) : 1f - Smooth((u - RiseDownFrom) / (RiseDownTo - RiseDownFrom)));
+        }
+
+        // The bridge's big S: a sweeping curve over the water on the Leyte approach, and the curve back on the
+        // Samar coast. The heading turns between −ThetaLand and +ThetaBridge, so the road's sideways offset over
+        // a whole period comes back to 0 (it never drifts off over a long run). Period metres (bridge at SjFrom).
+        private const float SweepA0 = SjFrom + 30f, SweepA1 = SweepA0 + 950f, SweepB0 = SjFrom + SjLength + 30f, SweepB1 = SweepB0 + 950f;
+        private const float SweepSwing = 0.7f; // radians each curve turns (40°)
+        public const float ThetaBridge = SweepSwing * (SweepA0 + (SweepA1 - SweepA0) / 2f + (SweepB1 - SweepB0) / 2f + SjPeriod - SweepB1) / SjPeriod;
+        public const float ThetaLand = SweepSwing - ThetaBridge;
+
+        /// <summary>The road's heading (radians, relative) at period metre p of Samar-Leyte.</summary>
+        private static double SweepHeading(double p)
+        {
+            if (p < SweepA0 || p >= SweepB1) return -ThetaLand;
+            if (p < SweepA1) return -ThetaLand + SweepSwing * SmoothD((p - SweepA0) / (SweepA1 - SweepA0));
+            if (p < SweepB0) return ThetaBridge;
+            return ThetaBridge - SweepSwing * SmoothD((p - SweepB0) / (SweepB1 - SweepB0));
+        }
+        private static double SmoothD(double t) => t * t * (3 - 2 * t);
+        /// <summary>∫ smoothstep from 0 to t.</summary>
+        private static double SmoothInt(double t) => t * t * t - t * t * t * t / 2;
+
+        /// <summary>
+        /// Sideways offset (m) of the Samar-Leyte road from the big S of the San Juanico Bridge: the integral of
+        /// <see cref="SweepHeading"/> over the period, 0 at the start of every period. Rendering only (lanes stay straight).
+        /// </summary>
+        public static float SanJuanicoSweep(EnvironmentKind env, float w)
+        {
+            if (env != EnvironmentKind.SamarLeyte) return 0f;
+            double p = Mod(w + GridShift, SjPeriod); // periodic and smooth everywhere, also behind the start
+            double la = SweepA1 - SweepA0, lb = SweepB1 - SweepB0;
+            double y = -ThetaLand * Math.Min(p, SweepA0);
+            if (p <= SweepA0) return (float)y;
+            double t = Math.Min(1.0, (p - SweepA0) / la);
+            y += la * (-ThetaLand * t + SweepSwing * SmoothInt(t));
+            if (p <= SweepA1) return (float)y;
+            y += ThetaBridge * (Math.Min(p, SweepB0) - SweepA1);
+            if (p <= SweepB0) return (float)y;
+            t = Math.Min(1.0, (p - SweepB0) / lb);
+            y += lb * (ThetaBridge * t - SweepSwing * SmoothInt(t));
+            if (p <= SweepB1) return (float)y;
+            return (float)(y - ThetaLand * (p - SweepB1));
+        }
+
+        /// <summary>The heading of the S at w (radians), for tests.</summary>
+        public static float SanJuanicoHeading(float w) => (float)SweepHeading(Mod(w + GridShift, SjPeriod));
 
         /// <summary>How far into the San Juanico section <paramref name="w"/> is (−1 when not on it).</summary>
         public static float SanJuanicoU(EnvironmentKind env, float w)
@@ -426,6 +493,20 @@ namespace JeepneyRush.Logic
             return t * t * (3f - 2f * t);
         }
         public const float FlatRamp = 160f;
+
+        /// <summary>
+        /// The route's own bends fade out toward the bridge (1 = full bends, 0 = none) over <see cref="BendRamp"/> m,
+        /// longer than the hills' fade since the bends are wider: the bridge has its designed big S instead.
+        /// </summary>
+        public static float BendScale(EnvironmentKind env, float w)
+        {
+            if (env != EnvironmentKind.SamarLeyte) return 1f;
+            float b = CurrentOrNextSanJuanico(w - BendRamp - 40f);
+            float d = w < b ? b - w : w > b + SjLength ? w - b - SjLength : 0f;
+            float t = Math.Max(0f, Math.Min(1f, (d - 40f) / BendRamp));
+            return t * t * (3f - 2f * t);
+        }
+        public const float BendRamp = 420f;
 
         // ------------------------------------------------------------------ Davao City: the downtown speed-limit zone
         public const float PoblacionLength = 880f, DavaoPeriod = 1520f;

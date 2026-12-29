@@ -43,6 +43,7 @@ function mat(key) {
   if (mats[key]) return mats[key];
   // night lighting (see MaterialLibrary.SetNight): invisible by day
   if (key === 'nightglow') return (mats[key] = new THREE.MeshBasicMaterial({ map: palTex, transparent: true, opacity: night, depthWrite: false }));
+  if (key.startsWith('archglow')) return (mats[key] = new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(Number(key.slice(8)) / 3, 0.9, 0.55), transparent: true, opacity: night, depthWrite: false }));
   if (key === 'lightpool' || key === 'beam') {
     const t = loader.load(texDir + (key === 'beam' ? 'light_beam' : 'light_pool') + '.png');
     return (mats[key] = new THREE.MeshBasicMaterial({ map: t, color: '#ffdb99', transparent: true, opacity: night * 0.55, depthWrite: false }));

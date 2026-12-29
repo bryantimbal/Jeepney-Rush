@@ -291,7 +291,7 @@ namespace JeepneyRush
                 float dz = RouteSections.StraitSnap(w, RowMetres) - w;
                 if (dz != 0f) { v.z += dz; w += dz; moved = true; }
                 st.Work[i] = v + RoadCurve.Offset(st.Origin.z + v.z);
-                st.Work[i].y -= RouteSections.StraitCut(w);
+                st.Work[i].y -= RouteSections.StraitCut(w) + RouteSections.DeckRise(Environment, w); // level under the climbing deck
                 st.UvWork[i] = st.Uv[i] + st.UvPerMetre * dz;
             }
             st.Mesh.vertices = st.Work;
@@ -300,7 +300,7 @@ namespace JeepneyRush
 
         private void BuildStrait(float centre)
         {
-            const float half = 160f;
+            const float half = 260f; // wide enough for the big S and the far shores
             int rows = Mathf.CeilToInt(RoadLength / RowMetres);
             var verts = new Vector3[(rows + 1) * 2];
             var nrm = new Vector3[verts.Length];
@@ -351,7 +351,8 @@ namespace JeepneyRush
             {
                 var v = _straitBase[i];
                 var o = RoadCurve.Offset(v.z);
-                _straitWork[i] = new Vector3(v.x + o.x, o.y - RouteSections.StraitDepth, v.z + o.z);
+                float y = o.y - RouteSections.StraitDepth - RouteSections.DeckRise(Environment, RoadCurve.Distance + v.z); // level: the deck climbs, the sea does not
+                _straitWork[i] = new Vector3(v.x + o.x, y, v.z + o.z);
             }
             _straitMesh.vertices = _straitWork;
             _straitMesh.RecalculateBounds();

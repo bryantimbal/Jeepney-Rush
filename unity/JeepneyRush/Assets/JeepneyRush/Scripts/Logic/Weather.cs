@@ -293,7 +293,7 @@ namespace JeepneyRush.Logic
         private readonly float _h1, _h2, _l1, _l2, _hL1, _hL2, _lL1, _lL2;
         private readonly bool _city; // Baguio: bends only out on the highway stretches (see MountainCity)
         private readonly bool _river; // Sa Aming Nayon: the road dips down to every river spillway
-        private readonly bool _strait; // Samar-Leyte: level on the San Juanico Bridge (the water under it stays flat)
+        private readonly bool _strait; // Samar-Leyte: the San Juanico Bridge's own climb and big S (the water under it stays flat)
 
         /// <summary>Steepest grade a route may have (Baguio's city streets are famously steep).</summary>
         /// <summary>How far the road 10 m ahead may drift sideways (lanes must stay readable): the zigzag road allows a bit more.</summary>
@@ -352,8 +352,12 @@ namespace JeepneyRush.Logic
         private static float Ramp(float w) { float t = Math.Max(0, Math.Min(1, (w - 120f) / 250f)); return t * t * (3 - 2 * t); }
 
         public float Height(float w) => Ramp(w) * (_strait ? RouteSections.HillScale(EnvironmentKind.SamarLeyte, w) : 1f) * (float)(_h1 * Math.Sin(w / _hL1 + _hp) + _h2 * Math.Sin(w / _hL2 + _hp * 2))
-            - (_river ? RouteSections.SpillwayDip(EnvironmentKind.Nayon, w) : 0f);
-        public float Lateral(float w) => Ramp(w) * (_city ? 0.12f + 0.88f * MountainCity.HighwayBlend(w) : 1f) * (float)(_l1 * Math.Sin(w / _lL1 + _lp) + _l2 * Math.Sin(w / _lL2 + _lp * 3));
+            - (_river ? RouteSections.SpillwayDip(EnvironmentKind.Nayon, w) : 0f)
+            + (_strait ? RouteSections.DeckRise(EnvironmentKind.SamarLeyte, w) : 0f); // San Juanico: low approach, high over the arch
+        // San Juanico: the route's own bends fade out on the bridge, which has its designed big S instead
+        public float Lateral(float w) => Ramp(w) * (_city ? 0.12f + 0.88f * MountainCity.HighwayBlend(w) : _strait ? RouteSections.BendScale(EnvironmentKind.SamarLeyte, w) : 1f)
+            * (float)(_l1 * Math.Sin(w / _lL1 + _lp) + _l2 * Math.Sin(w / _lL2 + _lp * 3))
+            + (_strait ? RouteSections.SanJuanicoSweep(EnvironmentKind.SamarLeyte, w) : 0f);
 
         /// <summary>How sharply the road turns at <paramref name="w"/> (1/m; positive = to the right).</summary>
         public float Curvature(float w) => (Lateral(w + 2f) - 2f * Lateral(w) + Lateral(w - 2f)) / 4f;

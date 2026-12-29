@@ -366,6 +366,7 @@ namespace JeepneyRush
                 if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(_baseExposure, _baseExposure * 0.45f, k) * Mathf.Lerp(1f, 0.14f, n) * Mathf.Lerp(1f, 0.55f, ash) + flash * 1.5f);
             }
             MaterialLibrary.SetNight(Mathf.Max(n, ash * AshLights)); // ashfall: headlights and lamps come on
+            MaterialLibrary.TickBridgeShow(Time.time); // San Juanico's arch lights change colour at night
             MaterialLibrary.SetHaze(wet); // light hangs in the rainy air around headlights and lamps
             if (_cam != null && _cam.clearFlags == CameraClearFlags.SolidColor)
                 _cam.backgroundColor = RenderSettings.fogColor;

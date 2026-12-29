@@ -18,7 +18,7 @@ namespace JeepneyRush.Logic.Geometry
         private static readonly float[] Sides = { -1f, 1f };
         private static readonly string[] Leaves = { "#3F7A34", "#4F8F3A", "#2F6A2C" };
         private const float D = RouteSections.StraitDepth;
-        private const string Concrete = "#B9B4A8", ConcreteDark = "#A39A8C", Steel = "#9AA3B2", SteelDark = "#7D8590";
+        private const string Concrete = "#D3CFC6", ConcreteDark = "#B9B4A8", Steel = "#F2F4F6", SteelDark = "#D5DADF";
 
         // ------------------------------------------------------------------ shared
         private static void Tree(MeshBuilder b, GameRandom rng, float x, float z, float s)
@@ -123,68 +123,78 @@ namespace JeepneyRush.Logic.Geometry
         // ------------------------------------------------------------------ the San Juanico Bridge
         /// <summary>
         /// One 40 m slice of the San Juanico Bridge. Designs (see <see cref="RouteSections.Slot"/>):
-        /// 0 the Leyte abutment, 1 the Samar abutment, 2..5 the four slices of the steel arch truss,
-        /// 6..7 ordinary concrete spans. Slice-local z runs −20..20 (u − 20 into the slice).
+        /// 0 the Leyte abutment, 1 the Samar abutment, 2..5 the four slices of the steel arch, 6..7 ordinary
+        /// approach spans. Slice-local z runs −20..20. Like the real bridge: a white deck with white pipe railings
+        /// on a low curb and curved-arm lamps, slender piers, and the white through-arch truss that springs from
+        /// its piers below the deck, rises through it and arches high over the road, lit at night in changing colours
+        /// (<see cref="BridgeShow"/>). The deck climbs <see cref="RouteSections.DeckRiseMax"/> m from the abutments
+        /// to the arch (<see cref="RouteSections.DeckRise"/>), so the water is <see cref="RouteSections.StraitDepth"/> m
+        /// down at the ends and <see cref="RouteSections.StraitDeepest"/> m down under the arch; the approach spans'
+        /// piers reach the deepest water (the sea hides the rest of them).
         /// </summary>
         public static void SanJuanico(MeshBuilder b, GameRandom rng, int design)
         {
             float z0 = -L / 2, z1 = L / 2;
-            float wet0 = z0, wet1 = z1; // the part of the slice over the water
-            if (design == RouteSections.SjLeyteEnd) wet0 = z0 + RouteSections.SpanFrom;
-            if (design == RouteSections.SjSamarEnd) wet1 = z1 - RouteSections.SpanFrom;
+            bool arch = design >= RouteSections.SjArch && design < RouteSections.SjSlotted, end = design == RouteSections.SjLeyteEnd || design == RouteSections.SjSamarEnd;
+            float water = arch ? -RouteSections.StraitDeepest : -D; // the sea's level in this slice (unique slices only)
             const float W = BL + 0.5f; // the deck's half width: the lanes and the two walkways
 
-            // ---- the deck: a concrete slab under the road and walkways, girders beneath, parapets on top
-            b.Box("paint", Concrete, W * 2, 1.2f, z1 - z0, 0, -0.14f - 0.6f, 0);                                      // top 14 cm under the road: never fights it
-            foreach (float gx in new[] { -4.2f, 0f, 4.2f }) b.Box("paint", ConcreteDark, 1f, 1.6f, z1 - z0, gx, -1.34f - 0.8f, 0);
-            foreach (float s in Sides)
-            {
-                float px = s * (W - 0.12f);
-                b.Box("paint", "#DED5CB", 0.24f, 1.05f, z1 - z0 - 0.1f, px, SY + 0.52f, 0);                            // parapet (39.9 m: no seam fighting the next slice)
-                b.Box("paint", "#C9C2B2", 0.32f, 0.1f, z1 - z0 - 0.1f, px, SY + 1.08f, 0);                              // its cap
-                b.Box("paint", "#E6E1D3", 0.06f, 0.5f, z1 - z0 - 0.1f, s * (W + 0.03f), -0.6f, 0);                     // fascia on the slab's edge
-            }
-            // lamp posts on alternate sides
-            foreach (float s in Sides)
-            {
-                float lz = s < 0 ? -10f : 10f, lx = s * (W - 0.4f);
-                b.Cylinder("paint", "#7D8590", 0.07f, 0.1f, 7f, 6, lx, SY + 3.5f, lz);
-                b.Box("paint", "#7D8590", 1.6f, 0.08f, 0.1f, lx - s * 0.8f, SY + 7f, lz);
-                b.Box("glow", "#FFF1C1", 0.55f, 0.1f, 0.26f, lx - s * 1.5f, SY + 6.92f, lz);
-                NightKit.Pool(b, lx - s * 1.5f, SY + 0.02f, lz, 3.2f);
-            }
+            // ---- the deck: a concrete slab under the road and walkways with a white fascia, girders beneath
+            b.Box("paint", Concrete, W * 2, 1.2f, z1 - z0, 0, DeckTop - 0.6f, 0);                                     // top 35 cm under the road: never fights it on the climb
+            foreach (float gx in new[] { -4.2f, 0f, 4.2f }) b.Box("paint", ConcreteDark, 1f, 1.4f, z1 - z0, gx, DeckTop - 1.2f - 0.7f, 0);
+            foreach (float s in Sides) b.Box("paint", White, 0.08f, 0.9f, z1 - z0 - 0.1f, s * (W + 0.04f), DeckTop - 0.45f, 0);
 
-            // ---- piers: two round columns on a footing, a cap under the girders (none on the abutment's land)
-            const float pz = 0f;
+            // ---- white pipe railings on a low curb, a small light on every other post
+            foreach (float s in Sides)
+            {
+                float cx = s * (BL + 0.2f);
+                b.Box("paint", "#DED5CB", 0.4f, 0.75f, z1 - z0 - 0.1f, cx, SY - 0.02f, 0);                                // curb (reaches under the walkway on the climb)
+                b.Box("paint", White, 0.08f, 0.08f, z1 - z0 - 0.1f, cx, SY + 0.85f, 0);                                   // mid rail
+                b.Box("paint", White, 0.1f, 0.1f, z1 - z0 - 0.1f, cx, SY + 1.22f, 0);                                     // top rail
+                for (int k = 0; k < 16; k++)
+                {
+                    float pz = z0 + 1.25f + k * 2.5f;
+                    b.Box("paint", White, 0.08f, 0.92f, 0.08f, cx, SY + 0.8f, pz);
+                    if ((k & 1) == 0)
+                    {
+                        b.Box("paint", "#C9C2B2", 0.14f, 0.1f, 0.14f, cx, SY + 1.32f, pz);
+                        b.Box("nightglow", "#FFF6E0", 0.18f, 0.14f, 0.18f, cx, SY + 1.35f, pz);
+                    }
+                }
+            }
+            // curved-arm lamps on alternate sides
+            foreach (float s in Sides) CurvedLamp(b, s, s < 0 ? -10f : 10f, BL + 0.2f);
+
+            // ---- approach spans: a hammerhead cap on two slender columns that go down into the strait
             if (design >= RouteSections.SjSlotted)
             {
-                b.Box("paint", ConcreteDark, W * 2 - 1f, 1f, 2.2f, 0, -2.95f, pz);                                       // pier cap
-                foreach (float cx in new[] { -3.6f, 3.6f }) b.Cylinder("paint", Concrete, 0.9f, 0.9f, D - 2f, 8, cx, -3.4f - (D - 2f) / 2f + 0.5f, pz);
-                b.Box("paint", ConcreteDark, W * 2 - 2f, 1.2f, 3.4f, 0, -D + 0.3f, pz);                                    // footing at the waterline
+                float capY = DeckTop - 2.6f - 0.65f, colTop = capY - 0.65f, colBot = -RouteSections.StraitDeepest - 3f;
+                b.Box("paint", ConcreteDark, W * 2 - 2f, 1.3f, 2.4f, 0, capY, 0);
+                foreach (float cx in new[] { -3.4f, 3.4f }) b.Cylinder("paint", Concrete, 0.85f, 0.85f, colTop - colBot, 8, cx, (colTop + colBot) / 2f, 0);
             }
 
-            // ---- the steel arch truss of the main span: through-arch, the deck passes between its ribs
-            if (design >= RouteSections.SjArch && design < RouteSections.SjSlotted) ArchSlice(b, design - RouteSections.SjArch, W);
+            // ---- the main span's steel arch
+            if (arch) ArchSlice(b, design - RouteSections.SjArch, W, water);
 
             // ---- the abutments: the deck ends on a concrete wall, the shore slopes down into the strait
-            if (design == RouteSections.SjLeyteEnd || design == RouteSections.SjSamarEnd)
+            if (end)
             {
                 float e = design == RouteSections.SjLeyteEnd ? -1f : 1f;              // −1: land is behind (−z)
-                float edge = e < 0 ? wet0 : wet1;
-                const float wide = 120f, run = 26f;
-                float ang = (float)Math.Atan2(D + 3f, run), len = (float)Math.Sqrt((D + 3f) * (D + 3f) + run * run), th = 4f;
-                float mz = edge - e * run / 2, my = -(D + 3f) / 2 - 0.05f;
+                float edge = e < 0 ? z0 + RouteSections.SpanFrom : z1 - RouteSections.SpanFrom;
+                const float wide = 120f, run = 20f;
+                float drop = D + 3f;
+                float ang = (float)Math.Atan2(drop, run), len = (float)Math.Sqrt(drop * drop + run * run), th = 4f;
+                float mz = edge - e * run / 2, my = -drop / 2 - 0.05f;
                 float a = e < 0 ? ang : -ang;
                 var n = new Rot(a, 0, 0).Apply(new V3(0, 1, 0));
                 b.Box("paint", "#6E8F5E", wide * 2, th, len, 0, my - n.Y * th / 2, mz - n.Z * th / 2, new Rot(a, 0, 0));        // the grassy shore
-                b.Box("paint", "#A59A86", wide * 2, 0.4f, 7f, 0, -D + 0.15f, edge - e * (run * (D - 1f) / (D + 3f)));         // rocks at the waterline
-                b.Box("paint", Concrete, W * 2 + 2f, D + 2f, 1.6f, 0, -0.16f - (D + 2f) / 2, edge - e * 0.4f);                  // abutment wall
-                // trees on the shore beside the bridge, and the welcome sign on the land end
-                for (int i = 0; i < 8; i++)
+                b.Box("paint", "#A59A86", wide * 2, 0.4f, 6f, 0, -D + 0.15f, edge - e * (run * (D - 1f) / drop));               // rocks at the waterline
+                b.Box("paint", Concrete, W * 2 + 2f, D + 2f, 1.6f, 0, DeckTop - (D + 2f) / 2, edge - e * 0.4f);                 // abutment wall
+                for (int i = 0; i < 10; i++)
                 {
-                    float x = (i % 2 == 0 ? -1f : 1f) * rng.Range(W + 6f, 50f), t = rng.Range(0.05f, 0.35f);
-                    float tz = edge - e * run * t, ty = -(D + 3f) * t;
-                    if (rng.Chance(0.5)) SceneryProvinces.CoconutTree(b, rng, x, ty - SY, tz, rng.Range(6f, 9f));
+                    float x = (i % 2 == 0 ? -1f : 1f) * rng.Range(W + 6f, 60f), t = rng.Range(0.05f, 0.4f);
+                    float tz = edge - e * run * t, ty = -drop * t;
+                    if (rng.Chance(0.6)) SceneryProvinces.CoconutTree(b, rng, x, ty - SY, tz, rng.Range(6f, 9f));
                     else b.Sphere("paint", Leaves[rng.Int(0, 2)], rng.Range(1f, 1.8f), x, ty + 0.4f, tz, 6, 1.3f, 0.8f, 1.2f);
                 }
                 if (e < 0)
@@ -194,66 +204,169 @@ namespace JeepneyRush.Logic.Geometry
                 }
             }
 
-            // ---- out on the strait: islets and a fishing bangka or two (on the water, away from the bridge)
-            if (design >= RouteSections.SjSlotted || design == RouteSections.SjSamarEnd)
+            // ---- out on the strait (where the sea's level is known): palm islets, fishing bangkas, green hills far off
+            if (end || arch)
             {
                 foreach (float s in Sides)
                 {
-                    if (rng.Chance(0.5))
+                    if (rng.Chance(0.6))
                     {
-                        float ix = s * rng.Range(55f, 110f), iz = rng.Range(-L / 2, L / 2), ir = rng.Range(6f, 14f);
-                        b.Sphere("paint", "#4E7D3A", ir, ix, -D - ir * 0.25f, iz, 7, 1.3f, 0.6f, 1.1f);
-                        for (int k = 0; k < 2; k++) SceneryProvinces.CoconutTree(b, rng, ix + rng.Range(-ir * 0.5f, ir * 0.5f), -D + ir * 0.2f, iz + rng.Range(-ir * 0.4f, ir * 0.4f), rng.Range(5f, 7f));
+                        float ix = s * rng.Range(45f, 110f), iz = rng.Range(-L / 2, L / 2), ir = rng.Range(7f, 15f);
+                        b.Sphere("paint", "#4E7D3A", ir, ix, water - ir * 0.25f, iz, 7, 1.3f, 0.6f, 1.1f);
+                        for (int k = 0; k < 3; k++) SceneryProvinces.CoconutTree(b, rng, ix + rng.Range(-ir * 0.5f, ir * 0.5f), water + ir * 0.2f, iz + rng.Range(-ir * 0.4f, ir * 0.4f), rng.Range(5f, 7f));
                     }
-                    if (rng.Chance(0.35))
+                    if (rng.Chance(0.4))
                     {
-                        b.Push(new V3(0, -D, 0), Rot.None);
+                        b.Push(new V3(0, water, 0), Rot.None);
                         SceneryProvinces.Bangka(b, rng, s * rng.Range(18f, 45f), rng.Range(-L / 2 + 4f, L / 2 - 4f), rng.Range(0f, 6.28f));
                         b.Pop();
                     }
+                    // the green hills of Leyte and Samar across the water
+                    float hr = rng.Range(38f, 60f);
+                    b.Sphere("paint", rng.Chance(0.5) ? "#4E7D3A" : "#5B8C45", hr, s * rng.Range(170f, 230f), water - hr * 0.15f, rng.Range(-L / 2, L / 2), 8, 1.4f, 0.5f, 1f);
                 }
             }
         }
 
-        /// <summary>Height of the arch's top chord above the deck, t = 0..1 along the 160 m main span.</summary>
-        public static float ArchHeight(float t) => 4f * ArchRise * t * (1f - t);
-        public const float ArchRise = 21f;
+        private const float DeckTop = -0.35f;
+        private const string White = "#EEF1F3";
 
-        private static void ArchSlice(MeshBuilder b, int a, float w)
+        /// <summary>A tall lamp post with a curved arm reaching over the road.</summary>
+        private static void CurvedLamp(MeshBuilder b, float side, float z, float x)
+        {
+            float px = side * x, top = SY + 8.2f;
+            b.Cylinder("paint", "#AEB4BB", 0.08f, 0.13f, 8.2f, 6, px, SY + 4.1f, z);
+            var p0 = new V3(px, top, z);
+            var p1 = new V3(px - side * 0.7f, top + 0.55f, z);
+            var p2 = new V3(px - side * 1.7f, top + 0.6f, z);
+            var p3 = new V3(px - side * 2.4f, top + 0.35f, z);
+            Member(b, "#AEB4BB", 0.1f, p0, p1); Member(b, "#AEB4BB", 0.1f, p1, p2); Member(b, "#AEB4BB", 0.1f, p2, p3);
+            b.Box("glow", "#FFF1C1", 0.6f, 0.12f, 0.28f, px - side * 2.5f, top + 0.27f, z);
+            NightKit.Pool(b, px - side * 2.5f, SY + 0.02f, z, 3.4f);
+        }
+
+        // the arch, in metres above the road (the deck's top) along the 160 m main span, t = 0..1
+        public const float ArchSpring = -14f, ArchTopPeak = 22f, ArchBottomPeak = 14f;
+        /// <summary>Height of the arch's upper chord at t: from its pier 11 m below the deck to 22 m above the road.</summary>
+        public static float ArchTop(float t) => ArchSpring + 3f + (ArchTopPeak - ArchSpring - 3f) * 4f * t * (1f - t);
+        /// <summary>Height of the arch's lower chord at t: from its pier 14 m below the deck to 14 m above the road.</summary>
+        public static float ArchBottom(float t) => ArchSpring + (ArchBottomPeak - ArchSpring) * 4f * t * (1f - t);
+        /// <summary>Overhead bracing only where the lower chord is this high over the road (well above any truck).</summary>
+        public const float ArchClear = 6.5f;
+        /// <summary>The number of light groups along the arch (each changes colour on its own: <see cref="BridgeShow"/>).</summary>
+        public const int ShowGroups = 3;
+
+        private static void ArchSlice(MeshBuilder b, int a, float w, float water)
         {
             float span = RouteSections.ArchLength;
-            float X = w + 0.45f; // the ribs stand just outside the parapets
-            const float step = 5f;
-            for (float z = -L / 2; z < L / 2 - 0.01f; z += step)
+            float X = w + 0.7f; // the ribs stand just outside the deck
+            const float step = 4f;
+            for (int k = 0; k < 10; k++)
             {
-                float u0 = a * L + z + L / 2, u1 = u0 + step;
-                float h0 = ArchHeight(u0 / span), h1 = ArchHeight(u1 / span);
+                float z = -L / 2 + k * step;
+                float u0 = a * L + k * step, u1 = u0 + step;
+                float t0 = u0 / span, t1 = u1 / span;
+                float T0 = ArchTop(t0), T1 = ArchTop(t1), B0 = ArchBottom(t0), B1 = ArchBottom(t1);
+                int panel = a * 10 + k;
+                string glow = "archglow" + (panel / 2 % ShowGroups);
                 foreach (float s in Sides)
                 {
                     float x = s * X;
-                    Member(b, Steel, 0.55f, new V3(x, SY + h0, z), new V3(x, SY + h1, z + step));                         // top chord
-                    Member(b, SteelDark, 0.45f, new V3(x, SY + 0.2f, z), new V3(x, SY + 0.2f, z + step));                  // bottom chord at deck level
-                    if (h0 > 0.8f) Member(b, Steel, 0.22f, new V3(x, SY + 0.2f, z), new V3(x, SY + h0, z));                // vertical
-                    if (h1 > 0.8f) Member(b, Steel, 0.16f, new V3(x, SY + 0.2f, z), new V3(x, SY + h1, z + step));         // diagonal
+                    var pT0 = new V3(x, T0, z); var pT1 = new V3(x, T1, z + step);
+                    var pB0 = new V3(x, B0, z); var pB1 = new V3(x, B1, z + step);
+                    bool up = (panel & 1) == 0;
+                    Member(b, Steel, 0.75f, pT0, pT1);                                                                          // upper chord
+                    Member(b, Steel, 0.65f, pB0, pB1);                                                                          // lower chord
+                    Member(b, SteelDark, 0.3f, pB0, pT0);                                                                       // vertical
+                    Member(b, Steel, 0.28f, up ? pB0 : pT0, up ? pT1 : pB1);                                                    // zigzag diagonal
+                    // the lights: a skin a little bigger than the steel, see-through by day, glowing at night
+                    Member(b, "#FFFFFF", 0.85f, pT0, pT1, glow);
+                    Member(b, "#FFFFFF", 0.75f, pB0, pB1, glow);
+                    Member(b, "#FFFFFF", 0.36f, up ? pB0 : pT0, up ? pT1 : pB1, glow);
+                    // hangers down to the deck where the arch is above it, posts up to the deck where it is below
+                    if ((k & 1) == 0)
+                    {
+                        if (B0 > 0.8f) Member(b, SteelDark, 0.14f, new V3(x, B0, z), new V3(s * (w + 0.1f), DeckTop - 0.3f, z));
+                        else if (T0 < DeckTop - 1.8f) Member(b, SteelDark, 0.4f, new V3(x, T0, z), new V3(x, DeckTop - 0.6f, z));
+                    }
                 }
-                // overhead bracing across the road, only where it is well above the traffic
-                float hm = Math.Min(h0, h1);
-                if (hm > 8f)
+                // overhead bracing between the ribs, only where it is well above the traffic
+                float bm = Math.Min(B0, B1);
+                if (bm > ArchClear)
                 {
-                    Member(b, SteelDark, 0.3f, new V3(-X, SY + hm, z), new V3(X, SY + hm, z));
-                    if (((int)(z / step) & 1) == 0) Member(b, SteelDark, 0.18f, new V3(-X, SY + hm, z), new V3(X, SY + Math.Min(h1, hm), z + step));
+                    Member(b, SteelDark, 0.4f, new V3(-X, T0, z), new V3(X, T0, z));
+                    Member(b, SteelDark, 0.32f, new V3(-X, B0, z), new V3(X, B0, z));
+                    bool l = (panel & 1) == 0;
+                    Member(b, Steel, 0.24f, new V3(l ? -X : X, T0, z), new V3(l ? X : -X, T1, z + step));
                 }
+                // where the ribs pass the deck: a cross beam under the deck ties them together
+                if (B0 < DeckTop - 1.5f && T0 > DeckTop - 1.5f) Member(b, SteelDark, 0.5f, new V3(-X, DeckTop - 1.6f, z), new V3(X, DeckTop - 1.6f, z));
+            }
+            // the two main piers the arch springs from, standing in the strait
+            if (a == 0 || a == 3)
+            {
+                float pz = a == 0 ? -L / 2 + 1.8f : L / 2 - 1.8f, top = ArchSpring - 0.2f, bot = water - 4f;
+                b.Box("paint", Concrete, X * 2 + 3f, top - bot, 3.6f, 0, (top + bot) / 2f, pz);
+                b.Box("paint", ConcreteDark, X * 2 + 4f, 1f, 4.6f, 0, top - 0.5f, pz);
+                b.Box("paint", ConcreteDark, X * 2 + 5f, 1.2f, 5.6f, 0, water + 0.4f, pz);                              // the footing at the waterline
             }
         }
 
-        /// <summary>A square steel member from p to q.</summary>
-        private static void Member(MeshBuilder b, string color, float t, V3 p, V3 q)
+        /// <summary>
+        /// The San Juanico Bridge's night lights: the arch changes colour, like the real bridge's light show.
+        /// A 60 s programme of three looks that cross-fade: the whole arch slowly through the rainbow, colours
+        /// chasing along the arch, and a soft blue-violet-white pulse. RGB 0..1 for light group 0..<see cref="ShowGroups"/>−1.
+        /// </summary>
+        public static void BridgeShow(int group, double time, out float r, out float g, out float bl)
+        {
+            double cycle = 60.0, phase = (time % cycle + cycle) % cycle, part = cycle / 3.0;
+            int look = (int)(phase / part);
+            double into = phase - look * part, fade = 2.5;
+            Look(look, group, time, out float r0, out float g0, out float b0);
+            Look((look + 1) % 3, group, time, out float r1, out float g1, out float b1);
+            float f = (float)Math.Max(0.0, Math.Min(1.0, (into - (part - fade)) / fade));
+            f = f * f * (3f - 2f * f);
+            r = r0 + (r1 - r0) * f; g = g0 + (g1 - g0) * f; bl = b0 + (b1 - b0) * f;
+        }
+
+        private static void Look(int look, int group, double time, out float r, out float g, out float b)
+        {
+            switch (look)
+            {
+                case 0: Hsv(time / 20.0, 0.85, 1.0, out r, out g, out b); break;                                       // the whole arch through the rainbow
+                case 1: Hsv(time / 6.0 + (double)group / ShowGroups, 0.9, 1.0, out r, out g, out b); break;            // colours chasing along it
+                default:
+                    double p = Math.Sin(time * 1.6 + group * 2.1) * 0.5 + 0.5;
+                    Hsv(0.6 + 0.12 * Math.Sin(time * 0.5 + group), 0.25 + 0.6 * p, 1.0, out r, out g, out b); break;  // blue, violet and white
+            }
+        }
+
+        private static void Hsv(double h, double s, double v, out float r, out float g, out float b)
+        {
+            h = (h % 1.0 + 1.0) % 1.0 * 6.0;
+            int i = (int)Math.Floor(h) % 6; double f = h - Math.Floor(h);
+            double p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+            double rr, gg, bb;
+            switch (i)
+            {
+                case 0: rr = v; gg = t; bb = p; break;
+                case 1: rr = q; gg = v; bb = p; break;
+                case 2: rr = p; gg = v; bb = t; break;
+                case 3: rr = p; gg = q; bb = v; break;
+                case 4: rr = t; gg = p; bb = v; break;
+                default: rr = v; gg = p; bb = q; break;
+            }
+            r = (float)rr; g = (float)gg; b = (float)bb;
+        }
+
+        /// <summary>A square member from p to q (material key "paint" unless given).</summary>
+        private static void Member(MeshBuilder b, string color, float t, V3 p, V3 q, string key = null)
         {
             float dx = q.X - p.X, dy = q.Y - p.Y, dz = q.Z - p.Z;
             float len = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
             if (len < 0.01f) return;
             float yaw = (float)Math.Atan2(dx, dz), pitch = -(float)Math.Asin(dy / len);
-            b.Box("paint", color, t, t, len, (p.X + q.X) / 2, (p.Y + q.Y) / 2, (p.Z + q.Z) / 2, new Rot(pitch, yaw, 0));
+            b.Box(key ?? "paint", color, t, t, len, (p.X + q.X) / 2, (p.Y + q.Y) / 2, (p.Z + q.Z) / 2, new Rot(pitch, yaw, 0));
         }
 
         // ------------------------------------------------------------------ Samar: the coast at Basey

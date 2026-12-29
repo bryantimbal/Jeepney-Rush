@@ -137,7 +137,11 @@ namespace JeepneyRush
                 case "beam": m = Unlit(LoadTexture("light_beam"), new Color(1f, 0.95f, 0.8f, _night * 0.6f), true); break;     // headlight beam
                 case "haze": m = Additive(Unlit(pal, new Color(1f, 1f, 1f, HazeAlpha), true)); break;                         // light in rainy air
                 default:
-                    if (key.StartsWith("utexa:")) // self-lit texture with see-through parts (gauge needle, rounded labels)
+                    if (key.StartsWith("archglow")) // San Juanico's arch lights: invisible by day, changing colour at night (TickBridgeShow)
+                    {
+                        m = Unlit(pal, new Color(1f, 1f, 1f, _night), true);
+                    }
+                    else if (key.StartsWith("utexa:")) // self-lit texture with see-through parts (gauge needle, rounded labels)
                     {
                         // "utexa:name#part": its own material (own alpha/offset) on the same texture
                         string n = key.Substring(6); int hash = n.IndexOf('#'); if (hash >= 0) n = n.Substring(0, hash);
@@ -202,6 +206,20 @@ namespace JeepneyRush
         }
 
         public static float Night => _night;
+
+        /// <summary>
+        /// Colours the San Juanico arch lights for this moment of the light show (only once a bridge has been
+        /// built, so other routes pay nothing). Their alpha follows the night like the other night lights.
+        /// </summary>
+        public static void TickBridgeShow(double time)
+        {
+            for (int g = 0; g < SceneryVisayas.ShowGroups; g++)
+            {
+                if (!Cache.TryGetValue("archglow" + g, out var m) || m == null) continue;
+                SceneryVisayas.BridgeShow(g, time, out float r, out float gg, out float b);
+                SetColor(m, new Color(r, gg, b, _night));
+            }
+        }
 
         /// <summary>Sets the tint (incl. alpha) of a cached material (windshield rain, fades).</summary>
         public static void SetTint(string key, Color c)

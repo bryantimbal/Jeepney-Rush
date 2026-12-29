@@ -32,6 +32,10 @@ function mat(key) {
   if (key === 'glass') return mats[key] = new THREE.MeshStandardMaterial({ map: palTex, transparent: true, opacity: mode === 'driver' ? 0.06 : 0.85, roughness: 0.05 });
   if (key === 'haze') return mats[key] = new THREE.MeshBasicMaterial({ map: palTex, transparent: true, opacity: night && rain ? 0.4 : 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   if (key === 'nightglow') return mats[key] = new THREE.MeshBasicMaterial({ map: palTex, transparent: true, opacity: night ? 1 : 0 });
+  if (key.startsWith('archglow')) { // San Juanico arch lights (SceneryVisayas.BridgeShow): group colour at night, ?show=seconds picks the moment
+    const g = Number(key.slice(8)), t = Number(q.get('show') || 25), hue = ((t / 6 + g / 3) % 1 + 1) % 1;
+    return mats[key] = new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(hue, 0.9, 0.55), transparent: true, opacity: night ? 1 : 0, depthWrite: false });
+  }
   if (key === 'lightpool' || key === 'beam') {
     const m = new THREE.MeshBasicMaterial({ color: '#ffdb99', transparent: true, opacity: night ? (key === 'beam' ? 0.5 : 0.9) : 0, depthWrite: false, blending: THREE.AdditiveBlending });
     tex(key === 'beam' ? 'light_beam' : 'light_pool').then(t => { m.map = t; m.needsUpdate = true; }); return mats[key] = m;
