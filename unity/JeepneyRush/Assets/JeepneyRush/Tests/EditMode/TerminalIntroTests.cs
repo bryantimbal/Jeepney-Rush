@@ -161,5 +161,93 @@ namespace JeepneyRush.Tests
             Assert.AreEqual("5 UPUAN", TerminalIntro.CardDetails(null, "Pilipinas", null, 5));
             StringAssert.Contains(TerminalIntro.For(EnvironmentKind.Manila).Destination + "!", TerminalIntro.BarkerCall(TerminalIntro.For(EnvironmentKind.Manila)));
         }
-    }
+    
+        /// <summary>A stall's footprint on the lot, its awning and stools included.</summary>
+        private static (float x0, float z0, float x1, float z1) Footprint(Stall st)
+        {
+            float hw = TerminalIntro.StallWidth / 2f, d = TerminalIntro.StallDepth / 2f;
+            var a = TerminalIntro.StallPoint(st, -hw, -d);
+            var c = TerminalIntro.StallPoint(st, hw, d + 1.0f);
+            return (Math.Min(a.X, c.X), Math.Min(a.Z, c.Z), Math.Max(a.X, c.X), Math.Max(a.Z, c.Z));
+        }
+
+        private static bool Inside((float x0, float z0, float x1, float z1) r, float x, float z, float pad) =>
+            x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
+
+        [Test]
+        public void StallsLineTheWallsAndKeepTheMiddleClear()
+        {
+            foreach (var env in Routes)
+            {
+                var spec = TerminalIntro.For(env);
+                var stalls = TerminalIntro.StallsFor(spec);
+                Assert.That(stalls.Any(x => x.Kind == StallKind.Food) && stalls.Any(x => x.Kind == StallKind.Pasalubong), $"{env}: food and pasalubong");
+                for (int i = 0; i < stalls.Length; i++)
+                {
+                    var st = stalls[i];
+                    var f = Footprint(st);
+                    string who = $"{env} {st.Name}";
+                    foreach (char ch in st.Name) Assert.That(StrokeFont.CanDraw(ch), $"{who}: '{ch}' can be painted");
+                    // backs onto a wall: the side, the back or the front
+                    float hw = TerminalIntro.WallHalfWidth;
+                    bool onWall = Math.Abs(Math.Abs(st.X) - (hw - TerminalIntro.StallInset)) < 0.01f
+                               || Math.Abs(st.Z - (TerminalIntro.WallBackZ + TerminalIntro.StallInset)) < 0.01f
+                               || Math.Abs(st.Z - (TerminalIntro.GateZ - TerminalIntro.StallInset)) < 0.01f;
+                    Assert.That(onWall, $"{who}: along a wall");
+                    // its back faces the wall it stands by (the counter faces the lot)
+                    var outward = TerminalIntro.StallPoint(st, 0, 1f);
+                    Assert.Less(Math.Abs(outward.X), Math.Abs(st.X) + 0.01f, $"{who}: faces in");
+                    Assert.Less(Math.Abs(outward.Z - (TerminalIntro.WallBackZ + TerminalIntro.GateZ) / 2f), Math.Abs(st.Z - (TerminalIntro.WallBackZ + TerminalIntro.GateZ) / 2f) + 0.01f, $"{who}: faces in");
+                    // inside the walls
+                    Assert.That(f.x0 > -hw && f.x1 < hw && f.z0 > TerminalIntro.WallBackZ && f.z1 < TerminalIntro.GateZ, $"{who}: inside the walls");
+                    // never on another stall
+                    for (int j = i + 1; j < stalls.Length; j++)
+                    {
+                        var g = Footprint(stalls[j]);
+                        bool overlap = f.x0 < g.x1 && g.x0 < f.x1 && f.z0 < g.z1 && g.z0 < f.z1;
+                        Assert.IsFalse(overlap, $"{who} overlaps {stalls[j].Name}");
+                    }
+                    // clear of the gate, the shed, the bays, the booth and the line
+                    Assert.IsFalse(f.x0 < TerminalIntro.GateHalfWidth + 1f && f.x1 > -TerminalIntro.GateHalfWidth - 1f && f.z1 > TerminalIntro.GateZ - 6f, $"{who}: clear of the gate");
+                    Assert.IsFalse(f.x0 < 8.5f && f.x1 > 1.4f && f.z0 < 1.5f && f.z1 > -23f, $"{who}: clear of the shed");
+                    Assert.IsFalse(f.x0 < 11.5f && f.x1 > 7.7f && f.z0 < 11f && f.z1 > 7f, $"{who}: clear of the dispatcher's booth");
+                    foreach (float bx in new[] { 0f }.Concat(TerminalIntro.OtherBaysX))
+                        Assert.IsFalse(f.x0 < bx + TerminalIntro.BayWidth / 2f && f.x1 > bx - TerminalIntro.BayWidth / 2f && f.z0 < 6f && f.z1 > -8f, $"{who}: clear of the bays");
+                    for (int k = 0; k < TerminalIntro.QueueLength(16); k++)
+                    {
+                        var q = TerminalIntro.QueueSlot(k);
+                        Assert.IsFalse(Inside(f, q.X, q.Z, 0.6f), $"{who}: clear of the line");
+                    }
+                    // the jeepney's way out and the camera never pass through it
+                    for (float t = 0; t < TerminalIntro.Duration; t += 0.05f)
+                    {
+                        var (j, _) = TerminalIntro.JeepneyAt(t);
+                        Assert.IsFalse(Inside(f, j.X, j.Z, 4f), $"{who}: clear of the jeepney at t={t}");
+                        var c = TerminalIntro.CameraAt(t);
+                        if (c.Pos.Y < 4f) Assert.IsFalse(Inside(f, c.Pos.X, c.Pos.Z, 0.8f), $"{who}: clear of the camera at t={t}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void StallsBuildForEveryRouteWithinBudget()
+        {
+            foreach (var env in Routes)
+            {
+                var m = TerminalBuilder.BuildStalls(env);
+                Assert.Greater(m.Positions.Count, 1000, env.ToString());
+                Assert.Less(m.Positions.Count, 45000, $"{env}: within the terminal budget");
+            }
+        }
+
+        [Test]
+        public void EachRouteSellsItsOwnPasalubong()
+        {
+            Assert.Contains("PILI NUTS", TerminalIntro.PasalubongOf(EnvironmentKind.Bicol));
+            Assert.Contains("UBE JAM", TerminalIntro.PasalubongOf(EnvironmentKind.Baguio));
+            Assert.Contains("DRIED MANGO", TerminalIntro.PasalubongOf(EnvironmentKind.Cebu));
+            Assert.Contains("BAGNET", TerminalIntro.PasalubongOf(EnvironmentKind.Ilocos));
+        }
+}
 }

@@ -32,7 +32,12 @@ namespace JeepneyRush
         private readonly List<Transform> _wheels = new List<Transform>();
         private readonly List<GameObject> _seated = new List<GameObject>();
         private readonly List<Transform> _line = new List<Transform>();
-        private float _t, _skipT = -1f;
+        private float _t, _skipT = -1f, _far;
+        /// <summary>
+        /// The set needs no more than this: a short far plane keeps the depth buffer precise
+        /// (a long one, e.g. left over from the Mayon backdrop, makes far surfaces flicker).
+        /// </summary>
+        private const float FarClip = 320f;
         private bool _called, _full, _tapik, _horn, _done;
         private int _boarded;
 
@@ -46,6 +51,7 @@ namespace JeepneyRush
         public TerminalIntroPlayer(Camera cam, EnvironmentKind env, string liveryId, JeepneyLook look, int seats)
         {
             _cam = cam;
+            _far = cam != null ? cam.farClipPlane : 0f;
             _spec = TerminalIntro.For(env);
             _seats = Mathf.Max(1, seats);
             Build(env, liveryId, look);
@@ -59,6 +65,15 @@ namespace JeepneyRush
             _root.transform.position = Origin;
             var key = "terminal_" + env.ToString().ToLowerInvariant();
             ModelLibrary.Instantiate(ModelLibrary.Get(key, () => TerminalBuilder.Build(env)), "Terminal", _root.transform);
+            ModelLibrary.Instantiate(ModelLibrary.Get("terminal_stalls_" + env.ToString().ToLowerInvariant(), () => TerminalBuilder.BuildStalls(env)), "Stalls", _root.transform);
+            // a vendor behind every counter, and a customer at some of them
+            var stalls = TerminalIntro.StallsFor(_spec);
+            for (int i = 0; i < stalls.Length; i++)
+            {
+                var st = stalls[i];
+                Place(ModelLibrary.Person((i * 3 + 1) % PropBuilder.PersonVariants), "Vendor" + i, TerminalIntro.StallPoint(st, (i % 3 - 1) * 0.5f, 0.05f), st.Yaw);
+                if (i % 3 == 1) Place(ModelLibrary.Person((i * 5 + 2) % PropBuilder.PersonVariants), "Customer" + i, TerminalIntro.StallPoint(st, 0.35f, TerminalIntro.StallDepth / 2f + 0.5f), st.Yaw + 180f);
+            }
 
             // the player's jeepney, in its talyer setup, with its wheels
             _jeep = new GameObject("YourJeepney").transform;
@@ -201,16 +216,25 @@ namespace JeepneyRush
             var look = Origin + new Vector3(c.Look.X, c.Look.Y, c.Look.Z);
             _cam.transform.position = pos;
             _cam.transform.rotation = Quaternion.LookRotation(look - pos);
-            _cam.nearClipPlane = 0.1f;
+            _cam.nearClipPlane = 0.3f; // as in the game: a closer near plane costs depth precision (flicker far away)
+            _cam.farClipPlane = FarClip;
             // shots are framed for a portrait phone; on a wide screen keep the same width of view
             float aspect = Mathf.Max(0.3f, (float)_cam.pixelWidth / Mathf.Max(1, _cam.pixelHeight));
             _cam.fieldOfView = Logic.ScreenLayout.IntroFov(c.Fov, aspect);
+        }
+
+        private void Place(ModelLibrary.Model model, string name, V3 at, float yaw)
+        {
+            var go = ModelLibrary.Instantiate(model, name, _root.transform);
+            go.transform.localPosition = new Vector3(at.X, at.Y, at.Z);
+            go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
         }
 
         /// <summary>Removes the set.</summary>
         public void Dispose()
         {
             _done = true;
+            if (_cam != null && _far > 0f) _cam.farClipPlane = _far;
             if (_root != null) UnityEngine.Object.Destroy(_root);
             _root = null;
         }

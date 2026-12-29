@@ -93,10 +93,11 @@ namespace JeepneyRush.Logic.Geometry
         /// Paints <paramref name="text"/> centred at <paramref name="centre"/> on a surface: <paramref name="right"/> is the
         /// reading direction, <paramref name="up"/> the letters' up, <paramref name="normal"/> faces the viewer (unit vectors).
         /// Letters are <paramref name="height"/> m tall (shrunk to fit <paramref name="maxWidth"/>), with a
-        /// dark <paramref name="outline"/> behind the <paramref name="fill"/> strokes. Flat quads, slightly off the surface.
+        /// dark <paramref name="outline"/> behind the <paramref name="fill"/> strokes. Flat quads, slightly off the surface
+        /// (<paramref name="liftScale"/> raises them further, for signs seen from tens of metres away).
         /// </summary>
         public static void Draw(MeshBuilder b, string text, V3 centre, V3 right, V3 up, V3 normal, float height, float maxWidth,
-            string fill, string outline, string fillKey = "paint")
+            string fill, string outline, string fillKey = "paint", float liftScale = 1f)
         {
             if (string.IsNullOrEmpty(text)) return;
             float w = Width(text, height);
@@ -108,7 +109,7 @@ namespace JeepneyRush.Logic.Geometry
             {
                 bool back = pass == 0;
                 float half = (back ? stroke * 1.9f : stroke) / 2f;
-                float lift = back ? 0.008f : 0.014f;
+                float lift = (back ? 0.008f : 0.014f) * liftScale; // scenery seen from afar: lift more so the layers never fight
                 string key = back ? "paint" : fillKey, col = back ? outline : fill;
                 for (int i = 0; i < text.Length; i++)
                 {

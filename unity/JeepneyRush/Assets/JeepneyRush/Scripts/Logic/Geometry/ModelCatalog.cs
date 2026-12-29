@@ -81,7 +81,7 @@ namespace JeepneyRush.Logic.Geometry
             yield return ("ev_ball", EventBuilder.Basketball());
             yield return ("barker", PropBuilder.Barker(1));
             // the terminal intro: one terminal per route
-            foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind))) yield return ("terminal_" + env.ToString().ToLowerInvariant(), TerminalBuilder.Build(env));
+            foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind))) { yield return ("terminal_" + env.ToString().ToLowerInvariant(), TerminalBuilder.Build(env)); yield return ("terminal_stalls_" + env.ToString().ToLowerInvariant(), TerminalBuilder.BuildStalls(env)); }
             yield return ("barker_arm", PropBuilder.BarkerArm(1));
             yield return ("stop_sign", PropBuilder.StopSign(0));
             yield return ("chunk", SceneryBuilder.ManilaChunk(1000, true));

@@ -21,6 +21,17 @@ namespace JeepneyRush.Logic
         public bool Palms, Pines, Sea, Volcano, Banderitas, Hills, Buildings;
     }
 
+    /// <summary>What a stall inside the terminal sells.</summary>
+    public enum StallKind { Food, Pasalubong }
+
+    /// <summary>A stall along the terminal's walls: its centre, which way its counter faces (degrees, 0 = +z) and its sign.</summary>
+    public struct Stall
+    {
+        public float X, Z, Yaw;
+        public StallKind Kind;
+        public string Name;
+    }
+
     /// <summary>The camera shots of the terminal intro, in order.</summary>
     public enum IntroShot { Aerial, Flyby, Barker, Front, Exit }
 
@@ -91,6 +102,61 @@ namespace JeepneyRush.Logic
         public static readonly V3 BarkerSpot = new V3(1.5f, 0f, -5.8f);
         public const float ShedX0 = 1.9f, ShedX1 = 7.5f, ShedZ0 = 1.0f, ShedZ1 = -22.5f, ShedHeight = 3.5f;
         public const float WallHalfWidth = 24f, WallBackZ = -33f;
+
+        // ---- stalls: food stalls and pasalubong shops along the walls only (the middle is the bays and the way out)
+        public const float StallWidth = 3.2f, StallDepth = 2.3f, StallStep = 3.6f;
+        /// <summary>Stall centres sit this far in from the wall they back onto.</summary>
+        public const float StallInset = 1.6f;
+
+        private static readonly string[] Food = { "TAHO", "BALUT & PENOY", "BBQ INIHAW", "TURON", "BUKO JUICE", "LUGAW & GOTO", "SIOMAI", "FISHBALL", "HALO-HALO", "MAIS" };
+
+        /// <summary>The route's own pasalubong (what travellers bring home from there).</summary>
+        public static string[] PasalubongOf(EnvironmentKind env)
+        {
+            switch (env)
+            {
+                case EnvironmentKind.Cebu: return new[] { "DRIED MANGO", "OTAP", "LECHON CEBU", "PASALUBONG" };
+                case EnvironmentKind.Baguio: return new[] { "UBE JAM", "STRAWBERRY", "PEANUT BRITTLE", "PASALUBONG" };
+                case EnvironmentKind.Mountain: return new[] { "SAGADA COFFEE", "WOVEN BAGS", "LEMON PIE", "PASALUBONG" };
+                case EnvironmentKind.Bicol: return new[] { "PILI NUTS", "SILI", "ABACA BAGS", "PASALUBONG" };
+                case EnvironmentKind.Ilocos: return new[] { "BAGNET", "CHICHACORN", "EMPANADA", "PASALUBONG" };
+                case EnvironmentKind.Beach: return new[] { "DAING", "DRIED PUSIT", "SHELL CRAFTS", "PASALUBONG" };
+                case EnvironmentKind.Intramuros: return new[] { "HOPIA", "TIKOY", "CASTANAS", "PASALUBONG" };
+                case EnvironmentKind.Provincial: return new[] { "BUKO PIE", "KESONG PUTI", "PASTILLAS", "PASALUBONG" };
+                case EnvironmentKind.Fiesta: return new[] { "KAKANIN", "PASTILLAS", "LECHE FLAN", "PASALUBONG" };
+                case EnvironmentKind.Nayon: return new[] { "KAKANIN", "SUMAN", "PANUTSA", "BIGAS" };
+                default: return new[] { "HOPIA", "CHICHARON", "POLVORON", "PASALUBONG" };
+            }
+        }
+
+        /// <summary>
+        /// The stalls of a terminal: a food row along the right-hand wall behind the shed, pasalubong
+        /// shops along the back wall and either side of the gate, and a few more stalls on the left wall
+        /// past the bays. Never in the middle: the bays, the line and the way out stay clear.
+        /// </summary>
+        public static Stall[] StallsFor(TerminalSpec s)
+        {
+            var list = new System.Collections.Generic.List<Stall>();
+            var pas = PasalubongOf(s.Env);
+            int f = (int)s.Env, p = 0;
+            float hw = WallHalfWidth - StallInset, back = WallBackZ + StallInset, front = GateZ - StallInset;
+            // right wall, facing in (-x): the food court
+            for (int i = 0; i < 6; i++) list.Add(new Stall { X = hw, Z = -28.6f + i * StallStep, Yaw = -90f, Kind = StallKind.Food, Name = Food[(f + i) % Food.Length] });
+            // back wall, facing the gate (+z): pasalubong row behind the waiting jeepneys
+            for (int i = 0; i < 5; i++) list.Add(new Stall { X = -20.6f + i * StallStep, Z = back, Yaw = 0f, Kind = StallKind.Pasalubong, Name = pas[p++ % pas.Length] });
+            // left wall past the bays, facing in (+x)
+            for (int i = 0; i < 4; i++) list.Add(new Stall { X = -hw, Z = 12f + i * StallStep, Yaw = 90f, Kind = i % 2 == 0 ? StallKind.Food : StallKind.Pasalubong, Name = i % 2 == 0 ? Food[(f + 6 + i) % Food.Length] : pas[p++ % pas.Length] });
+            // front wall, right of the gate, facing the bays (-z)
+            for (int i = 0; i < 3; i++) list.Add(new Stall { X = 11.2f + i * StallStep, Z = front, Yaw = 180f, Kind = StallKind.Pasalubong, Name = pas[p++ % pas.Length] });
+            return list.ToArray();
+        }
+
+        /// <summary>A point given in a stall's own frame (x across the counter, z out of the front) in terminal space.</summary>
+        public static V3 StallPoint(Stall st, float x, float z)
+        {
+            double r = st.Yaw * Math.PI / 180.0, c = Math.Cos(r), sn = Math.Sin(r);
+            return new V3(st.X + (float)(x * c + z * sn), 0f, st.Z + (float)(-x * sn + z * c));
+        }
 
         /// <summary>Place in the line of the k-th person waiting (a little wobble so it isn't a parade).</summary>
         public static V3 QueueSlot(int k) =>

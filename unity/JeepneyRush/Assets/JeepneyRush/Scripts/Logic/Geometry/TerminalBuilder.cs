@@ -9,9 +9,20 @@ namespace JeepneyRush.Logic.Geometry
     /// town, pines in the mountains, a barrio among the fields). Static scenery only: the jeepneys,
     /// the people and the barker are placed by the runtime. Terminal space, see <see cref="TerminalIntro"/>.
     /// </summary>
-    public static class TerminalBuilder
+    public static partial class TerminalBuilder
     {
         private const float LotZ0 = -35f, LotZ1 = 37f;
+        /// <summary>
+        /// The land around sits 10 cm under the lot and the road, and everything painted on a surface
+        /// stands at least 3 cm off it: surfaces closer than that flicker on phones when seen from afar.
+        /// </summary>
+        private const float Land = -0.1f, Mark = 0.03f;
+        /// <summary>Sign lettering is lifted this many times further off its board than on a jeepney.</summary>
+        private const float SignLift = 3f;
+
+        /// <summary>Paints sign lettering on a board face (<paramref name="face"/> = a point on the face).</summary>
+        private static void Letter(MeshBuilder b, string text, V3 face, V3 right, V3 normal, float height, float maxWidth, string fill, string outline) =>
+            StrokeFont.Draw(b, text, face + normal * 0.01f, right, new V3(0, 1, 0), normal, height, maxWidth, fill, outline, "paint", SignLift);
 
         public static MeshData Build(EnvironmentKind env)
         {
@@ -34,7 +45,7 @@ namespace JeepneyRush.Logic.Geometry
         private static void Ground(MeshBuilder b, TerminalSpec s)
         {
             string outside = s.Style == TerminalStyle.City ? "#8C8A84" : s.Style == TerminalStyle.Barrio ? "#779748" : s.Style == TerminalStyle.Mountain ? "#5D8A4E" : "#779748";
-            b.Box("paint", outside, 420f, 0.1f, 420f, 0, -0.11f, 0);                                       // the land around (below the lot)
+            b.Box("paint", outside, 420f, 0.1f, 420f, 0, Land - 0.05f, 0);                                       // the land around (below the lot)
             b.Box("paint", s.Lot, TerminalIntro.WallHalfWidth * 2f, 0.1f, LotZ1 - LotZ0, 0, -0.05f, (LotZ0 + LotZ1) / 2f); // the lot, top at y 0
         }
 
@@ -44,15 +55,15 @@ namespace JeepneyRush.Logic.Geometry
             string line = dirt ? "#E6D7B5" : "#FFC928";
             float half = TerminalIntro.BayWidth / 2f;
             // bay 1 (the player's) and the bays of the jeepneys waiting their turn, to its left
-            b.Box("paint", line, 0.14f, 0.01f, 12f, half, 0.005f, -1f);
-            b.Box("paint", line, 0.14f, 0.01f, 12f, -half, 0.005f, -1f);
-            foreach (float x in TerminalIntro.OtherBaysX) b.Box("paint", line, 0.14f, 0.01f, 12f, x - half, 0.005f, -1f);
+            b.Box("paint", line, 0.14f, Mark * 2f, 12f, half, 0f, -1f);
+            b.Box("paint", line, 0.14f, Mark * 2f, 12f, -half, 0f, -1f);
+            foreach (float x in TerminalIntro.OtherBaysX) b.Box("paint", line, 0.14f, Mark * 2f, 12f, x - half, 0f, -1f);
             // oil stains where the jeepneys idle (a darker patch of the lot; tyre ruts in the barrio)
             string stain = "#7D7A73";
-            b.FlatEllipse("paint", stain, 0.2f, 0.004f, 1.2f, 0.9f, 2.0f, 14, 0.15f, 11);
-            foreach (float x in TerminalIntro.OtherBaysX) b.FlatEllipse("paint", stain, x + rng.Range(-0.3f, 0.3f), 0.004f, rng.Range(-1f, 1.5f), 0.8f, 1.7f, 14, 0.2f, (int)(x * 10));
+            b.FlatEllipse("paint", stain, 0.2f, Mark, 1.2f, 0.9f, 2.0f, 14, 0.15f, 11);
+            foreach (float x in TerminalIntro.OtherBaysX) b.FlatEllipse("paint", stain, x + rng.Range(-0.3f, 0.3f), Mark, rng.Range(-1f, 1.5f), 0.8f, 1.7f, 14, 0.2f, (int)(x * 10));
             // "BAY 1" painted on the lot in front of the bumper
-            StrokeFont.Draw(b, "BAY 1", new V3(0, 0.006f, 4.6f), new V3(-1, 0, 0), new V3(0, 0, -1), new V3(0, 1, 0), 0.9f, 3.6f, dirt ? "#F1E3C3" : "#F4F1E8", "#5B5A57");
+            StrokeFont.Draw(b, "BAY 1", new V3(0, Mark, 4.6f), new V3(-1, 0, 0), new V3(0, 0, -1), new V3(0, 1, 0), 0.9f, 3.6f, dirt ? "#F1E3C3" : "#F4F1E8", "#5B5A57", "paint", SignLift);
         }
 
         // ------------------------------------------------------------------ shed over the waiting line
@@ -100,7 +111,7 @@ namespace JeepneyRush.Logic.Geometry
             // "PILA DITO" over the head of the line, facing the line (and the barker shot)
             float pz = TerminalIntro.QueueHead.Z - 0.3f;
             b.Box("paint", "#1D3C8F", 1.9f, 0.55f, 0.05f, TerminalIntro.QueueHead.X, h - 0.55f, pz);
-            StrokeFont.Draw(b, "PILA DITO", new V3(TerminalIntro.QueueHead.X, h - 0.55f, pz - 0.03f), new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, -1), 0.3f, 1.7f, "#FFFFFF", "#0B2545");
+            Letter(b, "PILA DITO", new V3(TerminalIntro.QueueHead.X, h - 0.55f, pz - 0.025f), new V3(1, 0, 0), new V3(0, 0, -1), 0.3f, 1.7f, "#FFFFFF", "#0B2545");
         }
 
         // ------------------------------------------------------------------ dispatcher's booth
@@ -110,10 +121,10 @@ namespace JeepneyRush.Logic.Geometry
             bool bamboo = s.Style == TerminalStyle.Barrio;
             b.Box("paint", bamboo ? "#D4A373" : "#E9E4D4", 2.4f, 2.5f, 2.4f, x, 1.25f, z);
             b.Box("paint", bamboo ? "#9C7A3C" : s.Arch, 2.8f, 0.18f, 2.8f, x, 2.59f, z);
-            b.Box("glass", "#A0C4FF", 0.06f, 0.9f, 1.6f, x - 1.21f, 1.55f, z);                // window to the bays
-            b.Box("paint", "#6B4F2C", 0.06f, 1.9f, 0.9f, x - 1.21f, 0.95f, z - 1.6f + 0.6f);   // door
-            b.Box("paint", "#1D3C8F", 2.0f, 0.42f, 0.06f, x, 3.0f, z - 1.25f);
-            StrokeFont.Draw(b, "DISPATCHER", new V3(x, 3.0f, z - 1.29f), new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, -1), 0.26f, 1.85f, "#FFFFFF", "#0B2545");
+            b.Box("glass", "#A0C4FF", 0.1f, 0.9f, 1.6f, x - 1.22f, 1.55f, z);                // window to the bays
+            b.Box("paint", "#6B4F2C", 0.1f, 1.9f, 0.9f, x - 1.22f, 0.97f, z - 1.6f + 0.6f);   // door
+            b.Box("paint", "#1D3C8F", 2.0f, 0.42f, 0.06f, x, 3.0f, z - 1.3f);
+            Letter(b, "DISPATCHER", new V3(x, 3.0f, z - 1.33f), new V3(1, 0, 0), new V3(0, 0, -1), 0.26f, 1.85f, "#FFFFFF", "#0B2545");
         }
 
         // ------------------------------------------------------------------ the bay sign by the jeepney
@@ -122,13 +133,13 @@ namespace JeepneyRush.Logic.Geometry
             const float x = 2.2f, z = 1.6f, y = 2.35f;
             b.Cylinder("paint", "#5E636E", 0.05f, 0.05f, 1.95f, 8, x, 0.97f, z);
             b.Box("paint", "#1D3C8F", 1.7f, 0.95f, 0.06f, x, y, z);
-            b.Box("paint", "#FFD23F", 1.76f, 0.06f, 0.07f, x, y + 0.48f, z);
-            b.Box("paint", "#FFD23F", 1.76f, 0.06f, 0.07f, x, y - 0.48f, z);
+            b.Box("paint", "#FFD23F", 1.76f, 0.06f, 0.16f, x, y + 0.48f, z);   // trims stand well proud of the board
+            b.Box("paint", "#FFD23F", 1.76f, 0.06f, 0.16f, x, y - 0.48f, z);
             // front (seen from the gate side): the destination; back (seen from the line): the route
-            StrokeFont.Draw(b, "BAY 1", new V3(x, y + 0.2f, z + 0.035f), new V3(-1, 0, 0), new V3(0, 1, 0), new V3(0, 0, 1), 0.3f, 1.5f, "#FFD23F", "#0B2545");
-            StrokeFont.Draw(b, s.Destination, new V3(x, y - 0.18f, z + 0.035f), new V3(-1, 0, 0), new V3(0, 1, 0), new V3(0, 0, 1), 0.28f, 1.55f, "#FFFFFF", "#0B2545");
-            StrokeFont.Draw(b, s.Name, new V3(x, y + 0.2f, z - 0.035f), new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, -1), 0.24f, 1.55f, "#FFFFFF", "#0B2545");
-            StrokeFont.Draw(b, "- " + s.Destination, new V3(x, y - 0.18f, z - 0.035f), new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, -1), 0.24f, 1.55f, "#FFD23F", "#0B2545");
+            Letter(b, "BAY 1", new V3(x, y + 0.2f, z + 0.03f), new V3(-1, 0, 0), new V3(0, 0, 1), 0.3f, 1.5f, "#FFD23F", "#0B2545");
+            Letter(b, s.Destination, new V3(x, y - 0.18f, z + 0.03f), new V3(-1, 0, 0), new V3(0, 0, 1), 0.28f, 1.55f, "#FFFFFF", "#0B2545");
+            Letter(b, s.Name, new V3(x, y + 0.2f, z - 0.03f), new V3(1, 0, 0), new V3(0, 0, -1), 0.24f, 1.55f, "#FFFFFF", "#0B2545");
+            Letter(b, "- " + s.Destination, new V3(x, y - 0.18f, z - 0.03f), new V3(1, 0, 0), new V3(0, 0, -1), 0.24f, 1.55f, "#FFD23F", "#0B2545");
         }
 
         // ------------------------------------------------------------------ gate arch
@@ -145,11 +156,11 @@ namespace JeepneyRush.Logic.Geometry
             b.Box("paint", s.Arch, gx * 2f + 1f, 1.5f, 0.6f, 0, bottom + 0.75f, gz);
             b.Box("paint", "#5B5A57", gx * 2f + 1.2f, 0.12f, 0.7f, 0, bottom + 1.56f, gz);
             string text = TerminalIntro.ArchText(s);
-            StrokeFont.Draw(b, text, new V3(0, bottom + 0.75f, gz - 0.31f), new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, -1), 0.8f, gx * 2f - 0.2f, s.ArchText, "#1B1033");
-            StrokeFont.Draw(b, text, new V3(0, bottom + 0.75f, gz + 0.31f), new V3(-1, 0, 0), new V3(0, 1, 0), new V3(0, 0, 1), 0.8f, gx * 2f - 0.2f, s.ArchText, "#1B1033");
+            Letter(b, text, new V3(0, bottom + 0.75f, gz - 0.3f), new V3(1, 0, 0), new V3(0, 0, -1), 0.8f, gx * 2f - 0.2f, s.ArchText, "#1B1033");
+            Letter(b, text, new V3(0, bottom + 0.75f, gz + 0.3f), new V3(-1, 0, 0), new V3(0, 0, 1), 0.8f, gx * 2f - 0.2f, s.ArchText, "#1B1033");
             // LABASAN (exit) on the right pillar, facing the bays
             b.Box("paint", "#1F7A43", 1.5f, 0.45f, 0.05f, gx - 1.3f, 2.9f, gz - 0.45f);
-            StrokeFont.Draw(b, "LABASAN", new V3(gx - 1.3f, 2.9f, gz - 0.48f), new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, -1), 0.26f, 1.35f, "#FFFFFF", "#1B4332");
+            Letter(b, "LABASAN", new V3(gx - 1.3f, 2.9f, gz - 0.475f), new V3(1, 0, 0), new V3(0, 0, -1), 0.26f, 1.35f, "#FFFFFF", "#1B4332");
         }
 
         // ------------------------------------------------------------------ walls
@@ -184,21 +195,21 @@ namespace JeepneyRush.Logic.Geometry
         private static void MainRoad(MeshBuilder b, TerminalSpec s)
         {
             float rz = TerminalIntro.MainRoadZ, rw = TerminalIntro.MainRoadWidth;
-            b.Box("paint", s.Road, 300f, 0.1f, rw, 0, -0.045f, rz);
+            b.Box("paint", s.Road, 300f, -Land, rw, 0, Land / 2f, rz);
             if (s.Style == TerminalStyle.Barrio)
             {
                 // dirt road: grass down the middle between the tyre tracks, a few stones
-                b.Box("paint", "#779748", 300f, 0.01f, 0.7f, 0, 0.008f, rz);
-                b.Box("paint", "#779748", 300f, 0.01f, 0.5f, 0, 0.008f, rz - rw / 2f + 0.25f);
-                b.Box("paint", "#779748", 300f, 0.01f, 0.5f, 0, 0.008f, rz + rw / 2f - 0.25f);
+                b.Box("paint", "#779748", 300f, Mark * 2f, 0.7f, 0, 0f, rz);
+                b.Box("paint", "#779748", 300f, Mark * 2f, 0.5f, 0, 0f, rz - rw / 2f + 0.25f);
+                b.Box("paint", "#779748", 300f, Mark * 2f, 0.5f, 0, 0f, rz + rw / 2f - 0.25f);
             }
             else
             {
-                for (float x = -148f; x < 150f; x += 8f) b.Box("paint", s.RoadLine, 3.2f, 0.01f, 0.15f, x, 0.007f, rz);
+                for (float x = -148f; x < 150f; x += 8f) b.Box("paint", s.RoadLine, 3.2f, Mark * 2f, 0.15f, x, 0f, rz);
                 // sidewalks: across the road, and on this side either side of the gate apron
                 string walk = s.Style == TerminalStyle.City ? "#B9B4A8" : "#C0B8B0";
-                b.Box("paint", walk, 300f, 0.2f, 3.4f, 0, 0.1f, rz + rw / 2f + 1.7f);
-                foreach (float sx in new[] { -1f, 1f }) b.Box("paint", walk, 150f - TerminalIntro.GateHalfWidth - 0.4f, 0.2f, 3.4f, sx * (150f + TerminalIntro.GateHalfWidth + 0.4f) / 2f, 0.1f, rz - rw / 2f - 1.7f);
+                b.Box("paint", walk, 300f, 0.2f - Land, 3.4f, 0, (0.2f + Land) / 2f, rz + rw / 2f + 1.7f);
+                foreach (float sx in new[] { -1f, 1f }) b.Box("paint", walk, 150f - TerminalIntro.GateHalfWidth - 0.4f, 0.2f - Land, 3.4f, sx * (150f + TerminalIntro.GateHalfWidth + 0.4f) / 2f, (0.2f + Land) / 2f, rz - rw / 2f - 1.7f);
             }
         }
 
@@ -206,6 +217,7 @@ namespace JeepneyRush.Logic.Geometry
         private static void Surroundings(MeshBuilder b, TerminalSpec s, GameRandom rng)
         {
             float acrossZ = TerminalIntro.MainRoadZ + TerminalIntro.MainRoadWidth / 2f + 3.4f + 5f;
+            b.Push(new V3(0, Land, 0), Rot.None); // everything out here stands on the land, 10 cm under the lot
             switch (s.Style)
             {
                 case TerminalStyle.City: CityBlocks(b, s, rng, acrossZ); break;
@@ -219,8 +231,8 @@ namespace JeepneyRush.Logic.Geometry
             if (s.Volcano) b.Append(RouteProps.Mayon(), new V3(60f, -1f, -140f), Rot.None, 0.75f);
             if (s.Sea)
             {
-                b.Box("paint", "#E9D8A6", 420f, 0.1f, 14f, 0, -0.09f, -62f);   // sand
-                b.Box("paint", "#2A86B8", 420f, 0.1f, 200f, 0, -0.1f, -169f);  // the sea behind the terminal
+                b.Box("paint", "#E9D8A6", 420f, 0.1f, 14f, 0, 0.05f, -62f);    // sand, 10 cm over the land
+                b.Box("paint", "#2A86B8", 420f, 0.1f, 200f, 0, 0.01f, -169f);  // the sea behind the terminal, 6 cm over the land
                 for (int i = 0; i < 3; i++) SceneryProvinces.Bangka(b, rng, -30f + i * 22f, -63f + rng.Range(-2f, 2f), rng.Range(-0.5f, 0.5f));
             }
             if (s.Banderitas)
@@ -229,6 +241,7 @@ namespace JeepneyRush.Logic.Geometry
                 for (float z = -14f; z <= 26f; z += 10f) SceneryCities.Banderitas(b, rng, z, 5.8f);
                 b.Pop();
             }
+            b.Pop();
         }
 
         private static readonly string[] CityShops = { "SARI-SARI STORE", "CARINDERIA", "VULCANIZING", "BOTIKA", "LOAD & GCASH", "BAKERY", "PAWNSHOP", "LUGAWAN" };
@@ -240,7 +253,7 @@ namespace JeepneyRush.Logic.Geometry
             string bg = rng.Pick(bgs);
             string fg = bg == "#FFFFFF" || bg == "#FFC928" ? "#C8102E" : bg == "#111111" ? "#FFD23F" : "#FFFFFF";
             b.Box("paint", bg, w, 0.9f, 0.08f, x, y, z + faceZ * 0.05f);
-            StrokeFont.Draw(b, text, new V3(x, y, z + faceZ * 0.095f), new V3(-faceZ, 0, 0), new V3(0, 1, 0), new V3(0, 0, faceZ), 0.5f, w - 0.3f, fg, "#1B1033");
+            Letter(b, text, new V3(x, y, z + faceZ * 0.09f), new V3(-faceZ, 0, 0), new V3(0, 0, faceZ), 0.5f, w - 0.3f, fg, "#1B1033");
         }
 
         private static void Windows(MeshBuilder b, float x, float w, float h, float z, float faceZ, float from = 3.2f)
@@ -327,8 +340,8 @@ namespace JeepneyRush.Logic.Geometry
         private static void Barrio(MeshBuilder b, TerminalSpec s, GameRandom rng, float acrossZ)
         {
             // across the road: rice fields with paddy dikes, a sari-sari store and huts
-            b.Box("paint", "#8FBF5A", 300f, 0.02f, 80f, 0, -0.05f, acrossZ + 40f);
-            for (float z = acrossZ + 4f; z < acrossZ + 80f; z += 9f) b.Box("paint", "#729848", 300f, 0.12f, 0.4f, 0, -0.01f, z);
+            b.Box("paint", "#8FBF5A", 300f, 0.1f, 80f, 0, 0.05f, acrossZ + 40f);   // paddies, 10 cm over the land
+            for (float z = acrossZ + 4f; z < acrossZ + 80f; z += 9f) b.Box("paint", "#729848", 300f, 0.1f, 0.4f, 0, 0.15f, z);
             b.Push(new V3(0, -0.2f, 0), Rot.None);
             SceneryProvinces.SariSari(b, rng, 9f, acrossZ + 1.5f, 1f);
             for (int k = 0; k < 4; k++) SceneryProvinces.BahayKubo(b, -40f + k * 22f + rng.Range(-3f, 3f), acrossZ + 6f + rng.Range(0f, 6f), rng.Range(-0.4f, 0.4f));
