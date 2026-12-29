@@ -65,7 +65,18 @@ namespace JeepneyRush
 
         public void SpawnStation(GasStation station, float z) { if (Stations != null) Stations.Spawn(station, -z); }
 
-        public void SpawnIntersection(Intersection x, float z) { if (Intersections != null) Intersections.Spawn(x, -z); }
+        public void SpawnIntersection(Intersection x, float z)
+        {
+            if (Intersections != null) Intersections.Spawn(x, -z);
+            // big-city routes: traffic already waiting at the stop line (TrafficFlow pulls it away on green)
+            float line = -z - TrafficLightRules.StopLineOffset;
+            foreach (var q in x.Queue)
+            {
+                var h = _traffic.Spawn(q.Kind, q.Lane, line - q.Back, q.Speed, false);
+                h.Drive = 0f;
+                h.AtLight = true;
+            }
+        }
 
         public void SpawnPabili(PabiliStop stall, float z) { if (Pabili != null) Pabili.Spawn(stall, -z); }
     }

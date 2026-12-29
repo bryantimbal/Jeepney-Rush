@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace JeepneyRush.Logic
 {
@@ -48,7 +49,31 @@ namespace JeepneyRush.Logic
             public bool Moves;
             /// <summary>Waiting at the wooden bridge for the jeepney.</summary>
             public bool Hold;
+            /// <summary>Stopping (or stopped) at a red or yellow light.</summary>
+            public bool AtLight;
         }
+
+        /// <summary>A traffic light's stop line for traffic going the jeepney's way (<see cref="Line"/> is a <see cref="Car.Pos"/>).</summary>
+        public struct Light
+        {
+            public float Line;
+            /// <summary>Yellow or red: vehicles that can still stop before the line do.</summary>
+            public bool Stop;
+        }
+
+        /// <summary>A vehicle waiting at a red light stops this far (m) before the line, clear of the zebra crossing.</summary>
+        public const float LineGap = 0.8f;
+        /// <summary>How far ahead (m) a driver looks for a light.</summary>
+        public const float LightLookAhead = 90f;
+
+        /// <summary>
+        /// Red and yellow lights for traffic going the jeepney's way: true if a vehicle (its front
+        /// <paramref name="gap"/> m before the line, driving <paramref name="drive"/>) stops for it. Once it has
+        /// decided to stop (<paramref name="stopping"/>) it keeps stopping; a vehicle too close to stop when the
+        /// light turns yellow drives on through (yellow lasts long enough for it to clear the line).
+        /// </summary>
+        public static bool StopsFor(bool stopLight, bool stopping, float drive, float gap) =>
+            stopLight && gap > -0.3f && (stopping || CanStopBefore(Math.Abs(drive), gap - LineGap));
 
         private static bool Overlap(in Car a, in Car b) =>
             a.Lane == b.Lane || a.Lane == b.Lane2 || (a.Lane2 >= 0 && (a.Lane2 == b.Lane || a.Lane2 == b.Lane2));
@@ -59,7 +84,14 @@ namespace JeepneyRush.Logic
         /// is the jeepney's, so vehicles coming the other way that haven't reached this line stop before it and wait.
         /// Returns a vehicle waiting at that line, or -1.
         /// </summary>
-        public static int Step(Car[] cars, int count, float dt, float holdLine)
+        public static int Step(Car[] cars, int count, float dt, float holdLine) => Step(cars, count, dt, holdLine, null, 0);
+
+        /// <summary>
+        /// As above, with traffic lights (<paramref name="lights"/>, <paramref name="lightCount"/> of them): vehicles going
+        /// the jeepney's way stop at the first line ahead of them while it shows yellow or red (if they can), queue
+        /// behind one another, and pull away on green.
+        /// </summary>
+        public static int Step(Car[] cars, int count, float dt, float holdLine, Light[] lights, int lightCount)
         {
             int waiting = -1;
             bool hold = !float.IsNaN(holdLine);
@@ -91,9 +123,109 @@ namespace JeepneyRush.Logic
                         if (g < 8f && Math.Abs(f.Drive) < 0.6f && waiting < 0) waiting = i;
                     }
                 }
+                if (dir > 0f && lightCount > 0)
+                {
+                    // the first stop line ahead of its front bumper
+                    float front = f.Pos + f.HalfLength, best = float.MaxValue;
+                    bool stop = false;
+                    for (int k = 0; k < lightCount; k++)
+                    {
+                        float g = lights[k].Line - front;
+                        if (g > -0.3f && g < best) { best = g; stop = lights[k].Stop; }
+                    }
+                    f.AtLight = best < LightLookAhead && StopsFor(stop, f.AtLight, f.Drive, best);
+                    if (f.AtLight) cap = Math.Min(cap, FollowSpeed(f.Speed, 0f, best - LineGap + MinGap));
+                }
+                else f.AtLight = false;
                 f.Drive = Approach(f.Drive, dir * cap, dt);
             }
             return waiting;
+        }
+
+        private static readonly List<int> Order = new List<int>();
+
+        /// <summary>
+        /// Tells the fairness planner where traffic will queue (<see cref="PredictBlocker.Stops"/>), in the player's frame
+        /// (z negative ahead, player driving <paramref name="playerSpeed"/>):
+        /// behind an obstacle in its lane (an event, road works, a parked car), where it stops and stays;
+        /// and, on the red-light routes, at the stop lines <paramref name="lightLinesZ"/>, where it may wait for any time.
+        /// Only traffic that gets there before the player does counts; each lane's queue stacks back from the front.
+        /// </summary>
+        public static void PredictQueues(List<PredictBlocker> blockers, float playerSpeed, float playerHalfLength, IReadOnlyList<float> lightLinesZ)
+        {
+            float v = Math.Max(1f, playerSpeed);
+            int n = blockers.Count;
+            // behind obstacles (either direction of travel)
+            for (int k = 0; k < n; k++)
+            {
+                var o = blockers[k];
+                if (o.Soft || o.Stops || Math.Abs(o.Speed) > 0.01f || Math.Abs(o.Free) > 0.01f || o.Z > 0f) continue;
+                float tp = -o.Z / v; // the player gets there
+                for (int side = -1; side <= 1; side += 2) // +1: traffic going your way, behind it; -1: oncoming, beyond it
+                {
+                    Order.Clear();
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (i == k) continue;
+                        var m = blockers[i];
+                        if (m.Soft || m.Lane != o.Lane || (m.Z - o.Z) * side <= 0f) continue;
+                        Order.Add(i);
+                    }
+                    Order.Sort((a, c) => Math.Abs(blockers[a].Z - o.Z).CompareTo(Math.Abs(blockers[c].Z - o.Z)));
+                    float acc = o.HalfLength + MinGap;
+                    foreach (int i in Order)
+                    {
+                        var m = blockers[i];
+                        float d = Math.Abs(m.Z - o.Z);
+                        float u = side > 0 ? Math.Max(m.Free, m.Speed) : -Math.Min(m.Free, m.Speed); // towards the obstacle
+                        bool moving = u > 0.01f && !m.Stops;
+                        if (!moving)
+                        {
+                            if (Math.Abs(m.Speed) > 0.01f || Math.Abs(m.Free) > 0.01f && !m.Stops) break; // going away from it: no queue past here
+                            acc = Math.Max(acc, d + m.HalfLength + MinGap);                             // something standing: the queue goes on behind it
+                            continue;
+                        }
+                        float slot = acc + m.HalfLength;
+                        if (Math.Max(0f, d - slot) / u > tp + 1f) break; // you're past before it gets there
+                        m.Stops = true; m.ForGood = true;
+                        m.StopZ = o.Z + side * slot;
+                        blockers[i] = m;
+                        acc = slot + m.HalfLength + MinGap;
+                    }
+                }
+            }
+            // at red lights (traffic going your way)
+            if (lightLinesZ == null) return;
+            foreach (float line in lightLinesZ)
+            {
+                float playerAt = (-line - playerHalfLength) / v; // when your front reaches the line
+                if (playerAt < 0f) continue;
+                Order.Clear();
+                for (int i = 0; i < n; i++)
+                {
+                    var b = blockers[i];
+                    if (b.Soft || b.Stops || Math.Max(b.Free, b.Speed) <= 0.01f) continue;
+                    float front = b.Z - b.HalfLength; // its front bumper (z, negative ahead)
+                    if (front < line - 0.3f || front > playerHalfLength) continue; // through already, or behind you
+                    if ((front - line) / Math.Max(b.Free, b.Speed) > playerAt + 1f) continue; // you're over the line first
+                    Order.Add(i);
+                }
+                // per lane: whoever is nearest the line stops at it, the rest behind
+                Order.Sort((a, c) => blockers[a].Z.CompareTo(blockers[c].Z));
+                for (int lane = 0; lane < 8; lane++)
+                {
+                    float stopFront = line + LineGap;
+                    foreach (int i in Order)
+                    {
+                        var b = blockers[i];
+                        if (b.Lane != lane) continue;
+                        b.Stops = true;
+                        b.StopZ = stopFront + b.HalfLength;
+                        blockers[i] = b;
+                        stopFront += 2f * b.HalfLength + MinGap;
+                    }
+                }
+            }
         }
 
         /// <summary>Can a vehicle at <paramref name="speed"/> still stop before a line <paramref name="gap"/> m ahead?</summary>

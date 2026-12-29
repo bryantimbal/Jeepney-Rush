@@ -103,6 +103,125 @@ namespace JeepneyRush.Tests
             Assert.IsFalse(TrafficFlow.MeetsAhead(15f, 0.6f, 0f, 400f, 2.3f, -9f, 12f), "the player passes the obstacle long before the car gets there");
         }
 
+        // ---------------------------------------------------------------- red lights (Manila, EDSA, Cebu, Quiapo)
+
+        private static TrafficFlow.Car Forward(int lane, float pos, float speed, float hl = 2.3f) =>
+            new TrafficFlow.Car { Lane = lane, Lane2 = -1, Pos = pos, HalfLength = hl, Speed = speed, Drive = speed, Blocks = true, Moves = true };
+
+        private static void Run(TrafficFlow.Car[] cars, TrafficFlow.Light[] lights, float seconds)
+        {
+            const float dt = 1f / 30f;
+            for (float t = 0; t < seconds; t += dt)
+            {
+                TrafficFlow.Step(cars, cars.Length, dt, float.NaN, lights, lights.Length);
+                for (int i = 0; i < cars.Length; i++) cars[i].Pos += cars[i].Drive * dt;
+            }
+        }
+
+        [Test]
+        public void TrafficStopsAtRedAndPullsAwayOnGreen()
+        {
+            var cars = new[] { Forward(1, 0f, 10f) };
+            var lights = new[] { new TrafficFlow.Light { Line = 80f, Stop = true } };
+            Run(cars, lights, 15f);
+            float front = cars[0].Pos + cars[0].HalfLength;
+            Assert.LessOrEqual(front, 80f - TrafficFlow.LineGap + 0.3f, "stops before the line, clear of the zebra crossing");
+            Assert.Greater(front, 80f - 4f, "...right at it");
+            Assert.Less(cars[0].Drive, 0.05f);
+            Assert.IsTrue(cars[0].AtLight);
+            lights[0].Stop = false;
+            Run(cars, lights, 10f);
+            Assert.Greater(cars[0].Pos, 100f, "goes on green");
+            Assert.IsFalse(cars[0].AtLight);
+        }
+
+        [Test]
+        public void AQueueFormsAtTheLineWithoutTouching()
+        {
+            var cars = new[] { Forward(0, 30f, 9f), Forward(0, 10f, 11f, 1f), Forward(0, -15f, 12f, 3.5f), Forward(0, -40f, 12f) };
+            var lights = new[] { new TrafficFlow.Light { Line = 100f, Stop = true } };
+            const float dt = 1f / 30f;
+            for (float t = 0; t < 20f; t += dt)
+            {
+                TrafficFlow.Step(cars, cars.Length, dt, float.NaN, lights, 1);
+                for (int i = 0; i < cars.Length; i++) cars[i].Pos += cars[i].Drive * dt;
+                for (int i = 0; i + 1 < cars.Length; i++)
+                    Assert.Greater(cars[i].Pos - cars[i].HalfLength - (cars[i + 1].Pos + cars[i + 1].HalfLength), 0.3f, $"car {i + 1} ran into car {i} at {t:0.0}s");
+            }
+            Assert.LessOrEqual(cars[0].Pos + cars[0].HalfLength, 100f - TrafficFlow.LineGap + 0.3f);
+            foreach (var c in cars) Assert.Less(c.Drive, 0.05f, "everyone waits");
+            lights[0].Stop = false;
+            Run(cars, lights, 25f);
+            foreach (var c in cars) Assert.Greater(c.Pos, 110f, "and everyone goes on green");
+        }
+
+        [Test]
+        public void TooCloseToStopOnYellowDrivesThrough()
+        {
+            var cars = new[] { Forward(2, 0f, 12f) };
+            var lights = new[] { new TrafficFlow.Light { Line = 2.3f + 4f, Stop = true } }; // its front 4 m from the line
+            Run(cars, lights, 3f);
+            Assert.Greater(cars[0].Pos, 20f, "can't stop in 4 m at 12 m/s: it clears the line");
+        }
+
+        [Test]
+        public void OnlyTrafficGoingYourWayStopsAndOnlyBeforeTheLine()
+        {
+            var cars = new[] { Forward(1, 50f, 10f), Forward(0, 200f, -9f) }; // the first is already over the line
+            var lights = new[] { new TrafficFlow.Light { Line = 49f, Stop = true } };
+            Run(cars, lights, 3f);
+            Assert.Greater(cars[0].Pos, 70f, "past the line: drives on");
+            Assert.Less(cars[1].Pos, 180f, "oncoming traffic isn't stopped by your light");
+        }
+
+        [Test]
+        public void ThePlannerKnowsWhereTrafficQueues()
+        {
+            // behind road works: drives on, then stays
+            var bl = new List<PredictBlocker>
+            {
+                new PredictBlocker(1, -80f, 0.6f, 0f, false),  // a barrier 80 m ahead
+                new PredictBlocker(1, -40f, 2.3f, 6f, false),  // a car going your way, between you and it
+            };
+            TrafficFlow.PredictQueues(bl, 15f, 2.5f, null);
+            Assert.IsTrue(bl[1].Stops && bl[1].ForGood);
+            Assert.AreEqual(-80f + 0.6f + TrafficFlow.MinGap + 2.3f, bl[1].StopZ, 1e-3f);
+            // the lane is blocked from when you reach the back of the queue, not only where the car would have been
+            var iv = LaneOccupancy.BlockedIntervals(bl, 15f, 30f, 2.5f);
+            float t0 = float.MaxValue, t1 = 0f;
+            foreach (var i in iv) if (i.Lane == 1) { t0 = Math.Min(t0, i.T0); t1 = Math.Max(t1, i.T1); }
+            Assert.Less(t0, (80f - 0.6f - TrafficFlow.MinGap - 4.6f - 2.5f) / 15f, "the queue's back");
+            Assert.Greater(t1, (80f + 0.6f + 2.5f) / 15f - 0.2f);
+
+            // at a red light: anywhere between its place in the queue and where it would be driving freely
+            var lights = new List<float> { -100f };
+            var b2 = new List<PredictBlocker> { new PredictBlocker(2, -60f, 2.3f, 8f, false), new PredictBlocker(2, -45f, 2.3f, 8f, false) };
+            TrafficFlow.PredictQueues(b2, 15f, 2.5f, lights);
+            Assert.IsTrue(b2[0].Stops && !b2[0].ForGood && b2[1].Stops);
+            Assert.AreEqual(-100f + TrafficFlow.LineGap + 2.3f, b2[0].StopZ, 1e-3f, "the nearest one stops at the line");
+            Assert.AreEqual(b2[0].StopZ + 4.6f + TrafficFlow.MinGap, b2[1].StopZ, 1e-3f, "the next one behind it");
+            // never less blocked than if it just drove on
+            var plain = LaneOccupancy.BlockedIntervals(new List<PredictBlocker> { new PredictBlocker(2, -60f, 2.3f, 8f, false) }, 15f, 30f, 2.5f);
+            var band = LaneOccupancy.BlockedIntervals(new List<PredictBlocker> { b2[0] }, 15f, 30f, 2.5f);
+            Assert.LessOrEqual(band[0].T0, plain[0].T0 + 1e-4f);
+            Assert.GreaterOrEqual(band[0].T1, plain[0].T1 - 1e-4f);
+            // traffic you pass before it gets to the line doesn't stop for it
+            var b3 = new List<PredictBlocker> { new PredictBlocker(2, -20f, 2.3f, 2f, false) };
+            TrafficFlow.PredictQueues(b3, 15f, 2.5f, new List<float> { -300f });
+            Assert.IsFalse(b3[0].Stops);
+        }
+
+        [Test]
+        public void RedLightsOnlyOnTheBigCityRoutes()
+        {
+            foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
+            {
+                bool expected = env == EnvironmentKind.Manila || env == EnvironmentKind.Edsa || env == EnvironmentKind.Cebu || env == EnvironmentKind.Quiapo;
+                Assert.AreEqual(expected, Environments.RedLightTraffic(env), env.ToString());
+                if (expected) { Assert.IsTrue(Environments.Intersections(env)); Assert.IsFalse(Environments.TwoWay(env), "one-way traffic: everyone faces the same lights"); }
+            }
+        }
+
         // ---------------------------------------------------------------- whole runs, every route
 
         /// <summary>Like the game: everything placed moves with the per-frame step and is reported back to the planner.</summary>
@@ -111,10 +230,18 @@ namespace JeepneyRush.Tests
             public IReadOnlyList<int> PlayerLanes { get; } = new[] { 1 };
             public readonly List<(HazardKind kind, int lane, float w, float speed)> Placed = new List<(HazardKind, int, float, float)>();
             private readonly List<(HazardKind kind, bool solid)> _what = new List<(HazardKind, bool)>();
+            private readonly List<int> _ids = new List<int>();
+            private int _nextId;
             public TrafficFlow.Car[] Cars = new TrafficFlow.Car[0];
             public int Count;
             public float Now;
             public int Overlaps;
+            public EnvironmentKind Env;
+            public readonly List<(float line, TrafficLightCycle cycle)> Crossings = new List<(float, TrafficLightCycle)>();
+            private TrafficFlow.Light[] _lights = new TrafficFlow.Light[8];
+            /// <summary>Times a vehicle was seen waiting at a red light (one per vehicle per light).</summary>
+            public int WaitedAtRed;
+            private readonly HashSet<(int, int)> _waited = new HashSet<(int, int)>();
             public readonly List<string> Seen = new List<string>();
 
             public void Advance(float now, float dt)
@@ -123,11 +250,21 @@ namespace JeepneyRush.Tests
                 for (float t = 0; t < dt - 1e-4f; t += 1f / 30f)
                 {
                     float step = Math.Min(1f / 30f, dt - t);
-                    TrafficFlow.Step(Cars, Count, step, float.NaN);
+                    int nl = 0;
+                    if (Environments.RedLightTraffic(Env))
+                    {
+                        if (_lights.Length < Crossings.Count) _lights = new TrafficFlow.Light[Crossings.Count * 2];
+                        foreach (var (line, cycle) in Crossings) { cycle.Tick(step); _lights[nl++] = new TrafficFlow.Light { Line = line, Stop = cycle.Color != LightColor.Green }; }
+                    }
+                    TrafficFlow.Step(Cars, Count, step, float.NaN, _lights, nl);
                     for (int i = 0; i < Count; i++) Cars[i].Pos += Cars[i].Drive * step;
+                    for (int i = 0; i < Count; i++)
+                        if (Cars[i].AtLight && Math.Abs(Cars[i].Drive) < 0.1f)
+                            for (int k = 0; k < nl; k++)
+                                if (Math.Abs(_lights[k].Line - Cars[i].Pos) < 60f && _waited.Add((_ids[i], k))) { WaitedAtRed++; Assert.LessOrEqual(Cars[i].Pos + Cars[i].HalfLength, _lights[k].Line + 0.3f, "waits before the line"); }
                 }
                 for (int i = Count - 1; i >= 0; i--)
-                    if (Cars[i].Pos < now - 30f || Cars[i].Pos > now + 600f) { Cars[i] = Cars[Count - 1]; _what[i] = _what[Count - 1]; _what.RemoveAt(Count - 1); Count--; }
+                    if (Cars[i].Pos < now - 30f || Cars[i].Pos > now + 600f) { Cars[i] = Cars[Count - 1]; _what[i] = _what[Count - 1]; _what.RemoveAt(Count - 1); _ids[i] = _ids[Count - 1]; _ids.RemoveAt(Count - 1); Count--; }
                 // anything inside anything else, in front of the jeepney?
                 for (int i = 0; i < Count; i++)
                 for (int j = i + 1; j < Count; j++)
@@ -151,7 +288,9 @@ namespace JeepneyRush.Tests
                     var c = Cars[i];
                     var def = HazardCatalog.Get(_what[i].kind);
                     if (HazardCatalog.IsDecor(_what[i].kind)) continue;
-                    output.Add(new PredictBlocker(c.Lane, Now - c.Pos, def.HalfLength, c.Drive, def.Soft && !_what[i].solid));
+                    var b = new PredictBlocker(c.Lane, Now - c.Pos, def.HalfLength, c.Drive, def.Soft && !_what[i].solid);
+                    if (c.Speed > 0f && c.Drive >= 0f) b.Free = Math.Max(c.Drive, c.Speed); // like the game
+                    output.Add(b);
                 }
             }
 
@@ -167,6 +306,7 @@ namespace JeepneyRush.Tests
                     Blocks = !decor && !(def.Soft && !solid), Moves = !decor,
                 };
                 _what.Add((kind, solid));
+                _ids.Add(++_nextId);
             }
             public void SpawnCoins(CoinFormation formation, int lane, int lane2, float z, int count, float spacing) { }
             public void SpawnStop(PassengerStop stop, float z) => stop.Resolved = true;
@@ -176,12 +316,22 @@ namespace JeepneyRush.Tests
             public void SpawnPostcard(int lane, float z) { }
             public void SpawnPabili(PabiliStop stall, float z) { }
             public void SpawnStation(GasStation station, float z) { }
-            public void SpawnIntersection(Intersection intersection, float z) { }
+            public void SpawnIntersection(Intersection intersection, float z)
+            {
+                float line = Now - z - TrafficLightRules.StopLineOffset;
+                Crossings.Add((line, new TrafficLightCycle(new BalanceConfig(), intersection.Phase)));
+                foreach (var q in intersection.Queue) // like the game: traffic already waiting at the line
+                {
+                    SpawnHazard(q.Kind, q.Lane, z + TrafficLightRules.StopLineOffset + q.Back, q.Speed, false);
+                    Cars[Count - 1].Drive = 0f;
+                    Cars[Count - 1].AtLight = true;
+                }
+            }
         }
 
         private static (SpawnDirector d, FlowSink sink) Drive(EnvironmentKind env, int seed, float metres)
         {
-            var sink = new FlowSink();
+            var sink = new FlowSink { Env = env };
             var cfg = Environments.ApplyLanes(new BalanceConfig(), env);
             var route = new PassengerRoute(cfg, new GameRandom(seed), StopNames.ForEnvironment(env));
             var d = new SpawnDirector(cfg, new GameRandom(seed ^ 0x51F7), sink, route, env, new WeatherSchedule(seed, env).WetnessAt, new JamSchedule(seed, env).At);
@@ -192,6 +342,25 @@ namespace JeepneyRush.Tests
                 d.Update(dist, v);
             }
             return (d, sink);
+        }
+
+        [Test]
+        public void TrafficWaitsAtRedLightsOnTheBigCityRoutes()
+        {
+            foreach (var env in new[] { EnvironmentKind.Manila, EnvironmentKind.Edsa, EnvironmentKind.Cebu, EnvironmentKind.Quiapo })
+            {
+                int waited = 0;
+                foreach (int seed in new[] { 3, 42 })
+                {
+                    var (_, sink) = Drive(env, seed, 4000f);
+                    waited += sink.WaitedAtRed;
+                    Assert.AreEqual(0, sink.Overlaps, $"{env} seed {seed}: " + string.Join("; ", sink.Seen));
+                }
+                Console.WriteLine($"{env}: {waited} vehicles waited at a red light in 8 km");
+                Assert.GreaterOrEqual(waited, 2, $"{env}: you see traffic waiting at the lights");
+            }
+            var (_, prov) = Drive(EnvironmentKind.Provincial, 3, 4000f);
+            Assert.AreEqual(0, prov.WaitedAtRed, "elsewhere the crossings stay clear as before");
         }
 
         [Test]

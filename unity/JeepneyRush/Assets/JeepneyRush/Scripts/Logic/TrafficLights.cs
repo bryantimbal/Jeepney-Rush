@@ -12,6 +12,22 @@ namespace JeepneyRush.Logic
         public float At;
         /// <summary>Seconds into the light cycle when the intersection appears (varies the timing).</summary>
         public float Phase;
+        /// <summary>
+        /// Big-city routes: traffic already standing at the stop line when the crossing comes into view (it waits on
+        /// red and pulls away on green). Never in every lane.
+        /// </summary>
+        public readonly System.Collections.Generic.List<QueuedCar> Queue = new System.Collections.Generic.List<QueuedCar>();
+    }
+
+    /// <summary>A vehicle waiting at a crossing's stop line.</summary>
+    public struct QueuedCar
+    {
+        public HazardKind Kind;
+        public int Lane;
+        /// <summary>Its centre this far (m) before the stop line.</summary>
+        public float Back;
+        /// <summary>Its own speed once it pulls away (m/s).</summary>
+        public float Speed;
     }
 
     /// <summary>

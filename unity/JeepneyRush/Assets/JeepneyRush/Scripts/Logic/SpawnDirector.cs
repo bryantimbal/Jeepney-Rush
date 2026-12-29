@@ -45,6 +45,8 @@ namespace JeepneyRush.Logic
             public float Dz; // offset from the row (negative = further ahead)
             public float Speed;
             public bool Solid;
+            /// <summary>Standing at a red light now (pulls away at <see cref="Speed"/> later).</summary>
+            public bool Waiting;
         }
 
         private enum ZoneKind { Crossing, Stop, Station, Race, Pabili }
@@ -70,6 +72,9 @@ namespace JeepneyRush.Logic
         public float NextStopAt => _nextStopAt;
         public int StationsPlaced { get; private set; }
         private readonly List<Intersection> _pendingCrossings = new List<Intersection>();
+        /// <summary>World positions of the stop lines of the crossings ahead (planned or placed).</summary>
+        private readonly List<float> _lightLines = new List<float>();
+        private readonly bool _redLights;
         private float _nextCrossingAt;
         private int _crossingIds;
         public int IntersectionsPlaced { get; private set; }
@@ -166,12 +171,14 @@ namespace JeepneyRush.Logic
             _eventRng = rng.Fork(0x3E7A1C55u);
             _oncomingRng = rng.Fork(0x0C0A1B2Du);
             _cityRng = rng.Fork(0x7AF1C0DEu);
+            _lightRng = rng.Fork(0x11E7A5EDu);
             _nextEventAt = RoadEvents.FirstAt + _eventRng.Range(0, 120);
             _wetness = wetness ?? (_ => 0f);
             _jam = jam ?? (_ => 0f);
             _jamAware = jam != null && Environments.JamIntensity(environment) > 0;
             _traffic = Environments.TrafficWeights(environment);
             _env = environment;
+            _redLights = Environments.RedLightTraffic(environment) && Environments.Intersections(environment);
             _twoWay = Environments.TwoWay(environment);
             _density = Environments.TrafficDensity(environment);
             _nextPowerUpAt = 200f + _rng.Range(0, 150);
@@ -248,8 +255,13 @@ namespace JeepneyRush.Logic
             }
         }
 
+        private float _distance, _speed;
+
         public void Update(float distance, float speed)
         {
+            _distance = distance;
+            _speed = speed;
+            _lightLines.RemoveAll(w => w < distance - 60f);
             // wet roads make steering slower: plan with the worst wetness in the look-ahead window
             _planWet = Math.Max(_wetness(distance), Math.Max(_wetness(distance + 150), _wetness(distance + 400)));
             PlanStops();
@@ -291,6 +303,7 @@ namespace JeepneyRush.Logic
                 var x = _pendingCrossings[i];
                 if (x.At - 20 < distance + _cfg.spawnAhead)
                 {
+                    PlanLightQueue(x, distance, speed);
                     _sink.SpawnIntersection(x, -(x.At - distance));
                     _pendingCrossings.RemoveAt(i);
                     IntersectionsPlaced++;
@@ -320,6 +333,39 @@ namespace JeepneyRush.Logic
             return false;
         }
 
+        /// <summary>
+        /// Big-city routes: no PARA stop or gas station this far (m) past a crossing, where the traffic let go by a
+        /// green light would drive through it ahead of you.
+        /// </summary>
+        public const float LightClearance = 150f;
+
+        private readonly List<PredictBlocker> _onRoad = new List<PredictBlocker>();
+
+        /// <summary>
+        /// A zone planned where traffic is already on the road: would any of it drive into [from, to] (world) in
+        /// <paramref name="lane"/> before you catch up with it (allowing for red lights on the way)?
+        /// </summary>
+        private bool TrafficDrivesThrough(int lane, float from, float to)
+        {
+            if (from > _distance + _cfg.spawnAhead + 400f) return false; // nothing placed that far ahead yet
+            _onRoad.Clear();
+            _sink.CollectBlockers(_onRoad);
+            float v = Math.Max(1f, _speed);
+            foreach (var b in _onRoad)
+            {
+                float s = Math.Max(b.Free, b.Speed);
+                if (b.Soft || b.Lane != lane && b.Lane2 != lane || s <= 0.01f || b.Z > 0f) continue;
+                float t = -b.Z / Math.Max(0.5f, v - s), meetAt = _distance + v * t;
+                foreach (float line in _lightLines) if (line > _distance && line < meetAt) t += _cfg.lightRed + _cfg.lightYellow;
+                float w0 = _distance - b.Z;
+                float ta = (from - b.HalfLength - w0) / s, tb = (to + b.HalfLength - w0) / s;
+                if (ta < t + ZoneMargin && tb > 0f) return true;
+            }
+            return false;
+        }
+
+        private bool AfterLight(float start) => _redLights && NearKind(ZoneKind.Crossing, start - LightClearance, start);
+
         private bool OverlapsAny(float from, float to)
         {
             for (int l = 0; l < _cfg.laneCount; l++) if (Overlaps(l, from, to)) return true;
@@ -334,7 +380,7 @@ namespace JeepneyRush.Logic
             {
                 float at = _nextCrossingAt;
                 int guard = 0;
-                while ((OverlapsAny(at - TrafficLightRules.StopLineOffset - 40, at + TrafficLightRules.HalfBox + 15)
+                while ((OverlapsAny(at - TrafficLightRules.StopLineOffset - 40, at + TrafficLightRules.HalfBox + 15 + (_redLights ? LightClearance : 0f))
                         || RouteSections.TouchesCrossing(_env, at - TrafficLightRules.StopLineOffset - 60, at + TrafficLightRules.HalfBox + 30)) && guard++ < 60) at += 40f; // no crossroads on a bridge
                 // Baguio: crossroads only in town (Session Road), never out on the mountain highway
                 if (!MountainCity.TownSpan(_env, at - TrafficLightRules.StopLineOffset - 40, at + TrafficLightRules.HalfBox + 20))
@@ -344,6 +390,7 @@ namespace JeepneyRush.Logic
                 }
                 var x = new Intersection { Id = ++_crossingIds, At = at, Phase = _rng.Range(0, 30f) };
                 _pendingCrossings.Add(x);
+                _lightLines.Add(at - TrafficLightRules.StopLineOffset);
                 for (int l = 0; l < _cfg.laneCount; l++)
                     _reservations.Add(new Reservation { Lane = l, From = at - TrafficLightRules.StopLineOffset - 22, To = at + TrafficLightRules.HalfBox + 6, Kind = ZoneKind.Crossing });
                 _nextCrossingAt = MountainCity.Has(_env)
@@ -358,7 +405,8 @@ namespace JeepneyRush.Logic
             int lane = _cfg.laneCount - 1;
             float half = _cfg.stationZoneLength / 2;
             int guard = 0;
-            while ((Overlaps(lane, at - half - 30, at + half + 12) || NearKind(ZoneKind.Stop, at - half - StationStopGap, at + half + StationStopGap)
+            while ((Overlaps(lane, at - half - 30, at + half + 12) || NearKind(ZoneKind.Stop, at - half - StationStopGap, at + half + StationStopGap) || AfterLight(at - half)
+                    || TrafficDrivesThrough(lane, at - half - 22, at + half + 6)
                     || RouteSections.TouchesCrossing(_env, at - half - 20, at + half + 10)) && guard++ < 20) at += 40f;
             NextStationAt = at;
             var st = new GasStation { Id = ++_stationIds, At = at, Lane = lane };
@@ -375,6 +423,7 @@ namespace JeepneyRush.Logic
                 int lane = side < 0 ? 0 : _cfg.laneCount - 1;
                 int g = 0;
                 while ((Overlaps(lane, _nextStopAt - _cfg.stopZoneLength / 2 - 30, _nextStopAt + _cfg.stopZoneLength / 2 + 12)
+                        || AfterLight(_nextStopAt - _cfg.stopZoneLength / 2)
                         || NearKind(ZoneKind.Station, _nextStopAt - _cfg.stopZoneLength / 2 - StationStopGap, _nextStopAt + _cfg.stopZoneLength / 2 + StationStopGap)
                         || RouteSections.TouchesCrossing(_env, _nextStopAt - _cfg.stopZoneLength / 2 - 20, _nextStopAt + _cfg.stopZoneLength / 2 + 10)) && g++ < 20) _nextStopAt += 40f;
                 var stop = _route.Plan(_nextStopAt, side, lane, Math.Max(1, _rng.Int(1, 4) + ExtraWaiting));
@@ -399,16 +448,20 @@ namespace JeepneyRush.Logic
         /// <paramref name="s"/> occupies a stop zone in <paramref name="lane"/> at any moment before
         /// the jeepney catches up with it (time <paramref name="tMeet"/>).
         /// </summary>
+        /// <summary>Seconds of slack in that check: the jeepney may get there a little later than planned (slowing for a stop, braking).</summary>
+        public const float ZoneMargin = 1.5f;
+
         public bool CrossesReservation(int lane, float w0, float s, float halfLength, float tMeet)
         {
             foreach (var r in _reservations)
             {
                 if (r.Lane != lane) continue;
                 if (Math.Abs(s) < 0.01f) continue;
+                if (_redLights && r.Kind == ZoneKind.Crossing) continue; // big-city routes: traffic drives up to the lights and waits there (MarkLights)
                 // oncoming traffic (s < 0) enters at the far end of the zone
                 float ta = (r.From - halfLength - w0) / s;
                 float tb = (r.To + halfLength - w0) / s;
-                if (Math.Min(ta, tb) < tMeet + 0.5f && Math.Max(ta, tb) > 0) return true;
+                if (Math.Min(ta, tb) < tMeet + ZoneMargin && Math.Max(ta, tb) > 0) return true;
             }
             return false;
         }
@@ -420,9 +473,9 @@ namespace JeepneyRush.Logic
             return false;
         }
 
-        private bool Reserved(int lane, float at, float halfLength)
+        private bool Reserved(int lane, float at, float halfLength, bool crossingsOk = false)
         {
-            foreach (var r in _reservations) if (r.Lane == lane && at + halfLength > r.From && at - halfLength < r.To) return true;
+            foreach (var r in _reservations) if (r.Lane == lane && !(crossingsOk && r.Kind == ZoneKind.Crossing) && at + halfLength > r.From && at - halfLength < r.To) return true;
             return false;
         }
 
@@ -976,6 +1029,12 @@ namespace JeepneyRush.Logic
         /// </summary>
         private readonly List<PredictBlocker> _queued = new List<PredictBlocker>();
 
+        /// <summary>
+        /// Slower than this (m/s: a taho vendor, a parade float, a carabao cart) and nothing is placed to catch up with it
+        /// in front of you: traffic doesn't overtake yet, so it would build a crawling train behind it.
+        /// </summary>
+        public const float SlowMover = 3.2f;
+
         private bool FlowClear(float rowZ, float speed)
         {
             _queued.Clear();
@@ -987,7 +1046,7 @@ namespace JeepneyRush.Logic
                 var def = HazardCatalog.Get(c.Kind);
                 if ((def.Soft && !c.Solid) || HazardCatalog.IsDecor(c.Kind)) continue;
                 float x = -(rowZ + c.Dz);
-                if (Math.Abs(c.Speed) > 0.01f)
+                if (Math.Abs(c.Speed) > 0.01f && !c.Waiting)
                 {
                     // take the pace of a slower vehicle going the same way ahead of it
                     float dir = Math.Sign(c.Speed);
@@ -997,14 +1056,22 @@ namespace JeepneyRush.Logic
                         {
                             if (j == i) continue;
                             var o = _cands[j];
-                            if (o.Lane != c.Lane || Math.Sign(o.Speed) != dir || Math.Abs(o.Speed) < 1f) continue;
-                            if ((-(rowZ + o.Dz) - x) * dir > 0 && Math.Abs(o.Speed) < Math.Abs(c.Speed)) c.Speed = o.Speed;
+                            if (o.Lane != c.Lane || Math.Sign(o.Speed) != dir || Math.Abs(o.Speed) < 0.01f) continue;
+                            if ((-(rowZ + o.Dz) - x) * dir > 0 && Math.Abs(o.Speed) < Math.Abs(c.Speed))
+                            {
+                                if (Math.Abs(o.Speed) < SlowMover) { FlowRejected++; return false; } // no trains crawling behind a vendor or a float
+                                c.Speed = o.Speed;
+                            }
                         }
                         foreach (var b in _flowBlockers)
                         {
-                            if (b.Soft || !SameLane(c.Lane, -1, b.Lane, b.Lane2) || Math.Sign(b.Speed) != dir || Math.Abs(b.Speed) < 1f) continue;
+                            if (b.Soft || !SameLane(c.Lane, -1, b.Lane, b.Lane2) || Math.Sign(b.Speed) != dir || Math.Abs(b.Speed) < 0.01f) continue;
                             bool ahead = (-b.Z - x) * dir > 0;
-                            if (ahead && Math.Abs(b.Speed) < Math.Abs(c.Speed)) c.Speed = b.Speed;
+                            if (ahead && Math.Abs(b.Speed) < Math.Abs(c.Speed))
+                            {
+                                if (Math.Abs(b.Free) < SlowMover && (-b.Z - x) * dir < 250f) { FlowRejected++; return false; } // (Free: not just waiting at a light)
+                                c.Speed = b.Speed;
+                            }
                             // a faster one already behind it: it keeps that pace (if it can go that fast) instead of being caught
                             else if (!ahead && Math.Abs(b.Speed) > Math.Abs(c.Speed) && Math.Abs(b.Speed) <= def.MaxSpeed) c.Speed = b.Speed;
                         }
@@ -1023,13 +1090,15 @@ namespace JeepneyRush.Logic
                     var o = _cands[j];
                     var od = HazardCatalog.Get(o.Kind);
                     if (o.Lane != c.Lane || (od.Soft && !o.Solid) || HazardCatalog.IsDecor(o.Kind)) continue;
-                    if (TrafficFlow.MeetsAhead(x, def.HalfLength, c.Speed, -(rowZ + o.Dz), od.HalfLength, o.Speed, speed)) { FlowRejected++; return false; }
+                    if (TrafficFlow.MeetsAhead(x, def.HalfLength, c.Waiting ? 0f : c.Speed, -(rowZ + o.Dz), od.HalfLength, o.Waiting ? 0f : o.Speed, speed)
+                        && !(c.Waiting && o.Waiting)) { FlowRejected++; return false; } // (a queue at a light stands still together)
                 }
                 foreach (var b in _flowBlockers)
                 {
                     if (b.Soft || !SameLane(c.Lane, -1, b.Lane, b.Lane2)) continue;
-                    if (!TrafficFlow.MeetsAhead(x, def.HalfLength, c.Speed, -b.Z, b.HalfLength, b.Speed, speed)) continue;
-                    bool cMoves = Math.Abs(c.Speed) > 0.01f, bMoves = Math.Abs(b.Speed) > 0.01f;
+                    float cs = c.Waiting ? 0f : c.Speed; // standing at the light now: others must stop behind it
+                    if (!TrafficFlow.MeetsAhead(x, def.HalfLength, cs, -b.Z, b.HalfLength, b.Speed, speed)) continue;
+                    bool cMoves = Math.Abs(cs) > 0.01f, bMoves = Math.Abs(b.Speed) > 0.01f;
                     if (!cMoves && !bMoves) continue; // (never: two obstacles don't move)
                     if (cMoves && bMoves)
                     {
@@ -1038,7 +1107,7 @@ namespace JeepneyRush.Logic
                         float xb2 = -b.Z, dir2 = Math.Sign(c.Speed);
                         bool bBehind = Math.Sign(b.Speed) == dir2 && (xb2 - x) * dir2 < 0 && Math.Abs(b.Speed) > Math.Abs(c.Speed);
                         float room = Math.Abs(xb2 - x) - def.HalfLength - b.HalfLength - TrafficFlow.MinGap;
-                        if (!bBehind || room < (b.Speed * b.Speed - c.Speed * c.Speed) / (2f * TrafficFlow.Brake) + 1f) { FlowRejected++; return false; }
+                        if (!bBehind || Math.Abs(c.Speed) < SlowMover || room < (b.Speed * b.Speed - c.Speed * c.Speed) / (2f * TrafficFlow.Brake) + 1f) { FlowRejected++; return false; }
                         float slot = x - dir2 * (def.HalfLength + TrafficFlow.MinGap + TrafficFlow.Headway * Math.Abs(c.Speed) + b.HalfLength);
                         _queued.Add(new PredictBlocker(c.Lane, -slot, b.HalfLength, c.Speed, false));
                         continue;
@@ -1049,12 +1118,90 @@ namespace JeepneyRush.Logic
                     float xs = cMoves ? -b.Z : x, hs = cMoves ? b.HalfLength : def.HalfLength;   // the obstacle
                     float xm = cMoves ? x : -b.Z, hm = cMoves ? def.HalfLength : b.HalfLength;   // the vehicle
                     float vm = cMoves ? c.Speed : b.Speed;
-                    if (Math.Abs(xs - xm) - hs - hm < TrafficFlow.MinGap + vm * vm / (2f * TrafficFlow.Brake) + 1f) { FlowRejected++; return false; }
-                    float xq = xm < xs ? xs - hs - TrafficFlow.MinGap - hm : xs + hs + TrafficFlow.MinGap + hm;
+                    // it queues behind every vehicle already between it and the obstacle
+                    float side = xm < xs ? -1f : 1f, queue = 0f;
+                    foreach (var q in _flowBlockers)
+                    {
+                        if (q.Soft || Math.Abs(q.Speed) < 0.01f && Math.Abs(q.Free) < 0.01f || !SameLane(c.Lane, -1, q.Lane, q.Lane2)) continue;
+                        float xqq = -q.Z;
+                        if ((xqq - xs) * side > 0f && (xm - xqq) * side > 0f) queue += 2f * q.HalfLength + TrafficFlow.MinGap;
+                    }
+                    for (int j = 0; j < _cands.Count; j++)
+                    {
+                        if (j == i) continue;
+                        var o = _cands[j];
+                        float xo = -(rowZ + o.Dz);
+                        if (o.Lane == c.Lane && Math.Abs(o.Speed) > 0.01f && (xo - xs) * side > 0f && (xm - xo) * side > 0f) queue += 2f * HazardCatalog.Get(o.Kind).HalfLength + TrafficFlow.MinGap;
+                    }
+                    float xq = xs + side * (hs + TrafficFlow.MinGap + hm + queue);
+                    if ((xm - xq) * side < vm * vm / (2f * TrafficFlow.Brake) + 1f) { FlowRejected++; return false; }
                     _queued.Add(new PredictBlocker(c.Lane, -xq, hm, 0f, false));
                 }
             }
             return true;
+        }
+
+        private readonly List<float> _lightZ = new List<float>();
+        private readonly GameRandom _lightRng;
+        private readonly List<Candidate> _lightKept = new List<Candidate>();
+        /// <summary>Chance that traffic is already standing at a crossing's line when it comes into view (big-city routes).</summary>
+        public const float LightQueueChance = 0.8f;
+
+        /// <summary>
+        /// Big-city routes: one to (lanes - 1) lanes of traffic already standing at the stop line, one to three vehicles
+        /// each, checked like any other placement (fewer if the full queue wouldn't leave you a way through).
+        /// </summary>
+        private void PlanLightQueue(Intersection x, float distance, float speed)
+        {
+            x.Queue.Clear();
+            if (!_redLights || _cfg.laneCount < 2 || !_lightRng.Chance(LightQueueChance)) return;
+            float line = x.At - TrafficLightRules.StopLineOffset, rowZ = -(line - distance);
+            int lanes = _lightRng.Int(1, _cfg.laneCount - 1), first = _lightRng.Int(0, _cfg.laneCount - 1);
+            _cands.Clear();
+            _lightKept.Clear();
+            for (int k = 0; k < lanes; k++)
+            {
+                int lane = (first + k) % _cfg.laneCount;
+                float back = TrafficFlow.LineGap;
+                for (int n = _lightRng.Int(1, 3); n > 0; n--)
+                {
+                    var kind = _lightRng.Weighted(new (HazardKind, float)[]
+                    {
+                        (HazardKind.Sedan, _traffic[0]), (HazardKind.Suv, _traffic[1]), (HazardKind.Tricycle, _traffic[2]), (HazardKind.Motorcycle, _traffic[3]),
+                        (HazardKind.Bus, _traffic[4]), (HazardKind.Truck, _traffic[5] * 0.6f),
+                    });
+                    var def = HazardCatalog.Get(kind);
+                    float v = Math.Max(1.5f, Math.Min(_lightRng.Range(def.MinSpeed, def.MaxSpeed), (_jamAware ? _trafficRef : speed) * 0.55f));
+                    // one at a time, from the line back: each must still leave you a way through with the rest
+                    _cands.Clear();
+                    _cands.AddRange(_lightKept);
+                    _cands.Add(new Candidate { Kind = kind, Lane = lane, Dz = back + def.HalfLength, Speed = v, Waiting = true });
+                    if (!Validate(rowZ, distance, speed)) break; // (this lane's queue ends here)
+                    _lightKept.Clear();
+                    _lightKept.AddRange(_cands);
+                    back += 2f * def.HalfLength + TrafficFlow.MinGap;
+                }
+            }
+            _cands.Clear();
+            _cands.AddRange(_lightKept);
+            foreach (var c in _cands) x.Queue.Add(new QueuedCar { Kind = c.Kind, Lane = c.Lane, Back = c.Dz, Speed = c.Speed });
+            LightQueued += _cands.Count;
+            _cands.Clear();
+        }
+
+        /// <summary>Vehicles placed waiting at red lights (tests).</summary>
+        public int LightQueued;
+
+        /// <summary>
+        /// Where traffic will queue (TrafficFlow.PredictQueues): behind obstacles, where it stops and stays, and on the
+        /// red-light routes at every stop line ahead, where it may wait for any length of time. Light colours never
+        /// enter it: the road stays fair whatever they show.
+        /// </summary>
+        private void MarkLights(List<PredictBlocker> blockers, float distance, float speed)
+        {
+            _lightZ.Clear();
+            if (_redLights) foreach (float w in _lightLines) _lightZ.Add(distance - w);
+            TrafficFlow.PredictQueues(blockers, speed, _cfg.playerHalfLength, _lightZ);
         }
 
         private bool Validate(float rowZ, float distance, float speed)
@@ -1079,15 +1226,19 @@ namespace JeepneyRush.Logic
                 bool fullWidth = def.HalfWidth >= HazardCatalog.FullRoadHalfWidth - 0.01f;
                 foreach (float v in slow < speed - 0.25f ? new[] { speed, slow } : new[] { speed })
                 {
-                    float closing = Math.Max(0.5f, v - c.Speed);
+                    float closing = Math.Max(0.5f, v - (c.Waiting ? 0f : c.Speed)); // (standing at a light: you meet it there)
                     float t = -(rowZ + c.Dz) / closing;
                     float meetAt = distance + v * t;
+                    // you may have to wait at a red light on the way: traffic going on ahead meets you later
+                    float wait = 0f;
+                    if (Math.Abs(c.Speed) > 0.01f && !c.Waiting)
+                        foreach (float line in _lightLines) if (line > distance && line < meetAt) wait += _cfg.lightRed + _cfg.lightYellow;
                     for (int l = 0; l < _cfg.laneCount; l++)
                     {
                         if (!fullWidth && l != c.Lane) continue;
-                        if (Reserved(l, meetAt, def.HalfLength + _cfg.playerHalfLength)) return false;
+                        if (Reserved(l, meetAt, def.HalfLength + _cfg.playerHalfLength, _redLights && Math.Abs(c.Speed) > 0.01f)) return false; // (big-city traffic may wait at a light)
                         // moving traffic must not even drive THROUGH a PARA zone before the jeepney passes it
-                        if (Math.Abs(c.Speed) > 0.01f && CrossesReservation(l, distance - (rowZ + c.Dz), c.Speed, def.HalfLength, t)) return false;
+                        if (Math.Abs(c.Speed) > 0.01f && CrossesReservation(l, distance - (rowZ + c.Dz), c.Speed, def.HalfLength, t + wait)) return false;
                     }
                 }
             }
@@ -1098,9 +1249,12 @@ namespace JeepneyRush.Logic
             foreach (var c in _cands)
             {
                 var def = HazardCatalog.Get(c.Kind);
-                _blockers.Add(new PredictBlocker(c.Lane, rowZ + c.Dz, def.HalfLength, c.Speed, def.Soft && !c.Solid));
+                var nb = new PredictBlocker(c.Lane, rowZ + c.Dz, def.HalfLength, c.Waiting ? 0f : c.Speed, def.Soft && !c.Solid);
+                nb.Free = c.Speed;
+                _blockers.Add(nb);
             }
             _blockers.AddRange(_queued); // vehicles that will stop and wait behind a new obstacle (FlowClear)
+            MarkLights(_blockers, distance, speed);
             // The player keeps accelerating, which changes when slow traffic arrives relative to
             // static obstacles. Validate at the current speed and at the speed reached by the
             // time the row arrives; both must be survivable.
@@ -1132,6 +1286,7 @@ namespace JeepneyRush.Logic
         {
             _blockers.Clear();
             _sink.CollectBlockers(_blockers);
+            MarkLights(_blockers, _distance, speed);
             LaneOccupancy.BlockedIntervals(_blockers, speed, MaxHorizon, _cfg.playerHalfLength, _intervals);
             foreach (var b in _blockers)
                 if (b.Soft)
@@ -1211,6 +1366,7 @@ namespace JeepneyRush.Logic
         {
             _blockers.Clear();
             _sink.CollectBlockers(_blockers);
+            MarkLights(_blockers, _distance, speed);
             LaneOccupancy.BlockedIntervals(_blockers, speed, MaxHorizon, _cfg.playerHalfLength, _intervals);
             float t = -z / Math.Max(1f, speed);
             int start = (parol ? _parolRng : _gemRng).Int(0, _cfg.laneCount - 1);
@@ -1297,6 +1453,7 @@ namespace JeepneyRush.Logic
             if (!_rng.Chance(0.75)) return;
             _blockers.Clear();
             _sink.CollectBlockers(_blockers);
+            MarkLights(_blockers, _distance, speed);
             float horizon = Math.Min(MaxHorizon, (-rowZ + gap + 20) / Math.Max(1f, speed));
             LaneOccupancy.BlockedIntervals(_blockers, speed, horizon, _cfg.playerHalfLength, _intervals);
             // jumpables are not in the intervals; treat them as blocking for coin placement

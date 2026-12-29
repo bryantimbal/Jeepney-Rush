@@ -148,6 +148,18 @@ namespace JeepneyRush
         // ---- fuel & gas stations
         private StationManager _stations;
         private IntersectionManager _crossings;
+        private TrafficFlow.Light[] _lights = new TrafficFlow.Light[4];
+
+        /// <summary>Manila, EDSA, Cebu, Quiapo: the crossings' stop lines and colours for the traffic going your way.</summary>
+        private int CollectLights()
+        {
+            if (!Environments.RedLightTraffic(_env)) return 0;
+            var items = _crossings.Items;
+            if (_lights.Length < items.Count) _lights = new TrafficFlow.Light[items.Count * 2];
+            for (int i = 0; i < items.Count; i++)
+                _lights[i] = new TrafficFlow.Light { Line = items[i].StopLineZ, Stop = items[i].Light.Color != LightColor.Green };
+            return items.Count;
+        }
         private float _hornCooldown;
         private FuelTank _fuel;
         private StationView _stationZone;
@@ -244,6 +256,7 @@ namespace JeepneyRush
             _crossings = GetOrAdd<IntersectionManager>(Child("IntersectionManager"));
             _spawner.Intersections = _crossings;
             _crossings.RanRed = OnRanRed;
+            _crossings.Occupied = (z0, z1) => HazardManagerBase.AnyMovingIn(_traffic, _obstacles, z0, z1);
             _traffic.CollectAll = _spawner.CollectBlockers;
             _traffic.PlayerLanes = () => _spawner.PlayerLanes;
             _traffic.TwoWay = Environments.TwoWay(_env);
@@ -983,7 +996,7 @@ namespace JeepneyRush
             _coins.MagnetTarget = _player.transform.position;
             _road.Scroll(dz);
             _traffic.PlayerX = _obstacles.PlayerX = _player.Lanes.X;
-            var waiting = HazardManagerBase.Flow(_traffic, _obstacles, dt, _bridgeHoldZ); // nothing drives through anything
+            var waiting = HazardManagerBase.Flow(_traffic, _obstacles, dt, _bridgeHoldZ, _lights, CollectLights()); // nothing drives through anything; big-city traffic stops at red lights
             if (waiting != null) BridgeGaveWay(waiting);
             _traffic.Tick(dt, _speed);
             _obstacles.Tick(dt, _speed);

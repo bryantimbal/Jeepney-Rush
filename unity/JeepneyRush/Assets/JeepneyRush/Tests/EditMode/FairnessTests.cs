@@ -12,12 +12,44 @@ namespace JeepneyRush.Tests
     /// </summary>
     public class FairnessTests
     {
-        private sealed class Obj { public float W; public HazardKind Kind; public int Lane; public float Z; public float Speed; public float Drive; public bool Solid; public bool Hit; }
+        private sealed class Obj { public float W; public HazardKind Kind; public int Lane; public float Z; public float Speed; public float Drive; public bool Solid; public bool Hit; public bool AtLight; }
 
         private static TrafficFlow.Car[] _flow = new TrafficFlow.Car[64];
 
         /// <summary>Like the game (HazardManagerBase.Flow): every vehicle keeps its gap to what's ahead in its lane.</summary>
-        private static void Follow(List<Obj> objs, float dt)
+        private static TrafficFlow.Light[] _lights = new TrafficFlow.Light[8];
+
+        /// <summary>Like the game on the red-light routes: the crossings' stop lines (Pos = -z) and colours.</summary>
+        private static int Lights(MockWorld world, EnvironmentKind env)
+        {
+            if (!Environments.RedLightTraffic(env)) return 0;
+            if (_lights.Length < world.Crossings.Count) _lights = new TrafficFlow.Light[world.Crossings.Count * 2];
+            for (int i = 0; i < world.Crossings.Count; i++)
+                _lights[i] = new TrafficFlow.Light { Line = -world.Crossings[i].z - TrafficLightRules.StopLineOffset, Stop = world.Cycles[i].Color != LightColor.Green };
+            return world.Crossings.Count;
+        }
+
+        /// <summary>
+        /// A vehicle going your way inside a zone (centre at logic z <paramref name="zoneZ"/>) that will have driven out of
+        /// its far end before your front bumper reaches its near end (at your current speed).
+        /// </summary>
+        private static bool GoneBefore(Obj o, float zoneZ, float half, float speed, BalanceConfig cfg)
+        {
+            if (o.Drive <= 0.5f || o.Z > 0f) return false;
+            float exit = (o.Z + HazardCatalog.Get(o.Kind).HalfLength - (zoneZ - half)) / o.Drive;
+            float arrive = (-(zoneZ + half) - cfg.playerHalfLength) / Math.Max(1f, speed);
+            return exit < arrive;
+        }
+
+        /// <summary>Is there a stop line within 70 m ahead of logic z <paramref name="z"/> (red-light routes)?</summary>
+        private static bool NearLight(MockWorld world, EnvironmentKind env, float z)
+        {
+            if (!Environments.RedLightTraffic(env)) return false;
+            foreach (var (_, cz) in world.Crossings) { float line = cz + TrafficLightRules.StopLineOffset; if (line < z && line > z - 70f) return true; }
+            return false;
+        }
+
+        private static void Follow(List<Obj> objs, float dt, TrafficFlow.Light[] lights = null, int lightCount = 0)
         {
             if (_flow.Length < objs.Count) _flow = new TrafficFlow.Car[objs.Count * 2];
             for (int i = 0; i < objs.Count; i++)
@@ -25,11 +57,11 @@ namespace JeepneyRush.Tests
                 var o = objs[i];
                 var d = HazardCatalog.Get(o.Kind);
                 bool decor = HazardCatalog.IsDecor(o.Kind);
-                _flow[i] = new TrafficFlow.Car { Lane = o.Lane, Lane2 = -1, Pos = -o.Z, HalfLength = d.HalfLength, Speed = o.Speed, Drive = o.Drive,
+                _flow[i] = new TrafficFlow.Car { Lane = o.Lane, Lane2 = -1, Pos = -o.Z, HalfLength = d.HalfLength, Speed = o.Speed, Drive = o.Drive, AtLight = o.AtLight,
                     Blocks = !o.Hit && !decor && !(d.Soft && !o.Solid), Moves = !o.Hit && !decor };
             }
-            TrafficFlow.Step(_flow, objs.Count, dt, float.NaN);
-            for (int i = 0; i < objs.Count; i++) objs[i].Drive = _flow[i].Drive;
+            TrafficFlow.Step(_flow, objs.Count, dt, float.NaN, lights, lightCount);
+            for (int i = 0; i < objs.Count; i++) { objs[i].Drive = _flow[i].Drive; objs[i].AtLight = _flow[i].AtLight; }
         }
 
         private sealed class MockWorld : ISpawnSink
@@ -47,7 +79,9 @@ namespace JeepneyRush.Tests
                 {
                     if (o.Hit) continue;
                     var d = HazardCatalog.Get(o.Kind);
-                    output.Add(new PredictBlocker(o.Lane, o.Z, d.HalfLength, o.Drive, d.Soft && !o.Solid));
+                    var b = new PredictBlocker(o.Lane, o.Z, d.HalfLength, o.Drive, d.Soft && !o.Solid);
+                    if (o.Speed > 0f && o.Drive >= 0f) b.Free = Math.Max(o.Drive, o.Speed); // like the game: it pulls away from a light later
+                    output.Add(b);
                 }
             }
 
@@ -78,14 +112,29 @@ namespace JeepneyRush.Tests
             public readonly List<(GasStation station, float z)> Stations = new List<(GasStation, float)>();
             public void SpawnStation(GasStation station, float z) => Stations.Add((station, z));
             public readonly List<(Intersection x, float z)> Crossings = new List<(Intersection, float)>();
-            public void SpawnIntersection(Intersection x, float z) => Crossings.Add((x, z));
+            public readonly List<TrafficLightCycle> Cycles = new List<TrafficLightCycle>();
+            public BalanceConfig Cfg;
+            /// <summary>Riders waiting at the stops served (how crowded they were).</summary>
+            public int Offered;
+            public void SpawnIntersection(Intersection x, float z)
+            {
+                Crossings.Add((x, z));
+                Cycles.Add(new TrafficLightCycle(Cfg ?? new BalanceConfig(), x.Phase));
+                // like the game: traffic already waiting at the line
+                foreach (var q in x.Queue)
+                {
+                    float oz = z + TrafficLightRules.StopLineOffset + q.Back;
+                    Objs.Add(new Obj { W = Distance - oz, Kind = q.Kind, Lane = q.Lane, Z = oz, Speed = q.Speed, Drive = 0f, AtLight = true });
+                    Spawned[q.Kind] = Spawned.TryGetValue(q.Kind, out var n) ? n + 1 : 1;
+                }
+            }
         }
 
         private static (List<string> hits, int stops, int coins, int passengers, int powerUps, List<string> zoneIntrusions, MockWorld world) Simulate(int seed, float metres, EnvironmentKind env = EnvironmentKind.Manila, GameMode mode = GameMode.FreeRide)
         {
             var cfg = Environments.ApplyLanes(new BalanceConfig(), env); // the mountain is a two-lane road
             var rng = new GameRandom(seed);
-            var world = new MockWorld();
+            var world = new MockWorld { Cfg = cfg };
             var route = new PassengerRoute(cfg, rng, StopNames.ForEnvironment(env));
             var weather = new WeatherSchedule(seed, env);
             var jams = new JamSchedule(seed, env);
@@ -95,13 +144,14 @@ namespace JeepneyRush.Tests
                 ExtraWaiting = GameModes.ExtraWaiting(mode),
             };
             const float dt = 1f / 30f;
-            float distance = 0, speed = -1, brakeHold = 0;
+            float distance = 0, speed = -1, brakeHold = 0, simTime = 0;
             int lane = Environments.StartLane(cfg.laneCount), from = lane, all = (1 << cfg.laneCount) - 1;
             float laneT = 1, x = cfg.LaneX(lane), laneDur = cfg.laneChangeDuration;
             var hits = new List<string>();
             var intrusions = new List<string>();
             var blockers = new List<PredictBlocker>();
             var ivs = new List<LaneInterval>();
+            var simLines = new List<float>();
             const float step = 0.05f;
             int maxMove = (int)Math.Ceiling((cfg.laneChangeDuration * WeatherSchedule.LaneChangeFactor(cfg, 1) + cfg.laneChangeSlack) / step) + 1;
             const int horizonSteps = 600; // 30 s, same as the generator
@@ -111,7 +161,19 @@ namespace JeepneyRush.Tests
                 float target = cfg.SpeedAt(distance) * JamRules.SpeedCap(jams.At(distance)); // the jeepney crawls in a jam
                 speed = speed < 0 ? target : speed > target ? Math.Max(target, speed - JamRules.CapDecel * dt) : Math.Min(target, speed + JamRules.CapAccel * dt);
                 // a real driver brakes when no lane is safe (the game's guarantee: braking always avoids a crash)
-                if (brakeHold > 0) { speed = Math.Max(1.5f, speed - cfg.brakeDecel * dt); brakeHold -= dt; world.Brakes++; }
+                if (brakeHold > 0) { speed = Math.Max(Math.Min(speed, 1.5f), speed - cfg.brakeDecel * dt); brakeHold -= dt; world.Brakes++; }
+                // like a real driver (and the game's BRAKE, which stops fully): slow down behind traffic going your
+                // way in your lane – a slow car, or a queue at a red light or behind road works – and wait if it waits
+                foreach (var o in world.Objs)
+                {
+                    if (o.Hit || o.Speed <= 0f || o.Z >= 0f || (o.Lane != lane && !(laneT < 1 && o.Lane == from))) continue;
+                    if (!o.AtLight && !(o.Drive < o.Speed - 0.3f && NearLight(world, env, o.Z))) continue; // only a red-light queue: everything else is steered around (the planner sees road-works queues coming)
+                    float lead = Math.Max(0f, o.Drive);
+                    float gap = -o.Z - HazardCatalog.Get(o.Kind).HalfLength - cfg.playerHalfLength;
+                    if (speed > lead && gap < (speed * speed - lead * lead) / (2f * cfg.brakeDecel) + 2.5f + 0.6f * speed) { speed = Math.Max(lead, speed - cfg.brakeDecel * dt); world.Brakes++; }
+                }
+                simTime += dt;
+                if (simTime > 60f + metres / 2f) { hits.Add($"stuck@{distance:0}m"); if (Environment.GetEnvironmentVariable("DEBUG_SIM") == "1") { Console.WriteLine($"STUCK lane={lane} v={speed:0.0}"); foreach (var q in world.Objs) if (q.Z > -60 && q.Z < 40) Console.WriteLine($"   {q.Kind} L{q.Lane} z={q.Z:0.0} v={q.Speed:0.0} d={q.Drive:0.0} atl={q.AtLight} solid={q.Solid}"); for (int ci = 0; ci < world.Crossings.Count; ci++) if (world.Crossings[ci].z > -200 && world.Crossings[ci].z < 60) Console.WriteLine($"   CROSS z={world.Crossings[ci].z:0.0} {world.Cycles[ci].Color}"); } break; } // never waits forever
                 world.Lanes = laneT < 1 ? new[] { from, lane } : new[] { lane };
                 world.Distance = distance;
                 // like the game (GameplaySession → LevelSpawner.SetPlayerLanes): the director plans from the player's real lane(s)
@@ -127,7 +189,8 @@ namespace JeepneyRush.Tests
                 }
                 // like the game (TrafficFlow): nothing drives through anything; (FollowRules) only traffic directly
                 // behind the jeepney waits, other lanes drive on
-                Follow(world.Objs, dt);
+                foreach (var cy in world.Cycles) cy.Tick(dt);
+                Follow(world.Objs, dt, _lights, Lights(world, env));
                 foreach (var o in world.Objs) o.Z += (speed - (o.Z > 0 && o.Drive > 0 && FollowRules.BlockedBehind(cfg.LaneX(o.Lane), HazardCatalog.Get(o.Kind).HalfWidth, x, cfg.playerHalfWidth) ? Math.Min(o.Drive, speed) : o.Drive)) * dt;
                 world.Objs.RemoveAll(o => o.Z > cfg.despawnBehind + 6);
                 for (int i = 0; i < world.Stops.Count; i++)
@@ -135,13 +198,14 @@ namespace JeepneyRush.Tests
                     var (s, z) = world.Stops[i];
                     z += speed * dt;
                     world.Stops[i] = (s, z);
-                    if (!s.Resolved && z > 10) route.Serve(s);
+                    if (!s.Resolved && z > 10) { world.Offered += s.Waiting; route.Serve(s); }
                     // nothing may stand or drive in the PARA zone lane while the jeepney approaches it
                     if (s.Resolved || z < -110 || z > cfg.stopZoneLength / 2) continue;
                     foreach (var o in world.Objs)
                     {
                         if (o.Kind == HazardKind.RivalJeepney && (s.Rival >= 0 || o.Speed >= RivalRules.LeaveSpeed)) continue; // agawan: racing you to this stop is its whole point
                         if (o.Z > cfg.playerHalfLength) continue; // behind the jeepney: it waits behind you (FollowRules), it can't be in your way
+                        if (GoneBefore(o, z, cfg.stopZoneLength / 2, speed, cfg)) continue; // driving through it, but out of it before you get there (you waited at a light)
                         var d = HazardCatalog.Get(o.Kind);
                         bool fullWidth = d.HalfWidth >= HazardCatalog.FullRoadHalfWidth - 0.01f;
                         if ((o.Lane == s.Lane || fullWidth) && Math.Abs(o.Z - z) < cfg.stopZoneLength / 2 + d.HalfLength)
@@ -160,6 +224,7 @@ namespace JeepneyRush.Tests
                     foreach (var o in world.Objs)
                     {
                         if (o.Kind == HazardKind.RivalJeepney && o.Speed >= RivalRules.LeaveSpeed) continue; // gone at 38 m/s, away from you
+                        if (GoneBefore(o, z, cfg.stationZoneLength / 2, speed, cfg)) continue; // driving through it, but out of it before you get there
                         var d = HazardCatalog.Get(o.Kind);
                         bool fullWidth = d.HalfWidth >= HazardCatalog.FullRoadHalfWidth - 0.01f;
                         if ((o.Lane == st.Lane || fullWidth) && Math.Abs(o.Z - z) < cfg.stationZoneLength / 2 + d.HalfLength)
@@ -176,8 +241,9 @@ namespace JeepneyRush.Tests
                     world.Crossings[i] = (xs, z);
                     if (z < -110 || z > TrafficLightRules.HalfBox + 2) continue;
                     // nothing may stand or drive inside the intersection or on its approach while the jeepney comes
+                    // (big-city routes: except traffic going your way, which waits at the light like you)
                     foreach (var o in world.Objs)
-                        if (!(o.Kind == HazardKind.RivalJeepney && o.Speed >= RivalRules.LeaveSpeed) && o.Z > z - TrafficLightRules.HalfBox - HazardCatalog.Get(o.Kind).HalfLength && o.Z < z + TrafficLightRules.StopLineOffset + HazardCatalog.Get(o.Kind).HalfLength)
+                        if (!(o.Kind == HazardKind.RivalJeepney && o.Speed >= RivalRules.LeaveSpeed) && !(Environments.RedLightTraffic(env) && o.Speed > 0f) && o.Z > z - TrafficLightRules.HalfBox - HazardCatalog.Get(o.Kind).HalfLength && o.Z < z + TrafficLightRules.StopLineOffset + HazardCatalog.Get(o.Kind).HalfLength)
                         {
                             string tag = $"{o.Kind}@crossing{xs.Id}";
                             if (!intrusions.Contains(tag)) intrusions.Add(tag);
@@ -200,6 +266,10 @@ namespace JeepneyRush.Tests
                     {
                         blockers.Clear();
                         world.CollectBlockers(blockers);
+                        // like a driver who sees traffic braking behind road works or for a red light ahead
+                        simLines.Clear();
+                        if (Environments.RedLightTraffic(env)) foreach (var (xs, cz) in world.Crossings) if (cz + TrafficLightRules.StopLineOffset > -120f) simLines.Add(cz + TrafficLightRules.StopLineOffset); // the lights you can see
+                        TrafficFlow.PredictQueues(blockers, pv, cfg.playerHalfLength, simLines);
                         if (cautious) for (int i = 0; i < blockers.Count; i++) { var b = blockers[i]; b.Soft = false; blockers[i] = b; }
                         LaneOccupancy.BlockedIntervals(blockers, pv, 30.5f, cfg.playerHalfLength, ivs);
                         var free = new int[horizonSteps + maxMove + 1];
@@ -255,7 +325,8 @@ namespace JeepneyRush.Tests
                         if (Environment.GetEnvironmentVariable("DEBUG_SIM") == "1")
                         {
                             Console.WriteLine($"HIT {o.Kind} L{o.Lane} z={o.Z:0.0} | bot lane={lane} from={from} laneT={laneT:0.00} y={y:0.00} v={speed:0.0} target={target:0.0} jam={jams.At(distance):0.00} at={distance:0}");
-                            foreach (var q in world.Objs) if (q.Z > -60 && q.Z < 40) Console.WriteLine($"   {q.Kind} L{q.Lane} z={q.Z:0.0} v={q.Speed:0.0} solid={q.Solid}");
+                            foreach (var q in world.Objs) if (q.Z > -60 && q.Z < 40) Console.WriteLine($"   {q.Kind} L{q.Lane} z={q.Z:0.0} v={q.Speed:0.0} d={q.Drive:0.0} atl={q.AtLight} w={q.W:0} solid={q.Solid}");
+                            for (int ci = 0; ci < world.Crossings.Count; ci++) if (world.Crossings[ci].z > -200 && world.Crossings[ci].z < 60) Console.WriteLine($"   CROSS z={world.Crossings[ci].z:0.0} {world.Cycles[ci].Color} rem={world.Cycles[ci].Remaining:0.0}");
                         }
                     }
                 }
@@ -270,8 +341,10 @@ namespace JeepneyRush.Tests
             var (hits, stops, coins, passengers, powerUps, intrusions, world) = Simulate(seed, 2500, env, GameMode.RushHour);
             CollectionAssert.IsEmpty(hits, string.Join(", ", hits));
             CollectionAssert.IsEmpty(intrusions, "vehicles/obstacles in PARA zones: " + string.Join(", ", intrusions));
-            var (_, _, _, freePassengers, _, _, _) = Simulate(seed, 2500, env);
-            Assert.Greater(passengers, freePassengers, "crowded stops: more riders than a free ride on the same road");
+            var (_, _, _, freePassengers, _, _, free) = Simulate(seed, 2500, env);
+            // riders board up to the seats free (and get off at random stops), so compare how crowded the stops were
+            Assert.Greater(world.Offered, free.Offered, "crowded stops: more riders waiting than on a free ride on the same road");
+            Assert.GreaterOrEqual(passengers, freePassengers * 3 / 4, "and you still pick plenty of them up");
         }
 
         [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]

@@ -107,6 +107,11 @@ namespace JeepneyRush.Logic
         public static float StationSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 1.12f : k == EnvironmentKind.Baguio ? 0.9f : 1f; // Baguio: climbs burn more
         /// <summary>Signalised intersections are rare on mountain roads.</summary>
         /// <summary>Signalised crossroads (none on the mountain cliff road: a wall on one side, a drop on the other).</summary>
+        /// <summary>
+        /// Big-city routes where traffic going your way stops at red lights and queues at the line (Manila,
+        /// EDSA, Cebu, Quiapo). Elsewhere the crossings stay clear of traffic as before.
+        /// </summary>
+        public static bool RedLightTraffic(EnvironmentKind k) => k == EnvironmentKind.Manila || k == EnvironmentKind.Edsa || k == EnvironmentKind.Cebu || k == EnvironmentKind.Quiapo;
         public static bool Intersections(EnvironmentKind k) => k != EnvironmentKind.Mountain && k != EnvironmentKind.Nayon; // Nayon: no traffic lights in the barrio
         public static float IntersectionSpacingScale(EnvironmentKind k) => k == EnvironmentKind.Mountain ? 3.2f : k == EnvironmentKind.Edsa ? 1.8f : k == EnvironmentKind.Baguio ? 1.4f
             : k == EnvironmentKind.Ilocos ? 1.3f : k == EnvironmentKind.Bicol ? 1.15f : 1f;

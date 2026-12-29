@@ -24,6 +24,8 @@ namespace JeepneyRush
         public float Drive;
         /// <summary>Sa Aming Nayon: stopped at the far end of the wooden bridge, waiting for the jeepney to cross first.</summary>
         public bool HoldAtBridge;
+        /// <summary>Stopping (or stopped) at a red or yellow light (TrafficFlow).</summary>
+        public bool AtLight;
         public bool Solid;
         public bool Hit;
         /// <summary>Unique per spawn (pooled objects get a new one each time) – used to track near misses / overtakes.</summary>
@@ -89,6 +91,7 @@ namespace JeepneyRush
             Speed = speed;
             Drive = speed;
             HoldAtBridge = false;
+            AtLight = false;
             Solid = solid;
             Hit = false;
             SteppedAside = false;

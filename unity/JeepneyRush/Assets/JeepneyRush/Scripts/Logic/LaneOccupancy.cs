@@ -14,10 +14,23 @@ namespace JeepneyRush.Logic
         public float Speed;
         /// <summary>Soft hazards (humps, potholes, floods) never block a lane.</summary>
         public bool Soft;
+        /// <summary>
+        /// Red-light routes: the fastest it may drive (its own speed; <see cref="Speed"/> is what it drives now).
+        /// </summary>
+        public float Free;
+        /// <summary>
+        /// It may stop at a traffic light with its centre at <see cref="StopZ"/> and wait there for any length of
+        /// time: it can then be anywhere between there and where it would be driving at <see cref="Free"/>.
+        /// </summary>
+        public bool Stops;
+        public float StopZ;
+        /// <summary>It stops at <see cref="StopZ"/> and stays (queued behind an obstacle): its track is exact.</summary>
+        public bool ForGood;
 
         public PredictBlocker(int lane, float z, float halfLength, float speed, bool soft, int lane2 = -1)
         {
             Lane = lane; Z = z; HalfLength = halfLength; Speed = speed; Soft = soft; Lane2 = lane2;
+            Free = speed; Stops = false; StopZ = 0f; ForGood = false;
         }
     }
 
@@ -67,7 +80,42 @@ namespace JeepneyRush.Logic
                 float reach = b.HalfLength + playerHalfLength;
                 float closing = playerSpeed - b.Speed;
                 float t0, t1;
-                if (closing <= 0.25f)
+                if (b.Stops)
+                {
+                    // the nearest it can be: driving on as now until it reaches its stop, then waiting there;
+                    // the farthest: never stopping, at its full speed
+                    float ta = Math.Abs(b.Speed) > 0.01f ? Math.Max(0f, (b.Z - b.StopZ) / b.Speed) : float.MaxValue;
+                    float pv = Math.Max(0.01f, playerSpeed);
+                    if (b.Z >= -reach) t0 = 0f;
+                    else if (closing > 0.01f && (-reach - b.Z) / closing <= ta) t0 = (-reach - b.Z) / closing;
+                    else if (ta == float.MaxValue) t0 = (-reach - b.Z) / pv; // standing now
+                    else t0 = Math.Max(ta, (-reach - b.StopZ) / pv);        // (a stop behind it is the nearer, so safer, guess)
+                    if (b.ForGood)
+                    {
+                        // drives on until it reaches its place in the queue, then stays there
+                        if (closing > 0.01f && (reach - b.Z) / closing <= ta) t1 = (reach - b.Z) / closing;
+                        else if (ta == float.MaxValue) t1 = (reach - b.Z) / pv;
+                        else t1 = Math.Max(ta, (reach - Math.Min(b.StopZ, b.Z)) / pv);
+                    }
+                    else
+                    {
+                        float fv = Math.Max(b.Free, b.Speed), far = playerSpeed - fv;
+                        t1 = far > 0.25f ? (reach - b.Z) / far : horizon;
+                        if (b.Speed <= 0.01f && far > 0.25f)
+                        {
+                            // standing now: the soonest it can be gone is pulling away at once (TrafficFlow.Accel)
+                            const float a = TrafficFlow.Accel;
+                            float tb = (reach - b.Z - fv * fv / (2f * a)) / far;
+                            if (tb >= fv / a) t1 = tb;
+                            else
+                            {
+                                float disc = playerSpeed * playerSpeed - 2f * a * (reach - b.Z);
+                                t1 = disc >= 0f ? (playerSpeed - (float)Math.Sqrt(disc)) / a : t1;
+                            }
+                        }
+                    }
+                }
+                else if (closing <= 0.25f)
                 {
                     if (Math.Abs(b.Z) < reach) { t0 = 0; t1 = horizon; }
                     else continue;

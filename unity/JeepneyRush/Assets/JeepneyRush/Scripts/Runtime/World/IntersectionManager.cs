@@ -46,6 +46,8 @@ namespace JeepneyRush
         private float _time;
         public IReadOnlyList<IntersectionView> Items => _items;
         public System.Action<IntersectionView> RanRed;
+        /// <summary>Is a bot vehicle anywhere between these two Unity z? Side-street cars and walkers wait for it to clear.</summary>
+        public System.Func<float, float, bool> Occupied;
 
         public void Init(BalanceConfig cfg, EnvironmentKind env)
         {
@@ -142,7 +144,8 @@ namespace JeepneyRush
         private void TickCars(IntersectionView v, float dt, float viewZ)
         {
             float rw = SceneryBuilder.RoadHalfWidth, so = SceneryBuilder.SidewalkOuter;
-            bool go = CrossTrafficRules.CrossGreen(v.Light.Color, v.Light.Remaining, _cfg) && !CrossTrafficRules.JeepneyInBox(-viewZ, _cfg);
+            bool go = CrossTrafficRules.CrossGreen(v.Light.Color, v.Light.Remaining, _cfg) && !CrossTrafficRules.JeepneyInBox(-viewZ, _cfg)
+                && !BoxBusy(viewZ); // a bot that went through on yellow is still crossing
             // new arrivals from both side streets
             if (viewZ < 220f && viewZ > -20f)
                 for (int d = 0; d < 2; d++)
@@ -200,6 +203,10 @@ namespace JeepneyRush
             }
         }
 
+        /// <summary>A bot vehicle on the zebra crossing or in the box (from the stop line to the far side).</summary>
+        private bool BoxBusy(float viewZ) =>
+            Occupied != null && Occupied(viewZ - TrafficLightRules.StopLineOffset + 0.3f, viewZ + TrafficLightRules.HalfBox + 0.5f);
+
         private void ReleaseWalkers(IntersectionView v)
         {
             foreach (var w in v.Walkers) if (w != null) Services.Pools.Release(w.gameObject);
@@ -249,7 +256,7 @@ namespace JeepneyRush
                 v.LineZBefore = line;
 
                 // pedestrians use the zebra crossing in front of the jeepney while it has red
-                bool walk = c == LightColor.Red && v.Light.Remaining > 1.2f && !v.Ticketed;
+                bool walk = c == LightColor.Red && v.Light.Remaining > 1.2f && !v.Ticketed && !BoxBusy(p.z);
                 if (walk && v.Walkers.Count < 4 && p.z < 150f && Random.value < dt * 1.6f)
                 {
                     int variant = Random.Range(0, PropBuilder.PersonVariants);

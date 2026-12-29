@@ -80,7 +80,9 @@ namespace JeepneyRush
             {
                 if (h.Hit) continue;
                 int lane = h.TargetLane >= 0 ? h.Lane : h.Lane;
-                output.Add(new PredictBlocker(lane, h.LogicZ, h.Def.HalfLength, h.Drive, h.Def.Soft && !h.Solid, h.TargetLane));
+                var b = new PredictBlocker(lane, h.LogicZ, h.Def.HalfLength, h.Drive, h.Def.Soft && !h.Solid, h.TargetLane);
+                if (h.Speed > 0f && h.Drive >= 0f) b.Free = Mathf.Max(h.Drive, h.Speed); // waiting at a light (or behind one that is): it pulls away later
+                output.Add(b);
             }
         }
 
@@ -131,7 +133,23 @@ namespace JeepneyRush
         /// NaN): Sa Aming Nayon's wooden bridge is the jeepney's: oncoming vehicles that haven't reached the
         /// far end yet stop before this line and wait. Returns a vehicle that is waiting there, or null.
         /// </summary>
-        public static Hazard Flow(HazardManagerBase a, HazardManagerBase b, float dt, float holdLineZ)
+        public static Hazard Flow(HazardManagerBase a, HazardManagerBase b, float dt, float holdLineZ) => Flow(a, b, dt, holdLineZ, null, 0);
+
+        /// <summary>True if a moving road user (not knocked aside) is anywhere between Unity z <paramref name="z0"/> and <paramref name="z1"/>.</summary>
+        public static bool AnyMovingIn(HazardManagerBase a, HazardManagerBase b, float z0, float z1)
+        {
+            foreach (var m in new[] { a, b })
+                foreach (var h in m.Items)
+                {
+                    if (h.Hit || h.SteppedAside || Mathf.Abs(h.Speed) < 0.01f) continue;
+                    float z = h.transform.localPosition.z;
+                    if (z + h.Def.HalfLength > z0 && z - h.Def.HalfLength < z1) return true;
+                }
+            return false;
+        }
+
+        /// <summary>As above, with traffic lights for traffic going the jeepney's way (red-light routes).</summary>
+        public static Hazard Flow(HazardManagerBase a, HazardManagerBase b, float dt, float holdLineZ, TrafficFlow.Light[] lights, int lightCount)
         {
             FlowItems.Clear();
             FlowItems.AddRange(a.Items);
@@ -145,12 +163,12 @@ namespace JeepneyRush
                 FlowCars[i] = new TrafficFlow.Car
                 {
                     Lane = h.Lane, Lane2 = h.TargetLane, Pos = h.transform.localPosition.z, HalfLength = h.Def.HalfLength,
-                    Speed = h.Speed, Drive = h.Drive, Hold = h.HoldAtBridge,
+                    Speed = h.Speed, Drive = h.Drive, Hold = h.HoldAtBridge, AtLight = h.AtLight,
                     Blocks = !off && !(h.Def.Soft && !h.Solid), Moves = !off,
                 };
             }
-            int w = TrafficFlow.Step(FlowCars, n, dt, holdLineZ);
-            for (int i = 0; i < n; i++) { FlowItems[i].Drive = FlowCars[i].Drive; FlowItems[i].HoldAtBridge = FlowCars[i].Hold; }
+            int w = TrafficFlow.Step(FlowCars, n, dt, holdLineZ, lights, lightCount);
+            for (int i = 0; i < n; i++) { FlowItems[i].Drive = FlowCars[i].Drive; FlowItems[i].HoldAtBridge = FlowCars[i].Hold; FlowItems[i].AtLight = FlowCars[i].AtLight; }
             return w >= 0 ? FlowItems[w] : null;
         }
 
