@@ -68,12 +68,12 @@ namespace JeepneyRush.Logic.Geometry
             if (string.IsNullOrEmpty(L.CustomPlate)) return;
             void Plate(V3 c, V3 right, V3 normal, float w, float h)
             {
-                V3 up = new V3(0, 1, 0), lift = normal * 0.006f;
+                V3 up = new V3(0, 1, 0), lift = normal * 0.008f;
                 V3 hw = right * (w / 2f), hh = up * (h / 2f);
                 b.QuadColor("paint", "#0A7B3E", c - hw - hh + lift, c + hw - hh + lift, c + hw + hh + lift, c - hw + hh + lift, normal);       // green rim
-                V3 iw = right * (w / 2f - 0.02f), ih = up * (h / 2f - 0.02f), lift2 = normal * 0.009f;
+                V3 iw = right * (w / 2f - 0.02f), ih = up * (h / 2f - 0.02f), lift2 = normal * 0.018f;
                 b.QuadColor("paint", "#FFFFFF", c - iw - ih + lift2, c + iw - ih + lift2, c + iw + ih + lift2, c - iw + ih + lift2, normal);
-                StrokeFont.Draw(b, L.CustomPlate, c + normal * 0.004f, right, up, normal, h * 0.6f, w - 0.07f, "#0A7B3E", "#FFFFFF");
+                StrokeFont.Draw(b, L.CustomPlate, c + normal * 0.018f, right, up, normal, h * 0.6f, w - 0.07f, "#0A7B3E", "#FFFFFF", "paint", 2f); // layers 1 cm apart: no flicker from afar
             }
             // rear: over the painted stock plate on the left rear panel (seen from behind, +X is on the viewer's right)
             Plate(new V3(-0.64f, 0.94f, BodyRearZ), new V3(1, 0, 0), new V3(0, 0, -1), 0.44f, 0.16f);
@@ -90,7 +90,7 @@ namespace JeepneyRush.Logic.Geometry
             string fenderKey = L.ChromeLowerBody ? "chrome" : "paint";
 
             // ---------------------------------------------------------------- chassis
-            b.Box("paint", "#202126", 1.6f, 0.24f, 5.9f, 0, 0.5f, 0f);
+            b.Box("paint", "#202126", 1.6f, 0.24f, 5.86f, 0, 0.5f, 0f); // ends 2 cm inside the body's front and rear faces
             b.CylinderX("chrome", ChromeDark, 0.06f, 1.9f, 6, 0, WheelRadius, FrontAxleZ);
             b.CylinderX("chrome", ChromeDark, 0.06f, 1.9f, 6, 0, WheelRadius, RearAxleZ);
             // exhaust pipe
@@ -101,7 +101,7 @@ namespace JeepneyRush.Logic.Geometry
                 // ---------------------------------------------------------------- hood
                 var hoodProfile = new List<V2>
                 {
-                    new V2(1.2f, 0.62f), new V2(3.05f, 0.62f), new V2(3.05f, 1.12f), new V2(2.95f, 1.2f), new V2(1.2f, 1.34f),
+                    new V2(1.2f, 0.64f), new V2(3.05f, 0.64f), new V2(3.05f, 1.12f), new V2(2.95f, 1.2f), new V2(1.2f, 1.34f), // bottom 2 cm over the chassis rail
                 };
                 b.ExtrudeX("paint", hood, hoodProfile, -0.74f, 0.74f);
                 // hood chrome centre strip and side louvres
@@ -157,7 +157,7 @@ namespace JeepneyRush.Logic.Geometry
                     if (L.BeadedAntennas)
                         for (int k = 0; k < 9; k++) b.Sphere("paint", "#7A0F1A", 0.045f, sx * 1.02f, 0.75f + k * 0.12f, 3.3f, 6);
                     else
-                        for (int k = 0; k < 3; k++) b.Box("paint", k == 0 ? L.Accent1 : k == 1 ? L.Body : L.Hood, 0.03f, 0.22f, 0.04f, sx * 1.02f + (k - 1) * 0.03f, 1.95f, 3.3f, new Rot(0, 0, (k - 1) * 0.3f));
+                        for (int k = 0; k < 3; k++) b.Box("paint", k == 0 ? L.Accent1 : k == 1 ? L.Body : L.Hood, 0.03f, 0.22f, 0.02f + k * 0.012f, sx * 1.02f + (k - 1) * 0.03f, 1.95f, 3.3f, new Rot(0, 0, (k - 1) * 0.3f));
                 }
                 // signature horse mascots on the hood (or the owner's choice of ornament)
                 HoodOrnament(b, L.Ornament, C);
@@ -165,14 +165,14 @@ namespace JeepneyRush.Logic.Geometry
                 // ---------------------------------------------------------------- cab
                 b.Box("paint", paint, 2.0f, BeltY - SillY, 0.55f, 0, (BeltY + SillY) / 2, (BodyFrontZ + 1.2f) / 2);
                 // dashboard + steering wheel visible through the windshield
-                b.Box("paint", "#2B2B30", 1.8f, 0.2f, 0.3f, 0, BeltY + 0.05f, 1.05f);
+                b.Box("paint", "#2B2B30", 1.8f, 0.2f, 0.3f, 0, BeltY + 0.05f, 1.02f); // front face 2 cm behind the cab's, never on it
                 b.Lathe("paint", "#111111", new[] { new V2(0.17f, -0.02f), new V2(0.2f, 0f), new V2(0.17f, 0.02f) }, 12, -0.45f, 1.62f, 0.85f, new Rot(1.1f, 0, 0), false);
                 // windshield (split) with chrome frame
                 float wsBottom = BeltY, wsTop = RoofY - 0.04f;
                 b.Box("glass", Glass, 1.84f, wsTop - wsBottom, 0.04f, 0, (wsTop + wsBottom) / 2, 1.18f, new Rot(-0.08f, 0, 0));
-                b.Box("chrome", C, 0.06f, wsTop - wsBottom, 0.08f, 0, (wsTop + wsBottom) / 2, 1.2f, new Rot(-0.08f, 0, 0));
+                b.Box("chrome", C, 0.06f, wsTop - wsBottom + 0.03f, 0.1f, 0, (wsTop + wsBottom) / 2, 1.19f, new Rot(-0.08f, 0, 0)); // ends stand clear of the glass edges
                 foreach (float sx in new[] { -1f, 1f })
-                    b.Box("chrome", C, 0.08f, wsTop - wsBottom + 0.05f, 0.1f, sx * 0.96f, (wsTop + wsBottom) / 2, 1.2f, new Rot(-0.08f, 0, 0));
+                    b.Box("chrome", C, 0.08f, wsTop - wsBottom + 0.05f, 0.1f, sx * 0.945f, (wsTop + wsBottom) / 2, 1.2f, new Rot(-0.08f, 0, 0)); // 1.5 cm inside the cab sides
                 if (L.WindshieldTexture != null) FrontBanner(b, L.WindshieldTexture, wsTop - 0.17f, wsTop - 0.02f, 1.25f, 0.86f);
 
             }
@@ -446,7 +446,7 @@ namespace JeepneyRush.Logic.Geometry
             float cabLen = front - BodyFrontZ;
             float cabMid = (front + BodyFrontZ) / 2f;
             b.Box("paint", L.Body, 2.04f, BeltY - SillY, cabLen, 0, (BeltY + SillY) / 2, cabMid);
-            b.Box("paint", L.Accent1, 2.06f, 0.14f, cabLen, 0, SillY + 0.25f, cabMid);
+            b.Box("paint", L.Accent1, 2.06f, 0.14f, cabLen + 0.04f, 0, SillY + 0.25f, cabMid + 0.02f); // stands 4 cm proud of the nose
             b.Box("glass", Glass, 1.96f, RoofY - BeltY, cabLen - 0.25f, 0, (RoofY + BeltY) / 2, cabMid - 0.1f);
             foreach (float sx in new[] { -1f, 1f }) b.Box("paint", L.Body, 0.08f, RoofY - BeltY, 0.14f, sx * 0.99f, (RoofY + BeltY) / 2, front - 0.1f);
             b.Box("glass", "#22344A", 1.86f, RoofY - BeltY - 0.08f, 0.06f, 0, (RoofY + BeltY) / 2, front - 0.02f, new Rot(-0.12f, 0, 0));
@@ -460,15 +460,16 @@ namespace JeepneyRush.Logic.Geometry
             b.Box("paint", L.Accent1, 2.0f, 0.22f, 0.08f, 0, 1.15f, front + 0.02f);
             foreach (float sx in new[] { -1f, 1f })
             {
-                b.Box("glow", "#F4FBFF", 0.5f, 0.1f, 0.04f, sx * 0.68f, 1.0f, front + 0.05f);
-                b.Box("glow", "#FFB000", 0.14f, 0.1f, 0.04f, sx * 0.92f, 1.0f, front + 0.05f);
+                // the white lamp and the amber signal side by side (never overlapping), proud of the nose
+                b.Box("glow", "#F4FBFF", 0.42f, 0.085f, 0.05f, sx * 0.62f, 0.985f, front + 0.06f);
+                b.Box("glow", "#FFB000", 0.13f, 0.085f, 0.05f, sx * 0.915f, 0.985f, front + 0.06f);
                 b.Cylinder("chrome", L.Chrome, 0.015f, 0.015f, 0.45f, 6, sx * 1.12f, 1.78f, front - 0.25f, new Rot(0, 0, -sx * 0.9f));
                 b.Box("paint", "#111111", 0.08f, 0.3f, 0.2f, sx * 1.3f, 1.92f, front - 0.25f);
                 // wheel arches
                 b.Box("paint", "#1A1A1A", 0.08f, 0.2f, 1.1f, sx * 1.03f, 0.95f, FrontAxleZ);
             }
             b.Box("paint", "#2A2A2E", 1.2f, 0.2f, 0.05f, 0, 0.78f, front + 0.04f);
-            b.Box("paint", "#1A1A1A", 2.14f, 0.24f, 0.3f, 0, 0.5f, front + 0.12f);
+            b.Box("paint", "#1A1A1A", 2.14f, 0.27f, 0.3f, 0, 0.5f, front + 0.12f); // taller than the chassis rail it meets
             if (L.BusNose)
             {
                 // minibus: tall flat front with a big windshield and a folding door by the driver (curb side)

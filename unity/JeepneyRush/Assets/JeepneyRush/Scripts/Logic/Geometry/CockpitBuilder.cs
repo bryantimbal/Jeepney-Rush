@@ -63,7 +63,7 @@ namespace JeepneyRush.Logic.Geometry
                 b.Box("chrome", C, 0.08f, 0.04f, 1.8f, 0, 1.3f, 2.12f, new Rot(-0.075f, 0, 0));
                 foreach (float sx in new[] { -1f, 1f })
                 {
-                    b.Box(L.ChromeLowerBody ? "chrome" : "paint", L.ChromeLowerBody ? C : L.Body, 0.36f, 0.08f, 1.8f, sx * 0.9f, 1.0f, 2.1f);
+                    b.Box(L.ChromeLowerBody ? "chrome" : "paint", L.ChromeLowerBody ? C : L.Body, 0.36f, 0.08f, 1.78f, sx * 0.9f, 1.0f, 2.11f); // starts 2 cm ahead of the hood's back face
                     b.Lathe("chrome", C, new[] { new V2(0.0f, -0.12f), new V2(0.14f, -0.1f), new V2(0.19f, 0f), new V2(0.2f, 0.06f) }, 14, sx * 0.86f, 1.22f, 2.75f, new Rot((float)(Math.PI / 2), 0, 0));
                     b.Cylinder("glow", "#FFF6D0", 0.17f, 0.17f, 0.04f, 14, sx * 0.86f, 1.22f, 2.82f, new Rot((float)(Math.PI / 2), 0, 0));
                 }
@@ -87,7 +87,7 @@ namespace JeepneyRush.Logic.Geometry
             b.Box("paint", L.Trim, 2.04f, 0.035f, 0.04f, 0, roof - 0.02f, ws + 0.04f);
             // low dashboard with a chrome edge (keeps the road visible)
             b.Box("paint", "#2B2226", 1.84f, 0.12f, 0.24f, 0, 1.52f, ws - 0.14f);
-            b.Box("chrome", C, 1.84f, 0.02f, 0.025f, 0, 1.585f, ws - 0.26f);
+            b.Box("chrome", C, 1.8f, 0.02f, 0.025f, 0, 1.585f, ws - 0.26f);
             return b.Data;
         }
 
