@@ -62,9 +62,9 @@ namespace JeepneyRush.Logic
         public static float Weight(RiderKind k, EnvironmentKind env, bool night, float balikbayanBoost = 1f)
         {
             bool city = env == EnvironmentKind.Manila || env == EnvironmentKind.Edsa || env == EnvironmentKind.Cebu;
-            if (env == EnvironmentKind.Intramuros) city = true;
+            if (env == EnvironmentKind.Intramuros || env == EnvironmentKind.Davao) city = true;
             bool town = env == EnvironmentKind.Provincial || env == EnvironmentKind.Fiesta || env == EnvironmentKind.Mountain || env == EnvironmentKind.Baguio
-                || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon;
+                || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon || env == EnvironmentKind.SamarLeyte;
             switch (k)
             {
                 case RiderKind.Regular: return 50f;

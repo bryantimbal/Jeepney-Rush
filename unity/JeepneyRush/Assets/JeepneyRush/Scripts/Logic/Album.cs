@@ -30,6 +30,8 @@ namespace JeepneyRush.Logic
             new[] { "Plaza Miranda", "Sampaguita", "Tiangge", "Agawan sa Kanto" },             // Quiapo & Divisoria
             new[] { "Mayon Volcano", "Cagsawa Ruins", "Pili Nuts", "Bicol Express" },           // Bicol
             new[] { "Daang Baryo", "Tawiran sa Spillway", "Kariton ng Kalabaw", "Kubong Hintayan" }, // Sa Aming Nayon
+            new[] { "San Juanico Bridge", "Arko ng Tulay", "Banig ng Basey", "Binagol at Moron" },     // Samar-Leyte
+            new[] { "Mount Apo", "People's Park", "Durian", "Kadayawan" },                           // Davao City
         };
 
         /// <summary>

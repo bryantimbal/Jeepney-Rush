@@ -125,6 +125,8 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Provincial: return new[] { "BUKO PIE", "KESONG PUTI", "PASTILLAS", "PASALUBONG" };
                 case EnvironmentKind.Fiesta: return new[] { "KAKANIN", "PASTILLAS", "LECHE FLAN", "PASALUBONG" };
                 case EnvironmentKind.Nayon: return new[] { "KAKANIN", "SUMAN", "PANUTSA", "BIGAS" };
+                case EnvironmentKind.SamarLeyte: return new[] { "BINAGOL", "MORON", "BANIG", "PASALUBONG" };
+                case EnvironmentKind.Davao: return new[] { "DURIAN CANDY", "POMELO", "MARANG", "PASALUBONG" };
                 default: return new[] { "HOPIA", "CHICHARON", "POLVORON", "PASALUBONG" };
             }
         }
@@ -249,7 +251,7 @@ namespace JeepneyRush.Logic
             switch (env)
             {
                 case EnvironmentKind.Manila: case EnvironmentKind.Edsa: case EnvironmentKind.Cebu:
-                case EnvironmentKind.Quiapo: case EnvironmentKind.Intramuros: return TerminalStyle.City;
+                case EnvironmentKind.Quiapo: case EnvironmentKind.Intramuros: case EnvironmentKind.Davao: return TerminalStyle.City;
                 case EnvironmentKind.Mountain: case EnvironmentKind.Baguio: return TerminalStyle.Mountain;
                 case EnvironmentKind.Nayon: return TerminalStyle.Barrio;
                 default: return TerminalStyle.Town;
@@ -273,6 +275,8 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Quiapo: return ("PLAZA MIRANDA", "TUTUBAN");
                 case EnvironmentKind.Bicol: return ("LEGAZPI", "DARAGA");
                 case EnvironmentKind.Nayon: return ("BRGY. HALL", "SITIO BATO");
+                case EnvironmentKind.SamarLeyte: return ("TACLOBAN", "STA. RITA");
+                case EnvironmentKind.Davao: return ("SAN PEDRO", "BANKEROHAN");
                 default: return ("CUBAO", "QUIAPO");
             }
         }

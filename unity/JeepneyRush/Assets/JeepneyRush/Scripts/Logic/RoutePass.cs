@@ -7,8 +7,8 @@ namespace JeepneyRush.Logic
     /// besides the best-distance requirement every route has, each needs either "No Ads" or
     /// <see cref="AdsNeeded"/> rewarded ads watched for that route. Ads count up and the unlock is
     /// for good (the server keeps the count, so it survives reinstalls and new phones).
-    /// The original eight routes, and every route added after the four premium ones (Sa Aming
-    /// Nayon), stay free.
+    /// Samar-Leyte and Davao City (added after Sa Aming Nayon) are premium the same way.
+    /// The original eight routes and Sa Aming Nayon stay free.
     /// </summary>
     public static class RoutePass
     {
@@ -16,7 +16,10 @@ namespace JeepneyRush.Logic
 
         /// <summary>Premium routes: the four after the original eight (Intramuros .. Bicol). The server checks the same range.</summary>
         public const int PremiumFrom = Environments.DailyRoutes, PremiumTo = (int)EnvironmentKind.Bicol;
-        public static bool Premium(EnvironmentKind env) => (int)env >= PremiumFrom && (int)env <= PremiumTo;
+        /// <summary>Later premium routes (Samar-Leyte, Davao City): env 13..14, checked the same way by the server.</summary>
+        public const int LaterPremiumFrom = (int)EnvironmentKind.SamarLeyte, LaterPremiumTo = (int)EnvironmentKind.Davao;
+        public static bool Premium(EnvironmentKind env) =>
+            ((int)env >= PremiumFrom && (int)env <= PremiumTo) || ((int)env >= LaterPremiumFrom && (int)env <= LaterPremiumTo);
 
         public static int Watched(SaveData d, EnvironmentKind env)
         {

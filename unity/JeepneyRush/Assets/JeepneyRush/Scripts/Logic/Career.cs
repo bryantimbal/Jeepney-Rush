@@ -131,6 +131,10 @@ namespace JeepneyRush.Logic
               "Vigan hanggang Bangui. Bawal busina sa Vigan, madulas sa buhangin, malakas ang hangin sa dulo."),
             S("c3s6", 2, "Sa Aming Nayon", EnvironmentKind.Nayon, "SITIO MALIGAYA", "KISKISAN", 3000, 110, ShiftGoal.Passengers, 12,
               "Malayong baryo, lubak-lubak na daan. Dahan-dahan sa spillway, at hintayin ang kalabaw."),
+            S("c4s6", 3, "Tulay ng San Juanico", EnvironmentKind.SamarLeyte, "TACLOBAN", "STA. RITA", 4000, 160, ShiftGoal.CleanDistance, 1800,
+              "Tacloban hanggang Samar sa pinakamahabang tulay ng Pilipinas. Bawal mag-overtake at bawal huminto sa tulay!"),
+            S("c3s7", 2, "Durian at Disiplina", EnvironmentKind.Davao, "SAN PEDRO", "BANKEROHAN", 3400, 140, ShiftGoal.Passengers, 14,
+              "Mahigpit sa Davao: sundin ang speed limit. At tandaan, bawal ang durian sa loob ng jeep!"),
         };
 
         private static CareerShift S(string id, int ch, string title, EnvironmentKind env, string from, string to, int len, int boundary, ShiftGoal goal, int target, string intro) =>

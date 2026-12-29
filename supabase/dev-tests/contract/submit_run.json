@@ -12,7 +12,7 @@
         "xp": 1430,
         "gems": 0,
         "runs": 4,
-        "coins": 5965,
+        "coins": 5998,
         "level": 4,
         "owned": [
             "pilipinas",
@@ -43,51 +43,54 @@
             0,
             0,
             0,
+            0,
+            0,
+            0,
             0
         ],
         "ad_free": false,
-        "day_key": 20261226,
+        "day_key": 20261229,
         "user_id": "11111111-1111-1111-1111-111111111111",
         "missions": [
             {
                 "slot": 0,
-                "text": "Play 4 runs",
+                "text": "Play 5 runs",
                 "type": "Runs",
                 "period": "daily",
-                "reward": 133,
-                "target": 4
+                "reward": 166,
+                "target": 5
             },
             {
                 "slot": 1,
-                "text": "Drive 700 m in one run",
-                "type": "DistanceInRun",
+                "text": "Drive 300 m in the rain",
+                "type": "TotalWetDistance",
                 "period": "daily",
-                "reward": 108,
-                "target": 700
+                "reward": 100,
+                "target": 300
             },
             {
                 "slot": 2,
-                "text": "Drive 700 m without crashing",
+                "text": "Drive 500 m without crashing",
                 "type": "CleanDistanceInRun",
                 "period": "daily",
-                "reward": 137,
-                "target": 700
+                "reward": 112,
+                "target": 500
             },
             {
                 "slot": 0,
-                "text": "Drive 8,000 m in rain or typhoon this week",
-                "type": "TotalWetDistance",
+                "text": "Deliver 150 passengers this week",
+                "type": "TotalDeliveries",
                 "period": "weekly",
-                "reward": 1000,
-                "target": 8000
+                "reward": 950,
+                "target": 150
             },
             {
                 "slot": 1,
-                "text": "Earn 275 coins in tips this week",
-                "type": "TotalTips",
+                "text": "Earn 1,600 coins this week",
+                "type": "TotalCoins",
                 "period": "weekly",
-                "reward": 750,
-                "target": 275
+                "reward": 833,
+                "target": 1600
             }
         ],
         "upgrades": [
@@ -98,10 +101,13 @@
             1,
             0
         ],
-        "week_key": 156,
+        "week_key": 157,
         "cosmetics": [
         ],
         "route_ads": [
+            0,
+            0,
+            0,
             0,
             0,
             0,
@@ -118,9 +124,9 @@
         "best_clean": 2500,
         "best_score": 20419,
         "career_rank": 0,
-        "friend_code": "K55PRHL4",
+        "friend_code": "NL8U8GGN",
         "total_coins": 4632,
-        "display_name": "Driver-K55P",
+        "display_name": "Driver-NL8U",
         "is_anonymous": true,
         "best_distance": 5000,
         "daily_claimed": [
@@ -130,9 +136,9 @@
         ],
         "total_refuels": 4,
         "daily_progress": [
-            4,
-            700,
-            700
+            5,
+            300,
+            500
         ],
         "owned_products": [
         ],
@@ -143,8 +149,8 @@
         ],
         "total_power_ups": 8,
         "weekly_progress": [
-            3165,
-            0
+            24,
+            1600
         ],
         "total_deliveries": 24,
         "total_passengers": 40,

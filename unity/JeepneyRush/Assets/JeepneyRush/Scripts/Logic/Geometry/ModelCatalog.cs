@@ -138,6 +138,10 @@ namespace JeepneyRush.Logic.Geometry
             // Sa Aming Nayon: every scenery design, the bamboo shed, the pickup spot and the bottled-gas store
             for (int v = 0; v < RouteSections.Variants(EnvironmentKind.Nayon); v++)
                 if (RouteSections.Canonical(EnvironmentKind.Nayon, v) == v) yield return ("chunk_nayon_" + v, SceneryProvinces.ChunkVariant(EnvironmentKind.Nayon, v));
+            // Samar-Leyte (the San Juanico Bridge) and Davao City: every scenery design
+            foreach (var env in new[] { EnvironmentKind.SamarLeyte, EnvironmentKind.Davao })
+                for (int v = 0; v < RouteSections.Variants(env); v++)
+                    if (RouteSections.Canonical(env, v) == v) yield return ("chunk_" + env.ToString().ToLowerInvariant() + "_" + v, SceneryProvinces.ChunkVariant(env, v));
             yield return ("shed_bamboo", SceneryNayon.BambooShed());
             yield return ("stopspot_2lane", SceneryNayon.StopSpot(3.1f, 16f));
             yield return ("bottlegas_store", SceneryNayon.BottleGasStore(1.8f, 14f));

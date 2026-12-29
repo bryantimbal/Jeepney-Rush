@@ -149,7 +149,7 @@ namespace JeepneyRush.Tests
             Assert.GreaterOrEqual(idx, 0);
             var s = Career.Shifts[idx];
             Assert.AreEqual(Nayon, s.Env);
-            Assert.AreEqual(Career.Shifts.Length - 1, idx, "appended: indexes never move");
+            Assert.AreEqual(24, idx, "appended: indexes never move");
             var names = new List<string>();
             foreach (int i in StopNames.ForEnvironment(Nayon)) names.Add(StopNames.All[i]);
             CollectionAssert.Contains(names, s.From);

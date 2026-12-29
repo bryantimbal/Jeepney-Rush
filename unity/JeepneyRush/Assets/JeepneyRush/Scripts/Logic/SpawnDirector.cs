@@ -334,7 +334,8 @@ namespace JeepneyRush.Logic
             {
                 float at = _nextCrossingAt;
                 int guard = 0;
-                while (OverlapsAny(at - TrafficLightRules.StopLineOffset - 40, at + TrafficLightRules.HalfBox + 15) && guard++ < 20) at += 40f;
+                while ((OverlapsAny(at - TrafficLightRules.StopLineOffset - 40, at + TrafficLightRules.HalfBox + 15)
+                        || RouteSections.TouchesCrossing(_env, at - TrafficLightRules.StopLineOffset - 60, at + TrafficLightRules.HalfBox + 30)) && guard++ < 60) at += 40f; // no crossroads on a bridge
                 // Baguio: crossroads only in town (Session Road), never out on the mountain highway
                 if (!MountainCity.TownSpan(_env, at - TrafficLightRules.StopLineOffset - 40, at + TrafficLightRules.HalfBox + 20))
                 {
@@ -481,6 +482,8 @@ namespace JeepneyRush.Logic
         public float CrowdScale = 1f;
         /// <summary>Chinese New Year in Binondo (dragon dances join the road events). Set by the session.</summary>
         public bool ChineseNewYear;
+        /// <summary>Kadayawan festival in Davao City (August): floats and street dancers join the road events. Set by the session.</summary>
+        public bool Kadayawan;
         /// <summary>
         /// Mayon ashfall (Bicol): the same banks the session shows (a separate instance with the
         /// run's seed). Ash drifts lie on the road inside them and one face-mask stall stands in each.
@@ -993,6 +996,8 @@ namespace JeepneyRush.Logic
             }
             // Chinese New Year in Binondo: dragon dances come down the street (decided on the route stream)
             if (ChineseNewYear && RouteSections.At(_env, distance - z) == RouteSection.Binondo && _routeRng.Chance(RoadEvents.DragonDanceShare)) kind = RoadEventKind.DragonDance;
+            // Kadayawan in Davao (August): the festival floats and street dancers come down the road
+            if (Kadayawan && _env == EnvironmentKind.Davao && !night && _routeRng.Chance(RoadEvents.KadayawanShare)) kind = RoadEventKind.ParadeFloat;
             RoadEvents.Build(kind, _eventRng.Int(0, _cfg.laneCount - 1), _cfg.laneCount, _pieces);
             _cands.Clear();
             foreach (var p in _pieces)

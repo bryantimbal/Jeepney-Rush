@@ -231,6 +231,11 @@ namespace JeepneyRush.Logic.Geometry
                     case "bagnet": b.Box("paint", i % 2 == 0 ? "#B5651D" : "#E9C46A", 0.24f, 0.12f, 0.2f, x - 0.2f, y + 1.14f, gz); break;
                     case "chichacorn": b.Box("paint", "#F4C430", 0.18f, 0.24f, 0.12f, x - 0.2f, y + 1.2f, gz); break;
                     case "suman": b.Box("paint", "#5E8C3A", 0.09f, 0.09f, 0.3f, x - 0.2f, y + 1.12f, gz, new Rot(0, 0.2f * i, 0)); break; // in banana leaf
+                    case "binagol": b.Sphere("paint", "#6B4423", 0.15f, x - 0.2f, y + 1.15f, gz, 8, 1f, 0.7f, 1f); b.Cylinder("paint", "#6A3D8F", 0.13f, 0.13f, 0.02f, 8, x - 0.2f, y + 1.25f, gz); break; // taro sweet in its coconut shell
+                    case "banig": b.Cylinder("paint", i % 2 == 0 ? "#C8102E" : "#E9C46A", 0.08f, 0.08f, 0.42f, 8, x - 0.2f, y + 1.13f, gz, new Rot(0, 0, (float)Math.PI / 2f)); break; // rolled woven mats
+                    case "tinapa": b.Box("paint", i % 2 == 0 ? "#B8792E" : "#8C5A2B", 0.08f, 0.04f, 0.26f, x - 0.2f, y + 1.11f, gz, new Rot(0, 0.15f * i, 0)); break; // smoked fish
+                    case "pomelo": b.Sphere("paint", "#B5C74A", 0.16f, x - 0.2f, y + 1.17f, gz, 8, 1f, 0.95f, 1f); break;
+                    case "durian": b.Sphere("paint", "#7D8C3A", 0.17f, x - 0.2f, y + 1.18f, gz, 8, 1f, 1.15f, 1f); b.Cylinder("paint", "#5E6B2A", 0.02f, 0.03f, 0.08f, 5, x - 0.2f, y + 1.39f, gz); break;
                     case "buko": b.Sphere("paint", "#6B8E23", 0.17f, x - 0.2f, y + 1.18f, gz, 8, 1f, 1.1f, 1f); b.Cylinder("paint", "#F4F1DE", 0.08f, 0.08f, 0.03f, 8, x - 0.2f, y + 1.36f, gz); break;
                     default: b.Box("paint", "#8C5A2B", 0.22f, 0.14f, 0.18f, x - 0.2f, y + 1.15f, gz); break; // pili packs
                 }

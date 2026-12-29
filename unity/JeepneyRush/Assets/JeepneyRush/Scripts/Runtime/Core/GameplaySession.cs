@@ -198,6 +198,7 @@ namespace JeepneyRush
                 : Racing ? (EnvironmentKind)Ghost.env : (EnvironmentKind)Services.Save.Data.selectedEnvironment;
             _cfg = BuildRunConfig();
             Services.Audio.SetRoute(_env);
+            RiderDialects.Current = RiderDialects.For(_env); // Cebu, Davao, Samar-Leyte: local speech bubbles
             EnvironmentSetup.Apply(_env);
             _camera = EnvironmentSetup.EnsureCamera().GetComponent<CameraController>();
 
@@ -287,6 +288,7 @@ namespace JeepneyRush
 
         private void OnDestroy()
         {
+            RiderDialects.Current = RiderDialect.Tagalog; // the menus and other scenes stay in Tagalog
             GameEvents.StateChanged -= OnStateChanged;
             if (Services.UI != null) Services.UI.WalkthroughSkipRequested -= SkipWalkthrough;
             RoadCurve.Shape = null;

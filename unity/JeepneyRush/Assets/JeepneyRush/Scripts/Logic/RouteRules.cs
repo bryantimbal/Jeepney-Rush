@@ -179,7 +179,35 @@ namespace JeepneyRush.Logic
 
         // ------------------------------------------------------------------ Divisoria market
         /// <summary>Riders with big shopping bags (two seats) are far more common in Divisoria.</summary>
-        public static float BayongBoost(EnvironmentKind env) => env == EnvironmentKind.Quiapo ? 2.6f : 1f;
+        // ------------------------------------------------------------------ the San Juanico Bridge (Samar-Leyte)
+        /// <summary>
+        /// No overtaking on the bridge: in the oncoming lane over the water for longer than this (s) is a
+        /// rating hit (the lane change itself is never stopped or changed: steering is untouched).
+        /// </summary>
+        public const float NoOvertakeGrace = 0.9f;
+        /// <summary>Stopped on the deck for this long (s): BAWAL HUMINTO (rating).</summary>
+        public const float SjStopSeconds = 2.5f;
+        /// <summary>The sea wind under the steel arch: the top speed drops to this share (speed only).</summary>
+        public const float ArchWindKeep = 0.88f;
+        /// <summary>A whole crossing without a hit, an overtake or a stop on the deck.</summary>
+        public const int SanJuanicoCleanScore = 300;
+        public static bool OvertakeOnBridge(EnvironmentKind env, float w, int lane, int laneCount, float inLaneFor) =>
+            Environments.TwoWay(env) && laneCount == 2 && lane == Environments.OncomingLane && RouteSections.OnSanJuanico(env, w) && inLaneFor > NoOvertakeGrace;
+
+        // ------------------------------------------------------------------ Davao City: the speed-limit zone
+        /// <summary>The posted limit (km/h), the speed gun's tolerance, and how long after the sign it starts reading.</summary>
+        public const float ZoneLimitKmh = 40f, ZoneToleranceKmh = 5f, ZoneGraceSeconds = 1.5f;
+        /// <summary>The jeepney eases down to just under the limit by itself in the zone (like on the wooden bridge).</summary>
+        public const float ZoneCruiseKmh = 37f;
+        /// <summary>The whole zone driven within the limit.</summary>
+        public const int ZoneCleanScore = 120;
+        public static bool ZoneTooFast(float kmh) => kmh > ZoneLimitKmh + ZoneToleranceKmh;
+        public static float ZoneSpeedFactor(float cruise) => Math.Min(1f, ZoneCruiseKmh / 3.6f / Math.Max(1f, cruise));
+
+        /// <summary>Kadayawan, Davao's harvest festival: the whole of August.</summary>
+        public static bool Kadayawan(EnvironmentKind env, DateTime day) => env == EnvironmentKind.Davao && day.Month == 8;
+
+                public static float BayongBoost(EnvironmentKind env) => env == EnvironmentKind.Quiapo ? 2.6f : 1f;
     }
 
     /// <summary>
@@ -212,7 +240,11 @@ namespace JeepneyRush.Logic
                 case RouteSection.Albay: return ((int)Math.Floor(w / 500f)) % 2 == 0 ? "PILI" : "BICOL EXPRESS";
                 case RouteSection.Barrio: return "SUMAN";
                 case RouteSection.Bukid: return "BUKO";
-                default: return "";
+                case RouteSection.Tacloban: return "BINAGOL";
+                case RouteSection.Samar: return ((int)Math.Floor(w / 500f)) % 2 == 0 ? "BANIG" : "TINAPA";
+                case RouteSection.Poblacion: return "POMELO";
+                case RouteSection.Prutasan: return "DURIAN";
+                default: return ""; // the San Juanico Bridge: no stalls, no stopping
             }
         }
 
@@ -225,7 +257,8 @@ namespace JeepneyRush.Logic
         public static string Color(string item) =>
             item == "HOPIA" ? "#C8102E" : item == "EMPANADA" ? "#E07A1F" : item == "PILI" ? "#8C5A2B" : item == "BICOL EXPRESS" ? "#B3261E" : item == "SAMPAGUITA" ? "#2E7D4F"
             : item == "BAGNET" ? "#9C4A1A" : item == "CHICHACORN" ? "#D9A21B" : item == Mask ? "#2B6CB0"
-            : item == "SUMAN" ? "#4E7D3A" : item == "BUKO" ? "#6B8E23" : "#7A4E2D";
+            : item == "SUMAN" ? "#4E7D3A" : item == "BUKO" ? "#6B8E23"
+            : item == "BINAGOL" ? "#6A3D8F" : item == "BANIG" ? "#C8102E" : item == "TINAPA" ? "#8C5A2B" : item == "POMELO" ? "#D68C1B" : item == "DURIAN" ? "#4F6B2A" : "#7A4E2D";
     }
 
     /// <summary>A planned PABILI stall on the right curb.</summary>

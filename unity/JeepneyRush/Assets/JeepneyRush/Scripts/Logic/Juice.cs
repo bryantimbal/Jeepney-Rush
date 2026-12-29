@@ -56,7 +56,7 @@ namespace JeepneyRush.Logic
     {
         public static EnforcerKind For(EnvironmentKind env) =>
             env == EnvironmentKind.Manila || env == EnvironmentKind.Edsa ? EnforcerKind.Mmda
-            : env == EnvironmentKind.Cebu || env == EnvironmentKind.Baguio ? EnforcerKind.CityTraffic
+            : env == EnvironmentKind.Cebu || env == EnvironmentKind.Baguio || env == EnvironmentKind.Davao ? EnforcerKind.CityTraffic
             : env == EnvironmentKind.Fiesta || env == EnvironmentKind.Nayon ? EnforcerKind.Tanod // barangay tanods: the fiesta, and the barrio road (no police out there)
             : env == EnvironmentKind.Intramuros || env == EnvironmentKind.Quiapo ? EnforcerKind.Mmda // still Metro Manila
             : EnforcerKind.Police; // provincial, beach and mountain roads: police checkpoints
@@ -117,7 +117,8 @@ namespace JeepneyRush.Logic
         {
             if (rng.Chance(0.5)) return Pick(Board, rng);
             var names = StopNames.ForEnvironment(env);
-            return $"ISANG {StopNames.All[names[rng.Int(0, names.Count - 1)]]} PO!";
+            string stop = StopNames.All[names[rng.Int(0, names.Count - 1)]];
+            return RiderDialects.Board(stop, $"ISANG {stop} PO!");
         }
         public static readonly string[] Alight = { "PARA PO!", "SA TABI LANG PO!", "DITO NA LANG PO, SALAMAT!", "PARA PO, SA KANTO LANG!", "KUYA, SA TABI-TABI LANG!", "PARA PO SA MAY ALFAMART!", "DIYAN SA MAY PULANG GATE!", "PARA PO, LAGPAS NA AKO!", "KUYA, YUNG SUKLI KO PO!", "SA HARAP NG SIMBAHAN PO!", "PARA! ...AY, DITO NA NGA PALA!" };
         public static readonly string[] Ticket = { "HULI KA, BOSS!", "LISENSYA, KUYA!", "OVERSPEEDING YAN!", "ANONG PANGALAN MO, BOSS?", "KITA MO 'YUNG KARATULA?", "SEMINAR KA NA NAMAN, BOSS!" };
@@ -163,6 +164,10 @@ namespace JeepneyRush.Logic
         // ---- jeepney barkers ("barker" / "dispatcher") calling riders at the stops
         public static readonly string[] BarkerFill = { "ISA NA LANG, LARGA NA!", "KASYA PA SA KANAN!", "DALAWA PA SA KALIWA!", "USOG-USOG PO, KASYA PA!", "SAKAY NA, ALIS NA!", "MAY BAKANTE PA, SAKAY NA!", "KASYA PA ANG ISA, PAYAT 'YAN!", "SABIT NA LANG KUNG MAPILIT!", "PUNO NA? DI PA! TATLO PA!", "SA KANDUNGAN NA LANG, SIR!", "UPO NA, USOG KONTI!" };
         public static readonly string[] BarkerThanks = { "SIGE, LARGA!", "O, ANDAR NA!", "SALAMAT, BOSS!", "PANG-KAPE LANG, BOSS!", "INGAT, PARE!", "SA SUSUNOD ULIT, BOSS!", "PAMBILI KO NG YOSI, SALAMAT!", "SALAMAT, ARANGKADA!" };
+        // Samar-Leyte: the San Juanico Bridge; Davao City: the speed gun
+        public static readonly string[] BridgeOvertake = { "KUYA, BAWAL MAG-OVERTAKE SA TULAY!", "BALIK SA LANE MO, KUYA!", "INGAT SA TULAY, KUYA!" };
+        public static readonly string[] BridgeDone = { "ANG GANDA NG SAN JUANICO!", "SALAMAT, KUYA! NAKATAWID NA TAYO!", "ANG HABA NG TULAY!" };
+        public static readonly string[] ZoneTicket = { "KUYA, MAY SPEED GUN DITO!", "DAHAN-DAHAN, KUYA! STRIKTO DITO!", "NA-TICKETAN TULOY TAYO, KUYA!" };
         public static readonly string[] BarkerFull = { "PUNO NA 'YAN! SUSUNOD NA LANG!", "WALA NANG UPUAN, NEXT JEEP!", "PUNO NA, BOSS!", "SABIT NA LANG KUNG GUSTO!", "SA BUBONG NA LANG!", "TIIS-TIIS MUNA!" };
         public static readonly string[] BarkerSkipped = { "HOY! MAY SASAKAY DITO!", "BOSS! BAKIT DI KA HUMINTO?!", "SAYANG! MAY PASAHERO DITO!", "SAYANG ANG BARYA, BOSS!", "HOY! ANG ARTE MO NAMAN!", "SIGE, SA IBANG JEEP NA SILA!" };
 
@@ -203,7 +208,7 @@ namespace JeepneyRush.Logic
             for (int guard = 0; guard < 12 && Array.IndexOf(recent, pick, 0, keep) >= 0; guard++) pick = rng.Int(0, lines.Length - 1);
             for (int i = recent.Length - 1; i > 0; i--) recent[i] = recent[i - 1];
             recent[0] = pick;
-            return lines[pick];
+            return RiderDialects.Localize(lines, lines[pick]); // Bisaya routes: often the local version (own random stream)
         }
     }
 }

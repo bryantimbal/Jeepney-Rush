@@ -39,16 +39,16 @@ namespace JeepneyRush
             _sky = new GameObject("Birds").transform; _sky.SetParent(transform, false);
 
             int people = env == EnvironmentKind.Fiesta || env == EnvironmentKind.Quiapo ? 18 : env == EnvironmentKind.Manila ? 14 : env == EnvironmentKind.Edsa ? 12 : env == EnvironmentKind.Cebu ? 12
-                : env == EnvironmentKind.Intramuros ? 12 : env == EnvironmentKind.Baguio ? 9 : env == EnvironmentKind.Ilocos ? 8 : env == EnvironmentKind.Beach ? 7
+                : env == EnvironmentKind.Intramuros || env == EnvironmentKind.Davao ? 12 : env == EnvironmentKind.SamarLeyte ? 8 : env == EnvironmentKind.Baguio ? 9 : env == EnvironmentKind.Ilocos ? 8 : env == EnvironmentKind.Beach ? 7
                 : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon ? 6 : 4;
             for (int i = 0; i < people; i++) AddWalker(false, i);
             int dogs = env == EnvironmentKind.Edsa ? 0 : env == EnvironmentKind.Baguio ? 1 : 2;
             for (int i = 0; i < dogs; i++) AddWalker(true, i);
-            bool farm = env == EnvironmentKind.Provincial || env == EnvironmentKind.Mountain || env == EnvironmentKind.Beach || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon;
+            bool farm = env == EnvironmentKind.Provincial || env == EnvironmentKind.Mountain || env == EnvironmentKind.Beach || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon || env == EnvironmentKind.SamarLeyte;
             if (farm) for (int i = 0; i < 3; i++) AddChicken(i);
 
             // birds: what flies depends on the route
-            string color = env == EnvironmentKind.Beach || env == EnvironmentKind.Cebu || env == EnvironmentKind.Ilocos ? "#F2F2F2" // gulls
+            string color = env == EnvironmentKind.Beach || env == EnvironmentKind.Cebu || env == EnvironmentKind.Ilocos || env == EnvironmentKind.SamarLeyte ? "#F2F2F2" // gulls
                 : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon ? "#FAFAFA" // egrets (tagak)
                 : env == EnvironmentKind.Mountain ? "#4A3B2E"                                             // hawk
                 : "#5E636E";                                                                              // pigeons / maya

@@ -45,6 +45,13 @@ namespace JeepneyRush
         private float _bridgeBumpM, _bridgeFastT;
         private Hazard _bridgeLast;
         private int _peopleSerial;
+        // Samar-Leyte: the San Juanico Bridge (over the water, a clean crossing so far, overtaking / stopped timers)
+        private bool _sjOn, _sjDirty, _sjStopped, _archShown;
+        private float _sjOvertakeT, _sjOvertakeShownT, _sjStillT;
+        private int _sjHits;
+        // Davao City: the speed-limit zone (in it, ticketed, time since the sign), Kadayawan
+        private bool _zoneOn, _zoneTicket, _kadayawanShown;
+        private float _zoneT, _zoneFastT;
 
         private void SetupRoutes()
         {
@@ -63,6 +70,11 @@ namespace JeepneyRush
             _bridgeBumpM = _bridgeFastT = 0f;
             _bridgeLast = null;
             _peopleSerial = 0;
+            _sjOn = _sjDirty = _sjStopped = _archShown = false;
+            _sjOvertakeT = _sjOvertakeShownT = _sjStillT = 0f;
+            _sjHits = 0;
+            _zoneOn = _zoneTicket = _kadayawanShown = false;
+            _zoneT = _zoneFastT = 0f;
             _ash = AshfallBanks.Has(_env) ? new AshfallBanks(_seed, _env) : null;
             _weather.Ash = 0f;
             Services.UI.SetAshHaze(0f);
@@ -71,6 +83,7 @@ namespace JeepneyRush
             var today = PhilippineTime.Now;
             _director.CrowdScale = calendar ? RouteRules.CrowdScale(today.DayOfWeek) : 1f;
             _director.ChineseNewYear = calendar && ChineseNewYear.On(_env, today);
+            _director.Kadayawan = calendar && RouteRules.Kadayawan(_env, today);
             if (_mayon == null && _env == EnvironmentKind.Bicol)
             {
                 _mayon = new GameObject("Mayon").AddComponent<MayonBackdrop>();
@@ -152,6 +165,14 @@ namespace JeepneyRush
             TickPeople(dt, v, baseV);
             TickPalay();
             TickPabili(dt, v);
+            TickSanJuanico(dt, w, v, playing);
+            TickSpeedZone(dt, w, v, baseV, playing);
+            if (_director.Kadayawan && !_kadayawanShown && playing && w > 40f)
+            {
+                _kadayawanShown = true;
+                Services.UI.Float("KADAYAWAN FESTIVAL SA DAVAO!", UIManager.FloatKind.Big);
+                Services.UI.Float("MAY PARADA · SUNDAN NANG DAHAN-DAHAN", UIManager.FloatKind.Info);
+            }
             if (_director.ChineseNewYear && !_cnyShown && _section == RouteSection.Binondo && playing)
             {
                 _cnyShown = true;
@@ -388,6 +409,100 @@ namespace JeepneyRush
             Services.Audio.Play(Logic.Audio.Sfx.Bump, 1f, 0.8f);
             Services.UI.Float("LAMPAS 20 KM/H! KUMAKALABOG ANG TULAY", UIManager.FloatKind.Bad);
             if (HasRiders) Services.UI.Say(_rng.Chance(0.5) ? "KUYA, BAKA BUMIGAY ANG TULAY!" : "DAHAN-DAHAN! KAHOY LANG 'YAN!", _passengers.RiderHead(), true);
+        }
+
+        // ---------------------------------------------------------------- the San Juanico Bridge (Samar-Leyte)
+        /// <summary>
+        /// The longest bridge in the Philippines: one lane each way, no overtaking (staying in the oncoming
+        /// lane over the water costs rating), no stopping on the deck (a warning; the bonus is lost), and the sea wind under the steel arch
+        /// lowers the top speed. A clean crossing (no hit, no overtaking, no stop) earns a bonus. Speed and
+        /// the rating only: the steering is never touched.
+        /// </summary>
+        private void TickSanJuanico(float dt, float w, float v, bool playing)
+        {
+            if (_env != EnvironmentKind.SamarLeyte) return;
+            bool on = RouteSections.OnSanJuanico(_env, w);
+            if (on && !_sjOn) { _sjDirty = _sjStopped = _archShown = false; _sjOvertakeT = _sjStillT = 0f; _sjHits = _hits; }
+            if (on)
+            {
+                if (_hits != _sjHits) _sjDirty = true;
+                // in the oncoming lane over the water
+                _sjOvertakeT = _player.Lanes.Lane == Environments.OncomingLane && !_player.Lanes.Changing ? _sjOvertakeT + dt : 0f;
+                if (_sjOvertakeShownT > 0f) _sjOvertakeShownT -= dt;
+                if (playing && RouteRules.OvertakeOnBridge(_env, w, _player.Lanes.Lane, _cfg.laneCount, _sjOvertakeT) && _sjOvertakeShownT <= 0f)
+                {
+                    _sjOvertakeShownT = 8f;
+                    _sjDirty = true;
+                    Rate(RatingEvent.RudeHorn);
+                    Services.UI.Float("BAWAL MAG-OVERTAKE SA TULAY!", UIManager.FloatKind.Bad);
+                    if (HasRiders) Services.UI.Say(Lines.Pick(Lines.BridgeOvertake, _rng), _passengers.RiderHead(), true);
+                }
+                // stopped on the deck
+                _sjStillT = v <= _cfg.stopSpeed + 0.2f ? _sjStillT + dt : 0f;
+                if (playing && !_sjStopped && _sjStillT >= RouteRules.SjStopSeconds && !_dying)
+                {
+                    // a warning only (traffic ahead can stop you too): the clean-crossing bonus is lost, the rating is not
+                    _sjStopped = _sjDirty = true;
+                    Services.UI.Float("BAWAL HUMINTO SA TULAY! TULOY LANG", UIManager.FloatKind.Info);
+                }
+                // the sea wind under the arch (speed only)
+                if (RouteSections.OnArch(_env, w))
+                {
+                    _routeSpeed *= RouteRules.ArchWindKeep;
+                    if (playing && !_archShown) { _archShown = true; Services.UI.Float("MALAKAS ANG HANGIN SA ARKO", UIManager.FloatKind.Info); }
+                }
+            }
+            else if (_sjOn && playing && !_sjDirty && _hits == _sjHits && w > RouteSections.SjFrom)
+            {
+                _score.AddScore(RouteRules.SanJuanicoCleanScore);
+                Rate(RatingEvent.Smooth);
+                Services.Audio.PlayCoin(1.1f);
+                Services.UI.Float($"NATAWID ANG SAN JUANICO! +{RouteRules.SanJuanicoCleanScore}", UIManager.FloatKind.Good);
+                if (HasRiders) Services.UI.Say(Lines.Pick(Lines.BridgeDone, _rng), _passengers.RiderHead());
+            }
+            _sjOn = on;
+        }
+
+        // ---------------------------------------------------------------- Davao City: the speed-limit zone
+        /// <summary>
+        /// Downtown Davao's speed-limit zone: at the SPEED LIMIT sign the jeepney eases down to just under
+        /// 40 km/h by itself; arrive too fast and the speed gun catches you (a ticket, rating), drive the
+        /// whole zone within the limit for a bonus. Speed, braking and the rating only.
+        /// </summary>
+        private void TickSpeedZone(float dt, float w, float v, float baseV, bool playing)
+        {
+            if (_env != EnvironmentKind.Davao) return;
+            bool on = RouteSections.SpeedZone(_env, w);
+            if (on && !_zoneOn)
+            {
+                _zoneTicket = false;
+                _zoneT = _zoneFastT = 0f;
+                if (playing) { Services.UI.Float($"SPEED LIMIT {RouteRules.ZoneLimitKmh:0} KM/H", UIManager.FloatKind.Big); Services.UI.Float("MAY SPEED GUN · MAGPRENO", UIManager.FloatKind.Info); }
+            }
+            if (on)
+            {
+                _zoneT += dt;
+                _routeSpeed *= RouteRules.ZoneSpeedFactor(baseV);
+                float kmh = Logic.Speedometer.Kmh(v);
+                _zoneFastT = RouteRules.ZoneTooFast(kmh) ? _zoneFastT + dt : 0f;
+                if (playing && !_zoneTicket && _zoneT > RouteRules.ZoneGraceSeconds && _zoneFastT > 0.4f)
+                {
+                    _zoneTicket = true;
+                    int fine = EnforcerRules.Fine(_score.Coins);
+                    _score.SpendCoins(fine);
+                    Services.Audio.Play(Logic.Audio.Sfx.Whistle);
+                    Rate(RatingEvent.Ticket);
+                    Services.UI.Float(fine > 0 ? $"OVERSPEEDING! SPEED GUN · -{fine} COINS" : "OVERSPEEDING! WARNING", UIManager.FloatKind.Bad);
+                    if (HasRiders) Services.UI.Say(Lines.Pick(Lines.ZoneTicket, _rng), _passengers.RiderHead(), true);
+                }
+            }
+            else if (_zoneOn && playing && !_zoneTicket)
+            {
+                _score.AddScore(RouteRules.ZoneCleanScore);
+                Rate(RatingEvent.PoliteCheckpoint);
+                Services.UI.Float($"DISIPLINADONG TSUPER! +{RouteRules.ZoneCleanScore}", UIManager.FloatKind.Good);
+            }
+            _zoneOn = on;
         }
 
         // ---------------------------------------------------------------- palay drying on the road
@@ -664,8 +779,10 @@ namespace JeepneyRush
                         Services.Audio.Play(Logic.Audio.Sfx.CoinRush, 0.8f, 1.1f);
                         _fx.Confetti(_player.transform.position + new Vector3(0, 2.5f, -2f), 16);
                         Services.UI.Float($"NABILI ANG {s.Stop.Item}! TIP +{PabiliRules.TipCoins}", UIManager.FloatKind.Big);
-                        bool mask = s.Stop.Item == PabiliRules.Mask;
+                        bool mask = s.Stop.Item == PabiliRules.Mask, durian = s.Stop.Item == "DURIAN";
+                        // Davao: BAWAL ANG DURIAN SA LOOB NG JEEP, so the durian rides home sealed in a box
                         Services.UI.Say(mask ? (_rng.Chance(0.5) ? "SALAMAT, KUYA! MAKAKAHINGA NA!" : "MAY MASK NA KAMI! TULOY TAYO!")
+                            : durian ? (_rng.Chance(0.5) ? "NAKAKAHON PO, KUYA! WALANG AMOY!" : "SALAMAT! PANG-UWI 'TO, SELYADO!")
                             : _rng.Chance(0.5) ? "SALAMAT, KUYA! ANG SARAP!" : "AYOS! PASALUBONG 'TO!", _passengers.RiderHead());
                     }
                     else Services.UI.Float($"{s.Stop.Item} · WALANG PASAHERONG BIBILI", UIManager.FloatKind.Info);

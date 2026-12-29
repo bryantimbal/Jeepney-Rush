@@ -46,7 +46,7 @@ namespace JeepneyRush.Logic
             {
                 var prev = _spells[_spells.Count - 1].Kind;
                 // mostly fair weather: long dry spells, shorter rain, typhoons rare (likelier by the sea)
-                float typhoon = _plannedTo < TyphoonFrom ? 0 : _env == EnvironmentKind.Beach ? 0.5f : _env == EnvironmentKind.Mountain || _env == EnvironmentKind.Bicol || _env == EnvironmentKind.Ilocos || _env == EnvironmentKind.Nayon ? 0.4f : 0.3f;
+                float typhoon = _plannedTo < TyphoonFrom ? 0 : _env == EnvironmentKind.Beach ? 0.5f : _env == EnvironmentKind.Mountain || _env == EnvironmentKind.Bicol || _env == EnvironmentKind.Ilocos || _env == EnvironmentKind.Nayon || _env == EnvironmentKind.SamarLeyte ? 0.4f : 0.3f; // Eastern Visayas: typhoon country
                 WeatherKind k;
                 int guard = 0;
                 do k = _rng.Weighted(new (WeatherKind, float)[] { (WeatherKind.Clear, 3.2f), (WeatherKind.Rain, 1.1f), (WeatherKind.Typhoon, typhoon) });
@@ -293,6 +293,7 @@ namespace JeepneyRush.Logic
         private readonly float _h1, _h2, _l1, _l2, _hL1, _hL2, _lL1, _lL2;
         private readonly bool _city; // Baguio: bends only out on the highway stretches (see MountainCity)
         private readonly bool _river; // Sa Aming Nayon: the road dips down to every river spillway
+        private readonly bool _strait; // Samar-Leyte: level on the San Juanico Bridge (the water under it stays flat)
 
         /// <summary>Steepest grade a route may have (Baguio's city streets are famously steep).</summary>
         /// <summary>How far the road 10 m ahead may drift sideways (lanes must stay readable): the zigzag road allows a bit more.</summary>
@@ -308,10 +309,12 @@ namespace JeepneyRush.Logic
             // the mountain road climbs and winds the most (still ≤ 12% grade, checked by tests)
             float hills = env == EnvironmentKind.Mountain ? 5f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? 6f : env == EnvironmentKind.Nayon ? 3f : env == EnvironmentKind.Beach || env == EnvironmentKind.Ilocos ? 4f
                 : env == EnvironmentKind.Intramuros || env == EnvironmentKind.Quiapo ? 1.5f
-                : env == EnvironmentKind.Baguio ? 8f : env == EnvironmentKind.Cebu ? 4f : env == EnvironmentKind.Edsa ? 2.5f : 3f; // Baguio: steep city hills; EDSA: flyovers
+                : env == EnvironmentKind.Baguio ? 8f : env == EnvironmentKind.Cebu ? 4f : env == EnvironmentKind.Edsa ? 2.5f
+                : env == EnvironmentKind.SamarLeyte ? 3.5f : env == EnvironmentKind.Davao ? 2.5f : 3f; // Baguio: steep city hills; EDSA: flyovers
             float bends = env == EnvironmentKind.Manila || env == EnvironmentKind.Quiapo ? 22f : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol ? 34f : env == EnvironmentKind.Nayon ? 40f : env == EnvironmentKind.Mountain ? 48f
                 : env == EnvironmentKind.Intramuros ? 16f : env == EnvironmentKind.Ilocos ? 36f
-                : env == EnvironmentKind.Edsa ? 14f : env == EnvironmentKind.Cebu ? 26f : env == EnvironmentKind.Baguio ? 52f : 50f; // Baguio switchbacks, winding coastal road
+                : env == EnvironmentKind.Edsa ? 14f : env == EnvironmentKind.Cebu ? 26f : env == EnvironmentKind.Baguio ? 52f
+                : env == EnvironmentKind.SamarLeyte ? 32f : env == EnvironmentKind.Davao ? 20f : 50f; // Baguio switchbacks, winding coastal road
             _h1 = hills * rng.Range(0.7f, 1f);
             _h2 = hills * rng.Range(0.3f, 0.5f);
             _l1 = bends * rng.Range(0.7f, 1f);
@@ -323,6 +326,7 @@ namespace JeepneyRush.Logic
             _hp = rng.Range(0, 6.28f);
             _lp = rng.Range(0, 6.28f);
             _river = env == EnvironmentKind.Nayon;
+            _strait = env == EnvironmentKind.SamarLeyte;
             if (env == EnvironmentKind.Mountain)
             {
                 // zigzag cliff road: tight S-bends one after another, and long climbs and
@@ -347,7 +351,7 @@ namespace JeepneyRush.Logic
         /// <summary>Flat at the start so the run begins on a level, straight road.</summary>
         private static float Ramp(float w) { float t = Math.Max(0, Math.Min(1, (w - 120f) / 250f)); return t * t * (3 - 2 * t); }
 
-        public float Height(float w) => Ramp(w) * (float)(_h1 * Math.Sin(w / _hL1 + _hp) + _h2 * Math.Sin(w / _hL2 + _hp * 2))
+        public float Height(float w) => Ramp(w) * (_strait ? RouteSections.HillScale(EnvironmentKind.SamarLeyte, w) : 1f) * (float)(_h1 * Math.Sin(w / _hL1 + _hp) + _h2 * Math.Sin(w / _hL2 + _hp * 2))
             - (_river ? RouteSections.SpillwayDip(EnvironmentKind.Nayon, w) : 0f);
         public float Lateral(float w) => Ramp(w) * (_city ? 0.12f + 0.88f * MountainCity.HighwayBlend(w) : 1f) * (float)(_l1 * Math.Sin(w / _lL1 + _lp) + _l2 * Math.Sin(w / _lL2 + _lp * 3));
 

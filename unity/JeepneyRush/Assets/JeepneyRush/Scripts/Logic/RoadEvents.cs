@@ -26,6 +26,8 @@ namespace JeepneyRush.Logic
         public static float WarnCooldown(RoadEventKind e) => e >= RoadEventKind.DragonDance && e != RoadEventKind.DragonDance && e != RoadEventKind.FallenTree ? 22f : 0f;
         /// <summary>Dragon dances join Binondo's events during Chinese New Year (share of event rows).</summary>
         public const float DragonDanceShare = 0.45f;
+        /// <summary>Kadayawan floats join Davao's daytime events in August (share of event rows).</summary>
+        public const float KadayawanShare = 0.4f;
         /// <summary>Distance ahead at which the HUD announces an event.</summary>
         public const float WarnAt = 95f;
 
@@ -150,6 +152,12 @@ namespace JeepneyRush.Logic
                     // (chickens also cross now and then on ordinary rows, so the village events carry most of the weight here)
                     return new[] { (RoadEventKind.Chickens, 0.4f), (RoadEventKind.Carabao, 1.1f), (RoadEventKind.StrayDog, 0.8f), (RoadEventKind.StalledJeepney, 0.3f),
                                    (RoadEventKind.Videoke, 1.5f), (RoadEventKind.Bayanihan, 1.4f), (RoadEventKind.StreetBasketball, 1.5f), (RoadEventKind.Palay, 1.6f) };
+                case EnvironmentKind.SamarLeyte: // Tacloban's tricycles and pedicabs, the coastal barrios of Samar
+                    return new[] { (RoadEventKind.Pedicab, 1.2f), (RoadEventKind.StrayDog, 0.9f), (RoadEventKind.Taho, 0.8f), (RoadEventKind.Carabao, 0.5f),
+                                   (RoadEventKind.StalledJeepney, 0.6f), (RoadEventKind.Construction, 0.5f) };
+                case EnvironmentKind.Davao: // a disciplined city: road works and the odd stalled jeep (Kadayawan floats in August)
+                    return new[] { (RoadEventKind.Taho, 1.2f), (RoadEventKind.Construction, 1f), (RoadEventKind.StalledJeepney, 0.7f), (RoadEventKind.Pedicab, 0.6f),
+                                   (RoadEventKind.StrayDog, 0.5f) };
                 default: // Manila streets
                     return new[] { (RoadEventKind.Taho, 1.3f), (RoadEventKind.Pedicab, 1.2f), (RoadEventKind.StalledJeepney, 1f), (RoadEventKind.StrayDog, 0.9f),
                                    (RoadEventKind.Basketball, 0.8f), (RoadEventKind.Construction, 1f) };

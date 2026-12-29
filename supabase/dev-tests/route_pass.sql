@@ -1,4 +1,4 @@
--- Premium routes: 3 verified rewarded ads per route (kind 'routeunlock', ref = env 8..11), counted in the snapshot.
+-- Premium routes: 3 verified rewarded ads per route (kind 'routeunlock', ref = env 8..11 and 13..14), counted in the snapshot.
 \set ON_ERROR_STOP on
 \pset tuples_only on
 \pset format unaligned
@@ -11,7 +11,7 @@ select pg_temp.as_user(:'u') \g /dev/null
 set role authenticated;
 do $$ declare r jsonb; c0 int; begin
   r := public.jr_get_state();
-  assert jsonb_array_length(r->'route_ads') = 12 and (r->'route_ads'->>9)::int = 0, 'counts for every route: ' || (r->'route_ads')::text;
+  assert jsonb_array_length(r->'route_ads') = 15 and (r->'route_ads'->>9)::int = 0, 'counts for every route: ' || (r->'route_ads')::text;
   c0 := (r->>'coins')::int;
   r := public.jr_claim_ad_reward('test-r1:routeunlock:9');
   assert (r->>'ok')::boolean and (r->'snapshot'->'route_ads'->>9)::int = 1, 'one ad counted: ' || r::text;
@@ -25,6 +25,15 @@ do $$ declare r jsonb; c0 int; begin
   assert (r->'snapshot'->'route_ads'->>8)::int = 0, 'other routes unaffected';
   r := public.jr_claim_ad_reward('test-r5:routeunlock:3');
   assert r->>'reason' = 'unknown_item', 'free routes need no ads';
+  -- Samar-Leyte (13) and Davao City (14) are premium too; Sa Aming Nayon (12) stays free
+  r := public.jr_claim_ad_reward('test-r7:routeunlock:13');
+  assert (r->>'ok')::boolean and (r->'snapshot'->'route_ads'->>13)::int = 1, 'Samar-Leyte ad counted: ' || r::text;
+  r := public.jr_claim_ad_reward('test-r8:routeunlock:14');
+  assert (r->>'ok')::boolean and (r->'snapshot'->'route_ads'->>14)::int = 1 and (r->'snapshot'->'route_ads'->>13)::int = 1, 'Davao ad counted: ' || r::text;
+  r := public.jr_claim_ad_reward('test-r9:routeunlock:12');
+  assert r->>'reason' = 'unknown_item', 'Nayon is free';
+  r := public.jr_claim_ad_reward('test-r10:routeunlock:15');
+  assert r->>'reason' = 'unknown_item', 'no route 15';
   r := public.jr_claim_ad_reward('test-r6:routeunlock:x');
   assert r->>'reason' = 'unknown_item', 'bad ref';
   assert (public.jr_get_state()->>'coins')::int = c0, 'route ads pay no coins';

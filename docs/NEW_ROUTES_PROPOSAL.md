@@ -1,6 +1,6 @@
 # Proposed routes: Samar–Leyte and Davao City, plus Bisaya passenger lines
 
-Status: design only. Nothing here is in the game yet.
+Status: built in v1.8.0 (premium routes: distance + 3 ads or No Ads). Device testing pending. The bridge stop is a warning only (no rating hit), so traffic that blocks you never costs rating.
 Mockups: `scripts/store-assets/mockups/new-routes.mjs`. Boards: `BOARD=samar` / `BOARD=davao python3 scripts/store-assets/mockups/manual-board.py`.
 
 House rules that apply to everything below:

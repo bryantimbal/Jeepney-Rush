@@ -25,11 +25,15 @@ namespace JeepneyRush
         private enum SinkKind { None, Ground, Edge }
         private sealed class Strip
         {
-            public Mesh Mesh; public Vector3[] Base; public Vector3[] Work; public Vector3 Origin; public SinkKind Sink;
+            public Mesh Mesh; public Vector3[] Base; public Vector3[] Work; public Vector3 Origin; public SinkKind Sink; public bool IsGround;
             // texture coordinates, kept in step when rows are moved onto the bridge's deck ends
             public Vector2[] Uv, UvWork; public Vector2 UvPerMetre; public bool Moved;
         }
         private readonly List<Strip> _strips = new List<Strip>();
+        // Samar-Leyte: the water of San Juanico Strait under the bridge
+        private GameObject _strait;
+        private Mesh _straitMesh;
+        private Vector3[] _straitBase, _straitWork;
         private bool _bent;
         private float _roadDry = 0.45f;
         private float _scroll;
@@ -47,6 +51,7 @@ namespace JeepneyRush
             _active.Clear();
             _strips.Clear();
             _free.Clear();
+            _strait = null;
             Build(env);
         }
 
@@ -84,12 +89,13 @@ namespace JeepneyRush
             }
             var groundColor = env == EnvironmentKind.Provincial ? new Color(0.42f, 0.6f, 0.3f) : env == EnvironmentKind.Beach ? new Color(0.91f, 0.85f, 0.65f)
                 : env == EnvironmentKind.Mountain ? new Color(0.3f, 0.42f, 0.26f) : env == EnvironmentKind.Baguio ? new Color(0.28f, 0.42f, 0.3f)
-                : env == EnvironmentKind.Cebu ? new Color(0.45f, 0.44f, 0.42f) : env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon ? new Color(0.4f, 0.58f, 0.3f)
+                : env == EnvironmentKind.Cebu ? new Color(0.45f, 0.44f, 0.42f) : env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon || env == EnvironmentKind.SamarLeyte ? new Color(0.4f, 0.58f, 0.3f)
                 : env == EnvironmentKind.Ilocos ? new Color(0.78f, 0.7f, 0.52f) : new Color(0.42f, 0.42f, 0.44f);
             var groundMat = MaterialLibrary.Lit(Texture2D.whiteTexture, groundColor, 0, 0.1f);
             if (Environments.CliffRoad(env)) CliffGround(groundMat, centre);
             else if (MountainCity.Has(env)) { } // Baguio: every slice carries its own ground (the highway drops away)
             else Plane("Ground", groundMat, new Vector3(0, -0.05f, centre), new Vector2(240, RoadLength)).GetComponent<MeshRenderer>().receiveShadows = false;
+            if (env == EnvironmentKind.SamarLeyte) BuildStrait(centre);
 
             SegmentRoot = new GameObject("Segments").transform;
             SegmentRoot.SetParent(transform, false);
@@ -224,7 +230,7 @@ namespace JeepneyRush
             mesh.bounds = new Bounds(new Vector3((a.x + b.x) / 2, 0, a.z + length / 2), new Vector3(Mathf.Abs(b.x - a.x) + 300f, 120f, length + 20f));
             var sink = name == "Sidewalk" || name == "Ground" ? SinkKind.Ground : name == "RoadEdge" || name == "RoadDeck" || name == "Curb" ? SinkKind.Edge : SinkKind.None;
             var perMetre = rows > 0 && length > 0.01f ? (uv[2] - uv[0]) / (length / rows) : Vector2.zero;
-            _strips.Add(new Strip { Mesh = mesh, Base = verts, Work = (Vector3[])verts.Clone(), Origin = origin, Sink = sink, Uv = uv, UvWork = (Vector2[])uv.Clone(), UvPerMetre = perMetre });
+            _strips.Add(new Strip { Mesh = mesh, Base = verts, Work = (Vector3[])verts.Clone(), Origin = origin, Sink = sink, IsGround = name == "Ground", Uv = uv, UvWork = (Vector2[])uv.Clone(), UvPerMetre = perMetre });
             return mesh;
         }
 
@@ -239,9 +245,11 @@ namespace JeepneyRush
                 return;
             }
             _bent = true;
-            bool river = Environment == EnvironmentKind.Nayon;
+            bool river = Environment == EnvironmentKind.Nayon, strait = Environment == EnvironmentKind.SamarLeyte;
+            if (_strait != null) PlaceStrait();
             foreach (var st in _strips)
             {
+                if (strait) { BendStrait(st); continue; }
                 var sink = river ? st.Sink : SinkKind.None;
                 bool moved = false;
                 for (int i = 0; i < st.Base.Length; i++)
@@ -266,6 +274,87 @@ namespace JeepneyRush
                     st.Moved = moved;
                 }
             }
+        }
+
+        /// <summary>
+        /// Samar-Leyte: the ground (not the road or the walkways: the bridge deck carries them) drops below the
+        /// water of San Juanico Strait between the abutments, with the rows at the abutments moved onto them.
+        /// </summary>
+        private void BendStrait(Strip st)
+        {
+            bool moved = false;
+            for (int i = 0; i < st.Base.Length; i++)
+            {
+                var v = st.Base[i];
+                if (!st.IsGround) { st.Work[i] = v + RoadCurve.Offset(st.Origin.z + v.z); continue; }
+                float w = RoadCurve.Distance + st.Origin.z + v.z;
+                float dz = RouteSections.StraitSnap(w, RowMetres) - w;
+                if (dz != 0f) { v.z += dz; w += dz; moved = true; }
+                st.Work[i] = v + RoadCurve.Offset(st.Origin.z + v.z);
+                st.Work[i].y -= RouteSections.StraitCut(w);
+                st.UvWork[i] = st.Uv[i] + st.UvPerMetre * dz;
+            }
+            st.Mesh.vertices = st.Work;
+            if (moved || st.Moved) { st.Mesh.uv = st.UvWork; st.Moved = moved; }
+        }
+
+        private void BuildStrait(float centre)
+        {
+            const float half = 160f;
+            int rows = Mathf.CeilToInt(RoadLength / RowMetres);
+            var verts = new Vector3[(rows + 1) * 2];
+            var nrm = new Vector3[verts.Length];
+            var tris = new int[rows * 6];
+            for (int r = 0; r <= rows; r++)
+            {
+                float z = centre - RoadLength / 2f + RoadLength * r / rows;
+                verts[r * 2] = new Vector3(-half, 0, z);
+                verts[r * 2 + 1] = new Vector3(half, 0, z);
+                nrm[r * 2] = nrm[r * 2 + 1] = Vector3.up;
+            }
+            for (int r = 0; r < rows; r++)
+            {
+                int i = r * 2, t = r * 6;
+                tris[t] = i; tris[t + 1] = i + 2; tris[t + 2] = i + 1;
+                tris[t + 3] = i + 1; tris[t + 4] = i + 2; tris[t + 5] = i + 3;
+            }
+            _straitMesh = new Mesh { name = "Strait" };
+            _straitMesh.MarkDynamic();
+            _straitMesh.vertices = verts;
+            _straitMesh.normals = nrm;
+            _straitMesh.triangles = tris;
+            _straitBase = verts;
+            _straitWork = (Vector3[])verts.Clone();
+            _strait = new GameObject("Strait");
+            _strait.transform.SetParent(transform, false);
+            _strait.AddComponent<MeshFilter>().sharedMesh = _straitMesh;
+            var mr = _strait.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = MaterialLibrary.Lit(Texture2D.whiteTexture, new Color(0.16f, 0.45f, 0.56f), 0f, 0.82f);
+            mr.receiveShadows = false;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _strait.SetActive(false);
+        }
+
+        /// <summary>
+        /// The strait's water: a flat sheet below the deck, kept level (the hills are flat at the bridge) and
+        /// following the bend, shown only while a bridge is in view.
+        /// </summary>
+        private void PlaceStrait()
+        {
+            float b = RouteSections.CurrentOrNextSanJuanico(RoadCurve.Distance - RoadNear);
+            float near = RoadCurve.Distance - RoadNear, far = RoadCurve.Distance + RoadLength - RoadNear;
+            bool show = b < far && b + RouteSections.SjLength > near;
+            if (_strait.activeSelf != show) _strait.SetActive(show);
+            if (!show) return;
+            // the sheet's rows follow the road's bend (they never move along the road)
+            for (int i = 0; i < _straitBase.Length; i++)
+            {
+                var v = _straitBase[i];
+                var o = RoadCurve.Offset(v.z);
+                _straitWork[i] = new Vector3(v.x + o.x, o.y - RouteSections.StraitDepth, v.z + o.z);
+            }
+            _straitMesh.vertices = _straitWork;
+            _straitMesh.RecalculateBounds();
         }
 
         /// <summary>Rain makes the asphalt darker and glossy (reflections of the sky).</summary>
@@ -309,13 +398,27 @@ namespace JeepneyRush
         /// A free segment for the slice centred at z. Baguio: the slice must match the stretch
         /// (Session Road town or mountain highway, and which side the drop is on); elsewhere any.
         /// </summary>
+        private bool Fits(int v, RouteSection sec, int slot) =>
+            RouteSections.VariantSection(Environment, v) == sec && (slot >= 0 ? RouteSections.Design(Environment, v) == slot : !RouteSections.Slotted(Environment, v));
+
         private RoadSegment PickFree(float z)
         {
             if (RouteSections.Has(Environment))
             {
                 // newer routes: the slice must belong to the section of the road under it
-                var sec = RouteSections.At(Environment, RoadCurve.Distance + z);
+                float c = RoadCurve.Distance + z;
+                var sec = RouteSections.At(Environment, c);
+                // San Juanico's abutments and arch, Davao's zone signs: each in its own place (slot), the
+                // other slices from the section's ordinary ones
+                int slot = RouteSections.Slot(Environment, c);
                 int m = 0;
+                foreach (var s in _free) if (Fits(s.Variant, sec, slot)) m++;
+                if (m > 0)
+                {
+                    int k = _rng.Next(m);
+                    foreach (var s in _free) if (Fits(s.Variant, sec, slot) && k-- == 0) return s;
+                }
+                m = 0;
                 foreach (var s in _free) if (RouteSections.VariantSection(Environment, s.Variant) == sec) m++;
                 if (m > 0)
                 {

@@ -255,15 +255,16 @@ namespace JeepneyRush.Tests
 
         [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
         [TestCase(5)] [TestCase(6)] [TestCase(7)] [TestCase(8)]
-        [TestCase(11)] [TestCase(12)] [TestCase(13)] [TestCase(18)] [TestCase(19)] [TestCase(20)]
+        [TestCase(11)] [TestCase(12)] [TestCase(13)] [TestCase(14)] [TestCase(18)] [TestCase(19)] [TestCase(20)]
         public void SkilledBotSurvivesFourKilometres(int seed)
         {
             var env = (EnvironmentKind)(seed % Environments.All.Length);
             var (hits, stops, coins, passengers, powerUps, intrusions, world) = Simulate(seed, 4000, env);
             CollectionAssert.IsEmpty(hits, string.Join(", ", hits));
             Assert.Greater(powerUps, 4);
-            // mountain stops are far apart; barrio stops too (8-10 in 4 km), and palay drying in the curb lane can push one along
-            Assert.Greater(stops, env == EnvironmentKind.Mountain ? 5 : env == EnvironmentKind.Nayon ? 7 : 8);
+            // mountain stops are far apart; barrio stops too (8-10 in 4 km), and palay drying in the curb lane can push one along;
+            // Samar-Leyte: no stops on the 2.16 km San Juanico Bridge
+            Assert.Greater(stops, env == EnvironmentKind.Mountain || env == EnvironmentKind.SamarLeyte ? 5 : env == EnvironmentKind.Nayon ? 7 : 8);
             Assert.Greater(coins, 40);
             Assert.Greater(passengers, env == EnvironmentKind.Mountain ? 6 : 10);
             CollectionAssert.IsEmpty(intrusions, "vehicles/obstacles in PARA zones: " + string.Join(", ", intrusions));
@@ -282,7 +283,7 @@ namespace JeepneyRush.Tests
             Assert.That(world.Gems, Is.InRange(1, RoadGems.MaxPerRun), "road gems in 4 km");
             // gas stations: regular, never closer than the tank allows, never on top of a PARA stop
             Assert.GreaterOrEqual(world.Stations.Count, 2, "too few gas stations in 4 km"); // first ~0.7 km, then every 1.4–1.9 km
-            if (Environments.Intersections(env)) Assert.GreaterOrEqual(world.Crossings.Count, env == EnvironmentKind.Edsa || env == EnvironmentKind.Baguio ? 2 : 4, "too few intersections in 4 km"); // Baguio: town crossroads only, none on the highway stretches
+            if (Environments.Intersections(env)) Assert.GreaterOrEqual(world.Crossings.Count, env == EnvironmentKind.Edsa || env == EnvironmentKind.Baguio || env == EnvironmentKind.SamarLeyte ? 2 : 4, "too few intersections in 4 km"); // Baguio: town crossroads only, none on the highway stretches; none on the San Juanico Bridge
             else Assert.AreEqual(0, world.Crossings.Count, "no crossroads on the mountain cliff road");
             var cfg = new BalanceConfig();
             for (int i = 0; i < world.Stations.Count; i++)

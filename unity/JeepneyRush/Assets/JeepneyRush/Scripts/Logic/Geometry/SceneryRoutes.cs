@@ -37,6 +37,11 @@ namespace JeepneyRush.Logic.Geometry
                 case RouteSection.Bukid: SceneryNayon.Bukid(b, rng, design, landmark); break;
                 case RouteSection.Spillway: SceneryNayon.Spillway(b, rng); break;
                 case RouteSection.Bridge: SceneryNayon.Bridge(b, rng, design == 1); break;
+                case RouteSection.Tacloban: SceneryVisayas.Tacloban(b, rng, design, landmark); break;
+                case RouteSection.SanJuanico: SceneryVisayas.SanJuanico(b, rng, design); break;
+                case RouteSection.Samar: SceneryVisayas.Samar(b, rng, design, landmark); break;
+                case RouteSection.Poblacion: SceneryVisayas.Poblacion(b, rng, design); break;
+                case RouteSection.Prutasan: SceneryVisayas.Prutasan(b, rng, design, landmark); break;
             }
             return b.Data;
         }

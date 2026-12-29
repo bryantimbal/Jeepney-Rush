@@ -43,8 +43,8 @@ do $$ declare r jsonb; c0 int; begin
   assert r->>'reason' = 'not_done', 'set 8 is now the Intramuros set';
   r := public.jr_album_claim_set(100);
   assert r->>'reason' = 'not_done', 'whole album (52 cards)';
-  r := public.jr_album_claim_set(13);
-  assert r->>'reason' = 'unknown_item', 'no route 13';
+  r := public.jr_album_claim_set(15);
+  assert r->>'reason' = 'unknown_item', 'no route 15';
   -- the new routes: Intramuros cards 32..35, Bicol up to 47
   perform pg_temp.run('al-8', 8, 1000, 33);
   r := public.jr_album_claim_run('al-8');
@@ -69,6 +69,44 @@ do $$ declare r jsonb; c0 int; begin
   assert r->>'reason' = 'card', 'no card 52';
   r := public.jr_album_claim_set(12);
   assert r->>'reason' = 'not_done', 'the Nayon set is a real set (1 of 4 cards)';
-  raise notice 'ok  album: route-checked postcards (13 routes), duplicates pay, sets once, whole album = set 100';
+  -- Samar-Leyte (env 13): cards 52..55; Davao City (env 14): 56..59; nothing past 59
+  perform pg_temp.run('al-14', 13, 1000, 52);
+  r := public.jr_album_claim_run('al-14');
+  assert (r->>'ok')::boolean and (r->>'card')::int = 52, 'San Juanico Bridge on Samar-Leyte: ' || r::text;
+  perform pg_temp.run('al-15', 14, 1000, 59);
+  r := public.jr_album_claim_run('al-15');
+  assert (r->>'ok')::boolean and (r->>'card')::int = 59, 'Kadayawan on Davao: ' || r::text;
+  perform pg_temp.run('al-16', 14, 1000, 55);
+  r := public.jr_album_claim_run('al-16');
+  assert r->>'reason' = 'card', 'a Samar-Leyte card from a Davao run is refused';
+  perform pg_temp.run('al-17', 14, 1000, 60);
+  r := public.jr_album_claim_run('al-17');
+  assert r->>'reason' = 'card', 'no card 60';
+  r := public.jr_album_claim_set(14);
+  assert r->>'reason' = 'not_done', 'the Davao set is a real set';
+  raise notice 'ok  album: route-checked postcards (15 routes), duplicates pay, sets once, whole album = set 100';
+end $$;
+reset role;
+-- the whole album (set 100) still needs exactly the 52 postcards of routes 0..12, as in older app versions
+\set w 'a1b0a1b0-0000-0000-0000-00000000000b'
+insert into auth.users (id) values (:'w');
+select pg_temp.as_user(:'w') \g /dev/null
+set role authenticated;
+select public.jr_get_state() \g /dev/null
+reset role;
+insert into public.jr_album (user_id, card) select :'w', g from generate_series(4, 59) g;
+set role authenticated;
+do $$ declare r jsonb; begin
+  r := public.jr_album_claim_set(100);
+  assert r->>'reason' = 'not_done', 'the new postcards do not stand in for missing old ones';
+end $$;
+reset role;
+insert into public.jr_album (user_id, card) select :'w', g from generate_series(0, 3) g;
+delete from public.jr_album where user_id = :'w' and card >= 52;
+set role authenticated;
+do $$ declare r jsonb; begin
+  r := public.jr_album_claim_set(100);
+  assert (r->>'ok')::boolean, 'whole album with the 52 postcards of routes 0..12: ' || r::text;
+  raise notice 'ok  album: whole album unchanged for older app versions (52 postcards)';
 end $$;
 reset role;

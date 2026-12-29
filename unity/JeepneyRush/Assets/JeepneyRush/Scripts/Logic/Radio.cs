@@ -99,7 +99,8 @@ namespace JeepneyRush.Logic
                 : env == EnvironmentKind.Beach ? "coastal road" : env == EnvironmentKind.Fiesta ? "plaza dahil sa prusisyon"
                 : env == EnvironmentKind.Intramuros ? "Jones Bridge papuntang Binondo" : env == EnvironmentKind.Quiapo ? "Recto at Divisoria"
                 : env == EnvironmentKind.Ilocos ? "Manila North Road sa Laoag" : env == EnvironmentKind.Bicol ? "Daang Maharlika sa Daraga"
-                : env == EnvironmentKind.Nayon ? "farm-to-market road papuntang bayan" : "national highway";
+                : env == EnvironmentKind.Nayon ? "farm-to-market road papuntang bayan"
+                : env == EnvironmentKind.SamarLeyte ? "San Juanico Bridge papuntang Samar" : env == EnvironmentKind.Davao ? "C.M. Recto at San Pedro Street" : "national highway";
             string flow = jam > 0.5f ? "mabigat at halos hindi gumagalaw" : jam > 0.1f ? "mabagal" : (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19) ? "medyo mabigat, rush hour na" : "maluwag";
             string weather = raining ? " May ulan, kaya dahan-dahan at buksan ang ilaw." : hour >= 18 || hour < 5 ? " Gabi na, ingat sa mga tumatawid." : " Maaraw, mainit, kaya uminom ng tubig, mga tsuper!";
             return $"TRAFFIC UPDATE: ang daloy sa {place} ay {flow}.{weather}";

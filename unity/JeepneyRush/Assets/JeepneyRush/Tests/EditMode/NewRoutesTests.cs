@@ -45,7 +45,7 @@ namespace JeepneyRush.Tests
         [Test]
         public void FourNewRoutesWithTwelveStopsEach()
         {
-            Assert.AreEqual(13, Environments.All.Length); // + Sa Aming Nayon (NayonTests)
+            Assert.AreEqual(15, Environments.All.Length); // + Sa Aming Nayon (NayonTests), Samar-Leyte and Davao City (VisayasMindanaoTests)
             Assert.AreEqual(8, Environments.DailyRoutes, "the daily challenge keeps to the routes every app version has");
             foreach (var env in Routes)
             {
@@ -362,8 +362,8 @@ namespace JeepneyRush.Tests
         [Test]
         public void AlbumHasFortyEightCardsAndTheWholeAlbumMovedToSet100()
         {
-            Assert.AreEqual(13, Album.Routes);
-            Assert.AreEqual(52, Album.Count);
+            Assert.AreEqual(15, Album.Routes);
+            Assert.AreEqual(60, Album.Count);
             Assert.AreEqual(100, Album.WholeAlbumSet);
             Assert.Greater(Album.WholeAlbumSet, Album.Routes);
             var d = new SaveData();
@@ -380,7 +380,7 @@ namespace JeepneyRush.Tests
         public void PremiumRoutesNeedDistanceAndThenNoAdsOrThreeAds()
         {
             foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
-                Assert.AreEqual(Array.IndexOf(Routes, env) >= 0, RoutePass.Premium(env), env.ToString());
+                Assert.AreEqual(Array.IndexOf(Routes, env) >= 0 || env == EnvironmentKind.SamarLeyte || env == EnvironmentKind.Davao, RoutePass.Premium(env), env.ToString());
             var d = SaveValidation.Sanitize(new SaveData());
             var env9 = EnvironmentKind.Ilocos;
             d.bestDistance = 100000f;

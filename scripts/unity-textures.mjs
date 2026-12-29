@@ -566,13 +566,15 @@ const textures = await page.evaluate(() => {
       'CRISOLOGO', 'PLAZA SALCEDO', 'BANTAY', 'SAN JUAN', 'LAOAG', 'PAOAY CHURCH', 'SAND DUNES', 'BATAC', 'BURGOS', 'BANGUI', 'PAGUDPUD', 'KAPURPURAWAN',
       'QUIAPO CHURCH', 'PLAZA MIRANDA', 'CARRIEDO', 'HIDALGO', 'ARLEGUI', 'QUINTA', 'TUTUBAN', '168 MALL', 'ILAYA', 'TABORA', 'RECTO AVE', 'SOLER',
       'LEGAZPI', 'DARAGA', 'CAGSAWA', 'CAMALIG', 'GUINOBATAN', 'LIGAO', 'TABACO', 'STO. DOMINGO', 'SAN ROQUE', 'LIGNON HILL', 'EMBARCADERO', 'BICOL UNIV',
-      'SITIO MALIGAYA', 'KAPILYA', 'BRGY. HALL', 'PUROK 3', 'BUKID', 'SPILLWAY', 'TINDAHAN', 'ESKWELAHAN', 'KISKISAN', 'HEALTH CENTER', 'SITIO BATO', 'CROSSING'];
-    const CW = 256, CH = 128; const [c, x] = cv(CW * 4, CH * 41);
+      'SITIO MALIGAYA', 'KAPILYA', 'BRGY. HALL', 'PUROK 3', 'BUKID', 'SPILLWAY', 'TINDAHAN', 'ESKWELAHAN', 'KISKISAN', 'HEALTH CENTER', 'SITIO BATO', 'CROSSING',
+      'TACLOBAN', 'STO. NINO', 'ASTRODOME', 'MAGSAYSAY BLVD', 'MARASBARAS', 'ABUCAY', 'DIIT', 'CABALAWAN', 'STA. RITA', 'BASEY', 'SOHOTON', 'STA. RITA PLAZA',
+      'SAN PEDRO', 'PEOPLES PARK', 'BANKEROHAN', 'AGDAO', 'BAJADA', 'LANANG', 'MATINA', 'ECOLAND', 'TORIL', 'BUHANGIN', 'CITY HALL', 'ROXAS AVE'];
+    const CW = 256, CH = 128; const [c, x] = cv(CW * 4, CH * 47);
     names.forEach((n, i) => {
       const ox = (i % 4) * CW, oy = Math.floor(i / 4) * CH;
       x.fillStyle = i < 20 ? '#0b6e4f' : i < 32 ? '#7a4e2d' : i < 44 ? '#0077b6' : i < 56 ? '#3f3326' : i < 68 ? '#1d3fa0' : i < 80 ? '#b5651d' : i < 92 ? '#1f5c45' : i < 104 ? '#9b1d64'
-        : i < 116 ? '#6b4423' : i < 128 ? '#8a3b12' : i < 140 ? '#5a189a' : i < 152 ? '#2d6a4f' : '#7a5230'; x.fillRect(ox, oy, CW, CH);
-      if (i >= 152) { x.fillStyle = 'rgba(0,0,0,0.13)'; for (let k = 0; k < 5; k++) x.fillRect(ox, oy + 14 + k * 24, CW, 3); } // hand-painted plank board x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(ox + 6, oy + 6, CW - 12, CH - 12);
+        : i < 116 ? '#6b4423' : i < 128 ? '#8a3b12' : i < 140 ? '#5a189a' : i < 152 ? '#2d6a4f' : i < 164 ? '#7a5230' : i < 176 ? '#1f4e8c' : '#0b5d3b'; x.fillRect(ox, oy, CW, CH);
+      if (i >= 152 && i < 164) { x.fillStyle = 'rgba(0,0,0,0.13)'; for (let k = 0; k < 5; k++) x.fillRect(ox, oy + 14 + k * 24, CW, 3); } // hand-painted plank board x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(ox + 6, oy + 6, CW - 12, CH - 12);
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#ffd100'; fit(x, 'SAKAYAN', 0, 0, CW - 30, 24, (z) => `900 ${z}px ${B}`); x.fillText('SAKAYAN', ox + CW / 2, oy + CH * 0.27);
       x.fillStyle = '#fff'; fit(x, n, 0, 0, CW - 30, 52, (z) => `${z}px ${D}`); x.fillText(n, ox + CW / 2, oy + CH * 0.65);
@@ -583,7 +585,7 @@ const textures = await page.evaluate(() => {
       const [c1, x1] = cv(CW, CH);
       x1.drawImage(c, (i % 4) * CW, Math.floor(i / 4) * CH, CW, CH, 0, 0, CW, CH);
       const route = i < 20 ? 'mnl' : i < 32 ? 'prov' : i < 44 ? 'beach' : i < 56 ? 'mtn' : i < 68 ? 'edsa' : i < 80 ? 'cebu' : i < 92 ? 'bgo' : i < 104 ? 'fiesta'
-        : i < 116 ? 'intra' : i < 128 ? 'ilocos' : i < 140 ? 'quiapo' : i < 152 ? 'bicol' : 'nayon';
+        : i < 116 ? 'intra' : i < 128 ? 'ilocos' : i < 140 ? 'quiapo' : i < 152 ? 'bicol' : i < 164 ? 'nayon' : i < 176 ? 'samar' : 'davao';
       const slug = ('stop_' + route + '_' + n.toLowerCase().replace(/[^a-z0-9]/g, '_')).replace(/__/g, '_').replace(/_+$/, '');
       save(slug, c1);
     });
@@ -1302,6 +1304,25 @@ const textures = await page.evaluate(() => {
       x.fillStyle = '#7cb518'; x.fillRect(0, 135, w, 30); x.fillStyle = '#6e9e8c'; for (let i = 0; i < 5; i++) x.fillRect(i * 74, 140, 66, 6);
       x.fillStyle = '#7d6e5d'; x.fillRect(300, 80, 26, 60); x.fillStyle = '#2b2d42'; x.fillRect(306, 92, 14, 14);
       road(x, w, h, '#45474e', 165); });
+    icon('ui_route_samarleyte', 360, 200, (x, w, h) => { sky(x, w, h, '#6fb6ec', '#dff1fb');
+      x.fillStyle = '#4f8f5a'; for (const [mx, mh] of [[40, 50], [130, 70], [300, 60]]) { x.beginPath(); x.moveTo(mx - 90, 118); x.quadraticCurveTo(mx, 118 - mh * 1.6, mx + 90, 118); x.fill(); }
+      x.fillStyle = '#2f8fa6'; x.fillRect(0, 112, w, 88); x.fillStyle = 'rgba(255,255,255,0.25)'; for (let i = 0; i < 8; i++) x.fillRect(i * 48 + 6, 150 + (i % 3) * 12, 26, 3);
+      x.fillStyle = '#4f8f3c'; for (const [ix, ir] of [[60, 16], [250, 12], [320, 20]]) { x.beginPath(); x.ellipse(ix, 132, ir * 1.6, ir * 0.6, 0, Math.PI, 0); x.fill(); }
+      // the deck on its piers, and the steel arch
+      x.fillStyle = '#d8d3c8'; x.beginPath(); x.moveTo(0, 104); x.quadraticCurveTo(180, 92, 360, 100); x.lineTo(360, 108); x.quadraticCurveTo(180, 100, 0, 112); x.fill();
+      x.fillStyle = '#b5b0a4'; for (let i = 0; i < 9; i++) x.fillRect(i * 42 + 8, 106 - i * 0.4, 6, 40);
+      x.strokeStyle = '#8ea3b6'; x.lineWidth = 4; x.beginPath(); x.moveTo(170, 98); x.quadraticCurveTo(225, 40, 280, 97); x.stroke();
+      x.lineWidth = 2; for (let k = 1; k < 8; k++) { const t = k / 8, px = 170 + 110 * t, py = 98 - 4 * (1 - (2 * t - 1) ** 2) * 14.5; x.beginPath(); x.moveTo(px, 97); x.lineTo(px, py); x.stroke(); }
+      x.fillStyle = '#e9e2cf'; x.fillRect(110, 170, 34, 7); x.fillStyle = '#5a4a32'; x.fillRect(100, 175, 54, 2); });
+    icon('ui_route_davao', 360, 200, (x, w, h) => { sky(x, w, h, '#62acec', '#dceef9');
+      // Mount Apo over the city
+      x.fillStyle = '#7f9fb6'; x.beginPath(); x.moveTo(60, 130); x.quadraticCurveTo(170, 110, 200, 30); x.quadraticCurveTo(232, 110, 350, 130); x.fill();
+      x.fillStyle = '#9ab3c6'; x.beginPath(); x.moveTo(180, 58); x.quadraticCurveTo(196, 42, 200, 30); x.quadraticCurveTo(206, 44, 222, 58); x.fill();
+      const cols = ['#f1ede4', '#d9d3c6', '#e8c9a0', '#cfd8dc', '#f6bd60'];
+      for (let i = 0; i < 9; i++) { const bh = 40 + (i * 29) % 60; x.fillStyle = cols[i % 5]; x.fillRect(i * 40 + 2, 160 - bh, 36, bh); x.fillStyle = 'rgba(40,60,90,0.55)'; for (let r = 0; r < bh / 16 - 1; r++) x.fillRect(i * 40 + 8, 160 - bh + 6 + r * 16, 24, 7); }
+      // a durian on a fruit stand
+      x.fillStyle = '#7d8c3a'; x.beginPath(); x.arc(60, 172, 14, 0, Math.PI * 2); x.fill(); x.fillStyle = '#5e6b2a'; for (let k = 0; k < 10; k++) { const a = k * 0.63; x.beginPath(); x.moveTo(60 + Math.cos(a) * 12, 172 + Math.sin(a) * 12); x.lineTo(60 + Math.cos(a + 0.2) * 19, 172 + Math.sin(a + 0.2) * 19); x.lineTo(60 + Math.cos(a + 0.4) * 12, 172 + Math.sin(a + 0.4) * 12); x.fill(); }
+      road(x, w, h, '#45474e', 160); x.fillStyle = '#7d8c3a'; x.beginPath(); x.arc(60, 172, 14, 0, Math.PI * 2); x.fill(); });
     icon('ui_route_nayon', 360, 200, (x, w, h) => { sky(x, w, h, '#7ec4f0', '#e6f4f8');
       x.fillStyle = '#5f8f4a'; x.beginPath(); x.moveTo(0, 120); x.quadraticCurveTo(90, 70, 180, 110); x.quadraticCurveTo(270, 60, 360, 105); x.lineTo(360, 160); x.lineTo(0, 160); x.fill();
       x.fillStyle = '#86b84a'; x.fillRect(0, 130, w, 35); x.fillStyle = '#6fa13c'; for (let i = 0; i < 9; i++) x.fillRect(i * 42, 136, 34, 5);
@@ -1327,6 +1348,32 @@ const textures = await page.evaluate(() => {
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1b1b'; fit(x, 'BABALA · SPILLWAY', 0, 0, 440, 36, (z) => `900 ${z}px ${B}`); x.fillText('BABALA · SPILLWAY', w / 2, 56);
       outlined(x, 'DAHAN-DAHAN', w / 2, 130, 460, 66, '#1b1b1b', '#ffc400', 2);
       x.fillStyle = '#0b6e99'; x.beginPath(); x.roundRect(50, 190, w - 100, 86, 14); x.fill(); x.fillStyle = '#ffffff'; fit(x, 'BAWAL KAPAG BAHA', 0, 0, w - 140, 50, (z) => `${z}px ${D}`); x.fillText('BAWAL KAPAG BAHA', w / 2, 234); });
+    // Samar-Leyte: the San Juanico Bridge welcome sign; Davao City: the speed-limit zone and the famous durian rule
+    icon('sanjuanico_sign', 520, 320, (x, w, h) => { x.fillStyle = '#1f4e8c'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 12; x.strokeRect(10, 10, w - 20, h - 20);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; fit(x, 'SAN JUANICO BRIDGE', 0, 0, 460, 52, (z) => `900 ${z}px ${B}`); x.fillText('SAN JUANICO BRIDGE', w / 2, 70);
+      fit(x, '2.16 KM · LEYTE – SAMAR', 0, 0, 440, 30, (z) => `${z}px ${D}`); x.fillText('2.16 KM · LEYTE – SAMAR', w / 2, 128);
+      x.fillStyle = '#ffc400'; x.beginPath(); x.roundRect(40, 172, w - 80, 110, 14); x.fill(); x.fillStyle = '#1b1b1b';
+      fit(x, 'BAWAL MAG-OVERTAKE', 0, 0, w - 120, 42, (z) => `900 ${z}px ${B}`); x.fillText('BAWAL MAG-OVERTAKE', w / 2, 206);
+      fit(x, 'BAWAL HUMINTO', 0, 0, w - 120, 36, (z) => `900 ${z}px ${B}`); x.fillText('BAWAL HUMINTO', w / 2, 252); });
+    icon('speed_limit_sign', 320, 400, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1b1b1b'; x.lineWidth = 10; x.strokeRect(8, 8, w - 16, h - 16);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1b1b'; fit(x, 'SPEED LIMIT', 0, 0, 270, 44, (z) => `900 ${z}px ${B}`); x.fillText('SPEED LIMIT', w / 2, 60);
+      x.strokeStyle = '#c8102e'; x.lineWidth = 22; x.beginPath(); x.arc(w / 2, 210, 96, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = '#1b1b1b'; x.font = `900 110px ${B}`; x.fillText('40', w / 2, 214);
+      fit(x, 'KM/H · DAVAO CITY', 0, 0, 270, 28, (z) => `${z}px ${D}`); x.fillText('KM/H · DAVAO CITY', w / 2, 352); });
+    icon('speed_end_sign', 320, 400, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1b1b1b'; x.lineWidth = 10; x.strokeRect(8, 8, w - 16, h - 16);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1b1b'; fit(x, 'END', 0, 0, 270, 54, (z) => `900 ${z}px ${B}`); x.fillText('END', w / 2, 60);
+      x.strokeStyle = '#8a8a8a'; x.lineWidth = 16; x.beginPath(); x.arc(w / 2, 210, 96, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = '#8a8a8a'; x.font = `900 110px ${B}`; x.fillText('40', w / 2, 214);
+      x.strokeStyle = '#1b1b1b'; x.lineWidth = 14; x.beginPath(); x.moveTo(w / 2 - 80, 290); x.lineTo(w / 2 + 80, 130); x.stroke();
+      fit(x, 'SPEED LIMIT ZONE', 0, 0, 270, 28, (z) => `${z}px ${D}`); x.fillText('SPEED LIMIT ZONE', w / 2, 352); });
+    icon('durian_sign', 480, 260, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.strokeStyle = '#0b5d3b'; x.lineWidth = 12; x.strokeRect(8, 8, w - 16, h - 16);
+      x.fillStyle = '#7d8c3a'; x.beginPath(); x.arc(110, 130, 56, 0, Math.PI * 2); x.fill(); x.fillStyle = '#5e6b2a';
+      for (let k = 0; k < 14; k++) { const a = k * 0.449; x.beginPath(); x.moveTo(110 + Math.cos(a) * 50, 130 + Math.sin(a) * 50); x.lineTo(110 + Math.cos(a + 0.22) * 72, 130 + Math.sin(a + 0.22) * 72); x.lineTo(110 + Math.cos(a + 0.44) * 50, 130 + Math.sin(a + 0.44) * 50); x.fill(); }
+      x.strokeStyle = '#c8102e'; x.lineWidth = 14; x.beginPath(); x.arc(110, 130, 80, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.moveTo(53, 73); x.lineTo(167, 187); x.stroke();
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1b1b';
+      fit(x, 'BAWAL ANG', 0, 0, 250, 40, (z) => `900 ${z}px ${B}`); x.fillText('BAWAL ANG', 330, 84);
+      fit(x, 'DURIAN', 0, 0, 250, 60, (z) => `900 ${z}px ${B}`); x.fillText('DURIAN', 330, 136);
+      fit(x, 'SA LOOB NG JEEP', 0, 0, 250, 28, (z) => `${z}px ${D}`); x.fillText('SA LOOB NG JEEP', 330, 186); });
     // Sa Aming Nayon: the one-lane wooden bridge
     icon('bridge_sign', 512, 328, (x, w, h) => { x.fillStyle = '#ffc400'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1b1b1b'; x.lineWidth = 14; x.strokeRect(10, 10, w - 20, h - 20);
       x.textAlign = 'center'; x.textBaseline = 'middle'; outlined(x, 'ISA-ISA LANG', w / 2, 72, 400, 64, '#1b1b1b', '#ffc400', 2);
@@ -1349,6 +1396,11 @@ const textures = await page.evaluate(() => {
     pabili('face_mask', 'FACE MASK', '#2b6cb0', '#ffffff');
     pabili('suman', 'SUMAN', '#4e7d3a', '#ffe08a');
     pabili('buko', 'BUKO JUICE', '#6b8e23', '#ffffff');
+    pabili('binagol', 'BINAGOL', '#6a3d8f', '#ffe08a');
+    pabili('banig', 'BANIG', '#c8102e', '#ffd166');
+    pabili('tinapa', 'TINAPA', '#8c5a2b', '#ffe08a');
+    pabili('pomelo', 'POMELO', '#d68c1b', '#ffffff');
+    pabili('durian', 'DURIAN', '#4f6b2a', '#ffe08a');
     // the floating marker: teal board, bayong + PABILI! (SAKAYAN / PARA stay yellow arrows)
     icon('pabili_marker', 512, 208, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#0f9d8a'; x.beginPath(); x.roundRect(10, 10, w - 20, h - 20, 26); x.fill();
       x.setLineDash([18, 12]); x.strokeStyle = '#ffd166'; x.lineWidth = 6; x.beginPath(); x.roundRect(24, 24, w - 48, h - 48, 18); x.stroke(); x.setLineDash([]);

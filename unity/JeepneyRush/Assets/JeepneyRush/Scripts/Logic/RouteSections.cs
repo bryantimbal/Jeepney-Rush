@@ -7,7 +7,11 @@ namespace JeepneyRush.Logic
         /// <summary>Sa Aming Nayon: the barrio, the farmland between barrios, the river spillway.</summary>
         Barrio, Bukid, Spillway,
         /// <summary>Sa Aming Nayon: the one-lane wooden bridge over a ravine.</summary>
-        Bridge }
+        Bridge,
+        /// <summary>Samar-Leyte: Tacloban, the San Juanico Bridge over the strait, the Samar coast.</summary>
+        Tacloban, SanJuanico, Samar,
+        /// <summary>Davao City: downtown (with its speed-limit zone), the Bankerohan fruit market.</summary>
+        Poblacion, Prutasan }
 
     /// <summary>
     /// Sections of the newer routes, as a repeating pattern of world distance:
@@ -28,16 +32,19 @@ namespace JeepneyRush.Logic
         public const float GridShift = 30f;
 
         public static bool Has(EnvironmentKind env) =>
-            env == EnvironmentKind.Intramuros || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Quiapo || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon;
+            env == EnvironmentKind.Intramuros || env == EnvironmentKind.Ilocos || env == EnvironmentKind.Quiapo || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon
+            || env == EnvironmentKind.SamarLeyte || env == EnvironmentKind.Davao;
 
         private static readonly (RouteSection s, float len)[] IntramurosParts = { (RouteSection.Intramuros, 800f), (RouteSection.Binondo, 800f) };
         private static readonly (RouteSection s, float len)[] IlocosParts = { (RouteSection.Vigan, 1000f), (RouteSection.Paoay, 1200f), (RouteSection.Bangui, 1120f) };
         private static readonly (RouteSection s, float len)[] QuiapoParts = { (RouteSection.Quiapo, 640f), (RouteSection.Divisoria, 760f) };
         private static readonly (RouteSection s, float len)[] NayonParts = { (RouteSection.Barrio, 640f), (RouteSection.Bukid, 800f) };
+        private static readonly (RouteSection s, float len)[] SamarLeyteParts = { (RouteSection.Tacloban, SjFrom), (RouteSection.SanJuanico, SjLength), (RouteSection.Samar, SjPeriod - SjFrom - SjLength) };
+        private static readonly (RouteSection s, float len)[] DavaoParts = { (RouteSection.Poblacion, PoblacionLength), (RouteSection.Prutasan, DavaoPeriod - PoblacionLength) };
 
         private static (RouteSection s, float len)[] Parts(EnvironmentKind env) =>
             env == EnvironmentKind.Intramuros ? IntramurosParts : env == EnvironmentKind.Ilocos ? IlocosParts : env == EnvironmentKind.Quiapo ? QuiapoParts
-            : env == EnvironmentKind.Nayon ? NayonParts : null;
+            : env == EnvironmentKind.Nayon ? NayonParts : env == EnvironmentKind.SamarLeyte ? SamarLeyteParts : env == EnvironmentKind.Davao ? DavaoParts : null;
 
         private static float Mod(float a, float m) { float r = a % m; return r < 0 ? r + m : r; }
 
@@ -82,6 +89,11 @@ namespace JeepneyRush.Logic
                 case RouteSection.Bukid: return "BUKID";
                 case RouteSection.Spillway: return "SPILLWAY";
                 case RouteSection.Bridge: return "TULAY NA KAHOY";
+                case RouteSection.Tacloban: return "TACLOBAN";
+                case RouteSection.SanJuanico: return "SAN JUANICO BRIDGE";
+                case RouteSection.Samar: return "SAMAR";
+                case RouteSection.Poblacion: return "DOWNTOWN DAVAO";
+                case RouteSection.Prutasan: return "BANKEROHAN";
                 default: return "";
             }
         }
@@ -104,6 +116,11 @@ namespace JeepneyRush.Logic
                 case RouteSection.Bukid: return "LUBAK AT PUTIK · INGAT SA KALABAW";
                 case RouteSection.Spillway: return "TAWID-ILOG · DAHAN-DAHAN";
                 case RouteSection.Bridge: return "ISA-ISA LANG · MAX 20 KM/H";
+                case RouteSection.Tacloban: return "LEYTE · PABILI NG BINAGOL";
+                case RouteSection.SanJuanico: return "2.16 KM · BAWAL MAG-OVERTAKE · BAWAL HUMINTO";
+                case RouteSection.Samar: return "BAYBAYIN NG BASEY · BANIG AT TINAPA";
+                case RouteSection.Poblacion: return "MAHIGPIT ANG SPEED LIMIT";
+                case RouteSection.Prutasan: return "PRUTASAN · PABILI NG DURIAN";
                 default: return "";
             }
         }
@@ -281,11 +298,11 @@ namespace JeepneyRush.Logic
         /// </summary>
         public static bool TouchesCrossing(EnvironmentKind env, float from, float to)
         {
-            if (env != EnvironmentKind.Bicol && env != EnvironmentKind.Nayon) return false;
+            if (env != EnvironmentKind.Bicol && env != EnvironmentKind.Nayon && env != EnvironmentKind.SamarLeyte) return false;
             for (float w = from; ; w += 5f)
             {
                 float x = Math.Min(w, to);
-                if (IsLahar(env, x) || IsSpillway(env, x) || IsBridge(env, x)) return true;
+                if (IsLahar(env, x) || IsSpillway(env, x) || IsBridge(env, x) || SanJuanicoU(env, x) >= 0f) return true;
                 if (x >= to) return false;
             }
         }
@@ -298,6 +315,7 @@ namespace JeepneyRush.Logic
         /// </summary>
         public static bool NoStanding(EnvironmentKind env, float w, float margin)
         {
+            if (env == EnvironmentKind.SamarLeyte) return NearSanJuanico(env, w, margin + 6f); // nobody stands on the bridge or its abutments
             if (env != EnvironmentKind.Nayon) return false;
             const float bank = 6f; // the river banks and abutments either side of the crossing
             float ks = Math.Max(0f, (float)Math.Round((w - SpillwayFirst - SpillwayLength / 2f) / SpillwayPeriod));
@@ -309,7 +327,7 @@ namespace JeepneyRush.Logic
         /// <summary>Is any point of [<paramref name="from"/>, <paramref name="to"/>] within <see cref="NoStanding"/>?</summary>
         public static bool NoStandingSpan(EnvironmentKind env, float from, float to, float margin)
         {
-            if (env != EnvironmentKind.Nayon) return false;
+            if (env != EnvironmentKind.Nayon && env != EnvironmentKind.SamarLeyte) return false;
             if (to < from) { var t = from; from = to; to = t; }
             for (float w = from; ; w += 4f)
             {
@@ -317,6 +335,109 @@ namespace JeepneyRush.Logic
                 if (NoStanding(env, x, margin)) return true;
                 if (x >= to) return false;
             }
+        }
+
+        // ------------------------------------------------------------------ the San Juanico Bridge (Samar-Leyte)
+        /// <summary>
+        /// Samar-Leyte repeats Tacloban (<see cref="SjFrom"/> m), the San Juanico Bridge (<see cref="SjLength"/> m,
+        /// the real bridge's 2.16 km) and the Samar coast, every <see cref="SjPeriod"/> m. The deck is over the
+        /// water from <see cref="SpanFrom"/> m into the first slice to as far before the end of the last one
+        /// (the abutments); the steel arch is the four slices from <see cref="ArchFrom"/>.
+        /// </summary>
+        public const float SjFrom = 640f, SjLength = 2160f, SjPeriod = 3800f, SpanFrom = 16f, ArchFrom = 1600f, ArchLength = 160f;
+        /// <summary>The water of the strait lies this far below the deck.</summary>
+        public const float StraitDepth = 34f;
+
+        /// <summary>How far into the San Juanico section <paramref name="w"/> is (−1 when not on it).</summary>
+        public static float SanJuanicoU(EnvironmentKind env, float w)
+        {
+            if (env != EnvironmentKind.SamarLeyte) return -1f;
+            float u = Mod(Math.Max(0f, w) + GridShift, SjPeriod) - SjFrom;
+            return u >= 0f && u < SjLength ? u : -1f;
+        }
+
+        /// <summary>Over the water (between the abutments).</summary>
+        public static bool OnSanJuanico(EnvironmentKind env, float w)
+        {
+            float u = SanJuanicoU(env, w);
+            return u >= SpanFrom && u < SjLength - SpanFrom;
+        }
+
+        /// <summary>Under the steel arch truss (the main span, where the sea wind blows hardest).</summary>
+        public static bool OnArch(EnvironmentKind env, float w)
+        {
+            float u = SanJuanicoU(env, w);
+            return u >= ArchFrom && u < ArchFrom + ArchLength;
+        }
+
+        /// <summary>World distance where the next bridge section starts (at or after <paramref name="w"/>).</summary>
+        public static float NextSanJuanico(float w)
+        {
+            float b0 = SjFrom - GridShift;
+            if (w <= b0) return b0;
+            return b0 + (float)Math.Ceiling((w - b0) / SjPeriod) * SjPeriod;
+        }
+
+        /// <summary>Start of the bridge section you are on, or the next one.</summary>
+        public static float CurrentOrNextSanJuanico(float w) => NextSanJuanico(w - SjLength);
+
+        /// <summary>Is [w − margin, w + margin] on or by the bridge section?</summary>
+        public static bool NearSanJuanico(EnvironmentKind env, float w, float margin)
+        {
+            if (env != EnvironmentKind.SamarLeyte) return false;
+            float b = CurrentOrNextSanJuanico(w - margin);
+            return w + margin > b && w - margin < b + SjLength;
+        }
+
+        /// <summary>
+        /// How far the ground under the bridge drops (below the water, which <c>RoadManager</c> lays flat at
+        /// <see cref="StraitDepth"/>): full depth a little inside each abutment, 0 on land.
+        /// </summary>
+        public static float StraitCut(float w)
+        {
+            float u = SanJuanicoU(EnvironmentKind.SamarLeyte, w);
+            if (u < 0f) return 0f;
+            float t = Math.Min((u - SpanFrom) / RavineRamp, (SjLength - SpanFrom - u) / RavineRamp);
+            return (StraitDepth + 3f) * Math.Max(0f, Math.Min(1f, t));
+        }
+
+        /// <summary>Moves the ground rows nearest each abutment onto it (as <see cref="RavineSnap"/> does for the wooden bridge).</summary>
+        public static float StraitSnap(float w, float row)
+        {
+            float b = CurrentOrNextSanJuanico(w - row * 2f), h = row / 2f;
+            float e0 = b + SpanFrom, e1 = b + SjLength - SpanFrom;
+            if (w >= e0 - h && w < e0 + h) return e0;
+            if (w >= e0 + h && w < e0 + 3f * h) return e0 + RavineRamp;
+            if (w > e1 - h && w <= e1 + h) return e1;
+            if (w > e1 - 3f * h && w <= e1 - h) return e1 - RavineRamp;
+            return w;
+        }
+
+        /// <summary>
+        /// The hills fade out toward the bridge (1 = full hills, 0 = flat): the deck is level, so the water
+        /// under it stays flat, easing in over <see cref="FlatRamp"/> m on each side.
+        /// </summary>
+        public static float HillScale(EnvironmentKind env, float w)
+        {
+            if (env != EnvironmentKind.SamarLeyte) return 1f;
+            float b = CurrentOrNextSanJuanico(w - FlatRamp - 40f);
+            float d = w < b ? b - w : w > b + SjLength ? w - b - SjLength : 0f;
+            float t = Math.Max(0f, Math.Min(1f, (d - 40f) / FlatRamp));
+            return t * t * (3f - 2f * t);
+        }
+        public const float FlatRamp = 160f;
+
+        // ------------------------------------------------------------------ Davao City: the downtown speed-limit zone
+        public const float PoblacionLength = 880f, DavaoPeriod = 1520f;
+        /// <summary>The SPEED LIMIT sign stands in this slice of downtown Davao, the END sign in <see cref="ZoneEndSlice"/>.</summary>
+        public const int ZoneStartSlice = 4, ZoneEndSlice = 16;
+
+        /// <summary>Inside the speed-limit zone (from the SPEED LIMIT sign to the END sign).</summary>
+        public static bool SpeedZone(EnvironmentKind env, float w)
+        {
+            if (env != EnvironmentKind.Davao) return false;
+            float u = Mod(Math.Max(0f, w) + GridShift, DavaoPeriod);
+            return u >= ZoneStartSlice * 40f + 20f && u < ZoneEndSlice * 40f + 20f;
         }
 
         // ------------------------------------------------------------------ scenery variants
@@ -330,6 +451,8 @@ namespace JeepneyRush.Logic
                 case EnvironmentKind.Quiapo: return new[] { RouteSection.Quiapo, RouteSection.Divisoria };
                 case EnvironmentKind.Bicol: return new[] { RouteSection.Albay, RouteSection.Lahar };
                 case EnvironmentKind.Nayon: return new[] { RouteSection.Barrio, RouteSection.Bukid, RouteSection.Spillway, RouteSection.Bridge };
+                case EnvironmentKind.SamarLeyte: return new[] { RouteSection.Tacloban, RouteSection.SanJuanico, RouteSection.Samar };
+                case EnvironmentKind.Davao: return new[] { RouteSection.Poblacion, RouteSection.Prutasan };
                 default: return new RouteSection[0];
             }
         }
@@ -340,9 +463,59 @@ namespace JeepneyRush.Logic
         /// The bridge is a single slice: one segment with timber rails and one with old rusty steel rails
         /// (each bridge on the road gets one of them at random).
         /// </summary>
-        public static int Pool(RouteSection s) => s == RouteSection.Bridge ? 2 : s == RouteSection.Lahar || s == RouteSection.Spillway ? 3 : 8;
+        /// San Juanico: the two abutments and the four slices of the steel arch (each exactly once, in its
+        /// place: see <see cref="Slot"/>) and eight concrete spans. Downtown Davao: the SPEED LIMIT and END
+        /// signs (in their place) and eight city slices.
+        public static int Pool(RouteSection s) => s == RouteSection.Bridge ? 2 : s == RouteSection.Lahar || s == RouteSection.Spillway ? 3
+            : s == RouteSection.SanJuanico ? 14 : s == RouteSection.Poblacion ? 10 : 8;
         /// <summary>Distinct scenery meshes per section (the pool repeats them).</summary>
-        public static int Unique(RouteSection s) => s == RouteSection.Bridge ? 2 : s == RouteSection.Lahar || s == RouteSection.Spillway ? 1 : s == RouteSection.Paoay || s == RouteSection.Bangui || s == RouteSection.Bukid ? 4 : 5;
+        public static int Unique(RouteSection s) => s == RouteSection.Bridge ? 2 : s == RouteSection.Lahar || s == RouteSection.Spillway ? 1
+            : s == RouteSection.SanJuanico ? 8 : s == RouteSection.Poblacion ? 7
+            : s == RouteSection.Paoay || s == RouteSection.Bangui || s == RouteSection.Bukid || s == RouteSection.Samar || s == RouteSection.Prutasan ? 4 : 5;
+
+        /// <summary>The design of pool entry <paramref name="k"/> of section <paramref name="s"/>.</summary>
+        private static int DesignOf(RouteSection s, int k)
+        {
+            if (s == RouteSection.SanJuanico) return k < SjSlotted ? k : SjSlotted + (k - SjSlotted) % 2;      // ends, arch, then spans
+            if (s == RouteSection.Poblacion) return k < 2 ? DvZoneStart + k : (k - 2) % DvZoneStart;          // the two signs, then the city
+            return k % Math.Max(1, Unique(s));
+        }
+
+        // San Juanico designs: 0 Leyte abutment, 1 Samar abutment, 2..5 the steel arch, 6..7 concrete spans
+        public const int SjLeyteEnd = 0, SjSamarEnd = 1, SjArch = 2, SjSlotted = 6;
+        // Downtown Davao designs: 0..3 city blocks, 4 People's Park (landmark), 5 SPEED LIMIT sign, 6 END of the zone
+        public const int DvParkDesign = 4, DvZoneStart = 5, DvZoneEnd = 6;
+
+        /// <summary>
+        /// The design the slice starting at world distance <paramref name="w"/> must show (−1: any of the
+        /// section's ordinary ones). The bridge's abutments and arch, and Davao's zone signs, have their place.
+        /// </summary>
+        public static int Slot(EnvironmentKind env, float w)
+        {
+            float u = SanJuanicoU(env, w);
+            if (u >= 0f)
+            {
+                int j = (int)Math.Floor(u / 40f);
+                if (j == 0) return SjLeyteEnd;
+                if (j == (int)(SjLength / 40f) - 1) return SjSamarEnd;
+                int a = (int)Math.Floor((u - ArchFrom) / 40f);
+                return a >= 0 && a < 4 ? SjArch + a : -1;
+            }
+            if (env == EnvironmentKind.Davao && At(env, w) == RouteSection.Poblacion)
+            {
+                int j = (int)Math.Floor(Mod(Math.Max(0f, w) + GridShift, DavaoPeriod) / 40f);
+                return j == ZoneStartSlice ? DvZoneStart : j == ZoneEndSlice ? DvZoneEnd : -1;
+            }
+            return -1;
+        }
+
+        /// <summary>Pool entries that only go where <see cref="Slot"/> asks for them.</summary>
+        public static bool Slotted(EnvironmentKind env, int v)
+        {
+            var s = VariantSection(env, v);
+            int d = Design(env, v);
+            return s == RouteSection.SanJuanico ? d < SjSlotted : s == RouteSection.Poblacion && d >= DvZoneStart;
+        }
 
         public static int Variants(EnvironmentKind env)
         {
@@ -367,19 +540,23 @@ namespace JeepneyRush.Logic
         public static RouteSection VariantSection(EnvironmentKind env, int v) => VariantSection(env, v, out _);
 
         /// <summary>The distinct scenery a pool entry shows: 0 .. Unique-1 within its section.</summary>
-        public static int Design(EnvironmentKind env, int v) { var s = VariantSection(env, v, out int k); return k % Math.Max(1, Unique(s)); }
+        public static int Design(EnvironmentKind env, int v) { var s = VariantSection(env, v, out int k); return DesignOf(s, k); }
 
         /// <summary>Canonical pool index of a design (pool entries with the same design share one mesh).</summary>
         public static int Canonical(EnvironmentKind env, int v)
         {
             var s = VariantSection(env, v, out int k);
-            return v - k + k % Math.Max(1, Unique(s));
+            int d = DesignOf(s, k), first = 0;
+            while (first < k && DesignOf(s, first) != d) first++;
+            return v - k + first;
         }
 
         /// <summary>The section's landmark slice (Intramuros gate, Chinatown arch, Paoay Church, Quiapo Church, Cagsawa ruins…).</summary>
         public static bool Landmark(EnvironmentKind env, int v)
         {
             var s = VariantSection(env, v, out _);
+            if (s == RouteSection.SanJuanico) return false;
+            if (s == RouteSection.Poblacion) return Design(env, v) == DvParkDesign;
             return s != RouteSection.Lahar && s != RouteSection.Spillway && s != RouteSection.Bridge && Design(env, v) == Unique(s) - 1;
         }
     }
