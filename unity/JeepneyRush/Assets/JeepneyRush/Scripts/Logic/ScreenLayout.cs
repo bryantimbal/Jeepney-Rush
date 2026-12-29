@@ -17,6 +17,20 @@ namespace JeepneyRush.Logic
     /// </summary>
     public static class ScreenLayout
     {
+        /// <summary>
+        /// Vertical field of view for a terminal-intro shot framed at <paramref name="fov"/> on a 9:16 phone:
+        /// narrower phones keep the same width of view (nothing important is cut off at the sides), wide
+        /// screens and tablets keep most of the height (within 70–125 % of the framed value).
+        /// </summary>
+        public static float IntroFov(float fov, float aspect)
+        {
+            const float framed = 9f / 16f;
+            aspect = Math.Max(0.3f, aspect);
+            double half = Math.Tan(fov * Math.PI / 360.0) * framed;      // tan(horizontal / 2) as framed
+            float keepWidth = (float)(Math.Atan(half / aspect) * 360.0 / Math.PI);
+            return Math.Max(fov * 0.7f, Math.Min(fov * 1.25f, keepWidth));
+        }
+
         public const int RefShort = 1080, RefLong = 1920;
         /// <summary>
         /// Landscape reference heights: the menus are drawn as if the screen were 1300 units tall

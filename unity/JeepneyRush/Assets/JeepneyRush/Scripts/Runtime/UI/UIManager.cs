@@ -184,7 +184,7 @@ namespace JeepneyRush
                 try { ShowMainMenu(); }
                 catch (System.Exception e) { Debug.LogException(e); }
             }
-            if (to == GameState.Playing || to == GameState.Starting) Show(_loading, false);
+            if (to == GameState.Playing || to == GameState.Starting || to == GameState.Intro) Show(_loading, false);
         }
 
         // ======================================================================= splash & loading

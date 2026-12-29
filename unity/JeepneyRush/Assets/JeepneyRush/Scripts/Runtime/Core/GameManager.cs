@@ -144,6 +144,7 @@ namespace JeepneyRush
                 case GameState.Playing:
                 case GameState.Starting: Pause(); break;
                 case GameState.Paused: Resume(); break;
+                case GameState.Intro: Session?.SkipIntro(); break;
                 case GameState.GameOver: GoToMainMenu(); break;
                 case GameState.MainMenu:
 #if UNITY_ANDROID && !UNITY_EDITOR

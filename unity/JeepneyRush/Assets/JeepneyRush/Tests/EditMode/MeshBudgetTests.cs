@@ -14,6 +14,8 @@ namespace JeepneyRush.Tests
     public class MeshBudgetTests
     {
         private const int VehicleVerts = 20000, ChunkVerts = 18000, PropVerts = 16000;
+        /// <summary>The terminal of the intro is a whole set on its own (no road, traffic or chunks are drawn while it plays).</summary>
+        private const int TerminalVerts = 45000;
         private const int ChunkSubmeshes = 22; // ≈ draw calls per chunk (one per material)
 
         [Test]
@@ -21,7 +23,7 @@ namespace JeepneyRush.Tests
         {
             foreach (var (name, mesh) in ModelCatalog.Preview())
             {
-                int budget = name.StartsWith("jeepney") || name.StartsWith("cockpit") ? VehicleVerts : name.StartsWith("chunk") ? ChunkVerts : PropVerts;
+                int budget = name.StartsWith("jeepney") || name.StartsWith("cockpit") ? VehicleVerts : name.StartsWith("chunk") ? ChunkVerts : name.StartsWith("terminal_") ? TerminalVerts : PropVerts;
                 Assert.LessOrEqual(mesh.Positions.Count, budget, $"{name}: {mesh.Positions.Count} vertices");
                 Assert.Less(mesh.Positions.Count, 65000, $"{name} needs 32-bit indices");
             }

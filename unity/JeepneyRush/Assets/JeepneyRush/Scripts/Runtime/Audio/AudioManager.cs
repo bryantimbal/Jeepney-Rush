@@ -215,6 +215,7 @@ namespace JeepneyRush
             switch (to)
             {
                 case GameState.MainMenu: PlayMusic(false); StopEngine(); SetRain(0); break;
+                case GameState.Intro: PlayMusic(true); StartEngine(); SetEngineLoad(0.1f); SetRain(0); break; // idling in the terminal
                 case GameState.Starting:
                 case GameState.Playing:
                     PlayMusic(true);

@@ -292,6 +292,7 @@ namespace JeepneyRush
             RoadCurve.Shape = null;
             if (_weather != null) _weather.Stop();
             if (Services.Game != null) Services.Game.Unregister(this);
+            EndIntroSet();
         }
 
         private void OnStateChanged(GameState from, GameState to)
@@ -345,6 +346,8 @@ namespace JeepneyRush
         public void StartRun()
         {
             Time.timeScale = 1f;
+            EndIntroSet(); // a restart while the intro plays
+            Services.UI?.HideIntro(0f);
             var save = Services.Save.Data;
             _cfg = BuildRunConfig();
             // guided first ride (Mang Kanor): new players, or "How to play" in Settings; normal rides only
@@ -482,17 +485,85 @@ namespace JeepneyRush
             _hardStop = _paraHint = false;
             Services.UI.SetParaHint(false);
             _dying = false;
+            // the terminal intro: the jeepney in its bay, the line boarding, out through the gate (LAKTAW skips)
+            if (TerminalIntro.EveryRun && StartIntro()) return;
+            BeginDriving(false);
+        }
+
+        // ---------------------------------------------------------------- terminal intro
+        private TerminalIntroPlayer _intro;
+
+        private bool StartIntro()
+        {
+            try
+            {
+                var save = Services.Save.Data;
+                var look = Customization.Effective(save, RunJeepney);
+                var jeep = JeepneyCatalog.Get(RunJeepney);
+                var liv = look != null ? Customization.Get(look.livery) : null;
+                int seats = _cfg.passengerCapacity;
+                // the run starts in daylight or at night as it will be on the road
+                _hour = DayNight.HourAt(ClockAt(0f));
+                _weather.SetTimeOfDay(_hour);
+                _intro = new TerminalIntroPlayer(_camera.GetComponent<Camera>(), _env, RunJeepney, look, seats);
+                var spec = _intro.Spec;
+                Services.UI.ShowIntro(new UIManager.IntroTexts
+                {
+                    Terminal = spec.Name,
+                    Route = TerminalIntro.RouteLine(spec),
+                    CardTitle = TerminalIntro.CardTitle(look, jeep.DisplayName),
+                    CardDetails = TerminalIntro.CardDetails(look, jeep.DisplayName, liv != null && !liv.IsStock ? liv.Name : null, seats),
+                }, SkipIntro);
+                Services.UI.SetIntroShot(IntroShot.Aerial);
+                Services.Game.SetState(GameState.Intro);
+                return true;
+            }
+            catch (System.Exception e)
+            {
+                // the intro is decoration: if anything goes wrong the run simply starts
+                Debug.LogException(e);
+                EndIntroSet();
+                Services.UI?.HideIntro(0f);
+                return false;
+            }
+        }
+
+        /// <summary>LAKTAW / Android back during the intro.</summary>
+        public void SkipIntro() { _intro?.Skip(); }
+
+        private void TickIntro(float dt)
+        {
+            if (_intro == null) return;
+            _intro.Tick(Mathf.Min(dt, 0.05f));
+            Services.UI.SetIntroShot(TerminalIntro.ShotAt(_intro.Time));
+            Services.UI.SetIntroFade(_intro.Fade);
+            if (!_intro.Done) return;
+            bool honked = _intro.Honked;
+            EndIntroSet();
+            Services.UI.HideIntro(TerminalIntro.FadeIn);
+            BeginDriving(honked);
+        }
+
+        private void EndIntroSet()
+        {
+            _intro?.Dispose();
+            _intro = null;
+        }
+
+        private void BeginDriving(bool fromIntro)
+        {
+            var save = Services.Save.Data;
             _camera.Snap(_player.transform.position);
             ApplyView(Services.Save.Data.driverView, false);
             Services.Game.SetState(GameState.Starting);
             Services.UI.ShowHud(!_walkOn && !save.tutorialDone, !_walkOn && !save.controlsTutorialDone);
             if (_walkOn) Services.UI.ShowWalkthrough(_walk, EffectiveSteerMode(save), true);
-            Services.UI.Float(IsDaily ? "DAILY CHALLENGE!" : IsCareer ? $"{Shift.From} – {Shift.To}" : "ARANGKADA!", UIManager.FloatKind.Big);
+            Services.UI.Float(IsDaily ? "DAILY CHALLENGE!" : IsCareer ? $"{Shift.From} – {Shift.To}" : fromIntro ? "SIMULAN ANG PASADA!" : "ARANGKADA!", UIManager.FloatKind.Big);
             if (IsCareer) Services.UI.Float($"BOUNDARY: {Shift.Boundary} COINS · {Career.GoalText(Shift.Goal, Shift.Target).ToUpperInvariant()}", UIManager.FloatKind.Info);
             Services.UI.SetCareer(IsCareer ? CareerHudText() : "");
             _modeHudT = 0;
             if (Mode != GameMode.FreeRide) Services.UI.Float(GameModes.Name(Mode) + "!", UIManager.FloatKind.Big);
-            GameEvents.RaiseHonk();
+            if (!fromIntro) GameEvents.RaiseHonk(); // the intro already honked on the way out of the terminal
         }
 
         private void OnAction(PlayerInputHandler.Action a)
@@ -730,6 +801,7 @@ namespace JeepneyRush
         private void Update()
         {
             var state = Services.Game.State;
+            if (state == GameState.Intro) { TickIntro(Time.deltaTime); return; }
             if (state != GameState.Playing && state != GameState.Starting && !_dying) return;
             float dt = Time.deltaTime;
             if (dt <= 0) return;
