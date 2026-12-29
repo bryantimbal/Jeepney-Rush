@@ -138,7 +138,7 @@ namespace JeepneyRush
             var f = new Fare { Delay = delay };
             f.Path.Add(HandOf(seat));
             float z = JeepneyBuilder.Seats[seat].Z;
-            int n = _route != null ? Mathf.Min(Mathf.Min(_route.Count, _route.SeatCapacity), _seated.Count) : 0;
+            int n = _route != null ? Mathf.Min(_route.Inside, _seated.Count) : 0;
             var ahead = new List<int>();
             for (int j = 0; j < n; j++) if (j != seat && JeepneyBuilder.Seats[j].Z > z + 0.2f) ahead.Add(j);
             ahead.Sort((a, b) => JeepneyBuilder.Seats[a].Z.CompareTo(JeepneyBuilder.Seats[b].Z));
@@ -525,10 +525,12 @@ namespace JeepneyRush
             }
             UpdateSeats();
             // every new rider pays: the fare is passed forward to the driver once they sit down
-            int seatedNow = Mathf.Min(Mathf.Min(_route.Count, _route.SeatCapacity), _seated.Count);
-            int firstNew = Mathf.Min(_route.Count, _seated.Count) - r.Boarded;
-            for (int b = 0; b < r.Boarded; b++) if (firstNew + b < seatedNow) StartFare(firstNew + b, 0.6f + b * 0.45f); // sabit riders pay at the step
-            if (_route.Hanging > 0 && r.Boarded > 0) Services.UI?.Float(_route.Hanging == 1 ? "SUMABIT SA LIKOD!" : $"{_route.Hanging} NAKASABIT!", UIManager.FloatKind.Info);
+            int seatedNow = Mathf.Min(_route.Inside, _seated.Count);
+            int boardedInside = 0;
+            for (int i = _route.Count - r.Boarded; i < _route.Count; i++) if (i >= 0 && !_route.Aboard[i].OnBack) boardedInside++;
+            int firstNew = seatedNow - boardedInside;
+            for (int b = 0; b < boardedInside; b++) if (firstNew + b >= 0 && firstNew + b < seatedNow) StartFare(firstNew + b, 0.6f + b * 0.45f); // sabit riders pay at the step
+            if (r.Boarded > boardedInside) Services.UI?.Float(_route.Hanging == 1 ? "SUMABIT SA LIKOD!" : $"{_route.Hanging} NAKASABIT!", UIManager.FloatKind.Info); // only when someone climbed on the step
             return r;
         }
 
@@ -554,7 +556,7 @@ namespace JeepneyRush
         /// </summary>
         public System.Func<Vector3> RiderHead(float seconds = 2.4f)
         {
-            int n = Mathf.Min(_route != null ? Mathf.Min(_route.Count, _route.SeatCapacity) : 0, _seated.Count);
+            int n = Mathf.Min(_route != null ? _route.Inside : 0, _seated.Count);
             if (n == 0)
             {
                 if (_route != null && _route.Hanging > 0 && _hangers.Count > 0 && _hangers[0] != null)
@@ -583,7 +585,7 @@ namespace JeepneyRush
         /// <summary>World position of a random seated passenger's head (one-off; bubbles use <see cref="RiderHead"/>).</summary>
         public Vector3 RandomRiderHead()
         {
-            int n = Mathf.Min(_route != null ? Mathf.Min(_route.Count, _route.SeatCapacity) : 0, _seated.Count);
+            int n = Mathf.Min(_route != null ? _route.Inside : 0, _seated.Count);
             if (n == 0 && _route != null && _route.Hanging > 0 && _hangers.Count > 0 && _hangers[0] != null) return _hangers[0].transform.position + new Vector3(0, 2.0f, 0);
             if (n == 0) return _player.position + new Vector3(0, 2.6f, -1f);
             var s = _seated[Random.Range(0, n)];
@@ -592,12 +594,12 @@ namespace JeepneyRush
 
         public void UpdateSeats()
         {
-            int n = _route != null ? Mathf.Min(_route.Count, _route.SeatCapacity) : 0;
+            int n = _route != null ? _route.Inside : 0;
             for (int i = 0; i < _seated.Count; i++)
             {
                 if (_seated[i] == null) continue;
                 _seated[i].SetActive(i < n);
-                if (i < n) ShowLook(i, i < _route.Aboard.Count ? _route.Aboard[i].Kind : RiderKind.Regular);
+                if (i < n) ShowLook(i, _route.InsideRider(i)?.Kind ?? RiderKind.Regular);
             }
             int h = _route != null ? _route.Hanging : 0;
             for (int i = 0; i < _hangers.Count; i++) if (_hangers[i] != null) _hangers[i].SetActive(i < h);
@@ -632,7 +634,7 @@ namespace JeepneyRush
         /// <summary>A rider hanging on the back loses grip (fast hump, crash) and drops off. Returns true if someone fell.</summary>
         public bool SabitFallsOff()
         {
-            if (_route == null || _route.Hanging <= 0 || _route.EjectAngry() <= 0) return false;
+            if (_route == null || _route.EjectHanging() <= 0) return false;
             int variant = Random.Range(0, PropBuilder.PersonVariants);
             var t = Services.Pools.Get("person" + variant, transform).transform;
             var from = new Vector3(_player.position.x, 0.6f, -3.6f);

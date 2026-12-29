@@ -22,8 +22,9 @@ namespace JeepneyRush.Logic
     }
 
     /// <summary>
-    /// "Sabit": on provincial roads riders also hang on the back of a full jeepney (standing on the
-    /// rear step, holding the grab bar). They pay like everyone else but fall off on a fast hump or a crash.
+    /// "Sabit": on provincial roads riders also hang on the back (standing on the rear step, holding
+    /// the grab bar): anyone once the seats are full, and young riders often by choice for a short hop.
+    /// They pay like everyone else but fall off on a fast hump or a crash.
     /// </summary>
     public static class Sabit
     {
@@ -33,6 +34,13 @@ namespace JeepneyRush.Logic
             env == EnvironmentKind.Provincial || env == EnvironmentKind.Beach || env == EnvironmentKind.Mountain || env == EnvironmentKind.Nayon;
 
         public static int ExtraFor(EnvironmentKind env) => Allowed(env) ? ProvinceExtra : 0;
+
+        /// <summary>Chance a rider who likes it hangs on the back while seats are still free.</summary>
+        public const float ChoiceChance = 0.35f;
+
+        /// <summary>Who rides on the step by choice: students, the everyday commuter, the one in a hurry, the fare dodger.</summary>
+        public static bool LikesIt(RiderKind k) =>
+            k == RiderKind.Regular || k == RiderKind.Student || k == RiderKind.Hurry || k == RiderKind.Dodger;
 
         /// <summary>Riders hanging on the back given how many are aboard and how many seats there are.</summary>
         public static int Hanging(int aboard, int seats) => Math.Max(0, aboard - seats);

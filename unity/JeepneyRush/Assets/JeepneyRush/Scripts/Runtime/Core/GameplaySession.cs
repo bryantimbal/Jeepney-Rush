@@ -969,7 +969,7 @@ namespace JeepneyRush
             // speedometer: HUD gauge (behind view) and the dashboard gauge (driver view)
             float kmh = Logic.Speedometer.Kmh(_speed);
             _player.SetGauge(kmh);
-            _player.SetMirrorRiders(Mathf.Min(_passengers.Route.Count, _passengers.Route.SeatCapacity));
+            _player.SetMirrorRiders(_passengers.Route.Inside);
             Services.UI.SetSpeedo(kmh, Services.Save.Data.totalDistance + _score.MaxDistance);
             if (!_engineDead) Services.Audio.UpdateEngine(_speed, _player.GasHeld, _player.Braking);
             if (!_dying && Mode != GameMode.FreeRide) UpdateModeHud(dt);

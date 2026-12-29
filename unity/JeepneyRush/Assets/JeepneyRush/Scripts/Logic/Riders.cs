@@ -15,6 +15,8 @@ namespace JeepneyRush.Logic
         public float Deadline;
         /// <summary>Lola / balikbayan: rough driving while they were aboard (no tip).</summary>
         public bool Upset;
+        /// <summary>Riding "sabit" on the rear step instead of a seat (provincial roads).</summary>
+        public bool OnBack;
     }
 
     /// <summary>

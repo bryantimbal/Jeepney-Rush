@@ -87,7 +87,17 @@ namespace JeepneyRush.Logic
         /// <summary>Seats inside; anyone beyond this rides "sabit" on the rear step.</summary>
         public int SeatCapacity => Capacity - SabitCapacity;
         /// <summary>Riders currently hanging on the back.</summary>
-        public int Hanging => Sabit.Hanging(Count, SeatCapacity);
+        public int Hanging { get { int n = 0; foreach (var r in _aboard) if (r.OnBack) n++; return n; } }
+        /// <summary>Riders sitting inside.</summary>
+        public int Inside => Count - Hanging;
+        /// <summary>Free seats inside (a tindera needs two).</summary>
+        public int InsideRoom { get { int n = 0; foreach (var r in _aboard) if (!r.OnBack) n += Riders.Seats(r.Kind); return Math.Max(0, SeatCapacity - n); } }
+        /// <summary>The i-th rider sitting inside (seat i), or null.</summary>
+        public Rider InsideRider(int i)
+        {
+            foreach (var r in _aboard) if (!r.OnBack && i-- == 0) return r;
+            return null;
+        }
 
         /// <summary>Allows <paramref name="extra"/> riders to hang on the back on top of the seats.</summary>
         public void AllowSabit(int extra)
@@ -213,9 +223,13 @@ namespace JeepneyRush.Logic
                 int minAhead = Math.Min(Math.Max(0, _cfg.minRideStops - 1), maxAhead - 1);
                 int pick = minAhead + (int)Math.Floor(_rng.Next() * _rng.Next() * (maxAhead - minAhead));
                 var dest = futures[Math.Min(pick, maxAhead - 1)];
-                var kind = NextKind.HasValue && Riders.Seats(NextKind.Value) <= Room ? NextKind.Value
-                    : _moodRng == null ? RiderKind.Regular : Riders.Pick(_moodRng, Env, Night, Room, HasAboard(RiderKind.Balikbayan), BalikbayanBoost);
+                // a tindera's bayong needs two seats inside: the step only takes riders without cargo
+                int room = InsideRoom >= 2 ? Room : Math.Min(Room, 1);
+                var kind = NextKind.HasValue && Riders.Seats(NextKind.Value) <= room ? NextKind.Value
+                    : _moodRng == null ? RiderKind.Regular : Riders.Pick(_moodRng, Env, Night, room, HasAboard(RiderKind.Balikbayan), BalikbayanBoost);
                 var rider = new Rider { Dest = dest.Id, Kind = kind };
+                if (SabitCapacity > 0 && Riders.Seats(kind) == 1 && Hanging < SabitCapacity)
+                    rider.OnBack = InsideRoom < 1 || (Sabit.LikesIt(kind) && _moodRng != null && _moodRng.Next() < Sabit.ChoiceChance);
                 if (kind == RiderKind.Hurry) rider.Deadline = Clock + Math.Max(0f, dest.At - stop.At) / Riders.HurrySpeed + Riders.HurrySlack;
                 _aboard.Add(rider);
                 r.Boarded++;
@@ -314,6 +328,14 @@ namespace JeepneyRush.Logic
         /// A rider fed up with rough driving gets off immediately (no fare). Returns 1 if
         /// someone left, 0 if the jeepney is empty. Breaks the delivery streak.
         /// </summary>
+        /// <summary>A rider hanging on the back drops off (fast hump, crash). Returns 1 if someone fell.</summary>
+        public int EjectHanging()
+        {
+            for (int i = _aboard.Count - 1; i >= 0; i--)
+                if (_aboard[i].OnBack) { _aboard.RemoveAt(i); Streak = 0; Missed++; return 1; }
+            return 0;
+        }
+
         public int EjectAngry()
         {
             if (_aboard.Count == 0) return 0;
