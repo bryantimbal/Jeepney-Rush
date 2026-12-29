@@ -10,8 +10,8 @@ namespace JeepneyRush
     /// <summary>
     /// Local reminders (Logic/NotificationPlan): scheduled when the game goes to the background,
     /// cancelled when it comes back. Needs the "Mobile Notifications" package
-    /// (com.unity.mobile.notifications) and the scripting define JR_NOTIFICATIONS; without them it does
-    /// nothing. Android 13+ asks the player for permission the first time. Settings ▸ Reminders turns it off.
+    /// (com.unity.mobile.notifications, Unity Registry); installing it defines JR_NOTIFICATIONS by itself
+    /// (JeepneyRush.asmdef versionDefines). Without it this does nothing. Android 13+ asks the player for permission the first time. Settings ▸ Reminders turns it off.
     /// The screens that know the state (streak, fleet, barangay) fill in the static inputs below.
     /// </summary>
     public sealed class NotificationService : MonoBehaviour
@@ -30,7 +30,7 @@ namespace JeepneyRush
             try
             {
                 AndroidNotificationCenter.Initialize();
-                AndroidNotificationCenter.RegisterNotificationChannel(new AndroidNotificationChannel(Channel, "Jeepney Rush", "Daily Challenge, streak and fleet reminders", Importance.Default));
+                AndroidNotificationCenter.RegisterNotificationChannel(new AndroidNotificationChannel(Channel, "Jeepney Rush", "Daily Challenge, streak, fleet and route reminders", Importance.Default));
                 AndroidNotificationCenter.CancelAllScheduledNotifications();
                 _ready = true;
             }
@@ -61,7 +61,9 @@ namespace JeepneyRush
                 FleetFullAt = FleetFullAtUtc?.AddHours(8),
                 EventActive = EventProgress.Active,
                 InBarangay = InBarangay,
+                BestDistance = d.bestDistance,
             };
+            AlmostUnlocked(d, out state.AlmostRoute, out state.AlmostAdsLeft);
             var plan = NotificationPlan.Plan(state);
 #if JR_NOTIFICATIONS && UNITY_ANDROID && !UNITY_EDITOR
             try
@@ -76,6 +78,19 @@ namespace JeepneyRush
             }
             catch (Exception e) { Debug.LogWarning("[Notify] " + e.Message); }
 #endif
+        }
+
+        /// <summary>The premium route the player can already reach and has started unlocking with ads (fewest ads left).</summary>
+        private static void AlmostUnlocked(SaveData d, out string route, out int adsLeft)
+        {
+            route = null; adsLeft = 0;
+            for (int i = 0; i < Environments.All.Length; i++)
+            {
+                var env = (EnvironmentKind)i;
+                if (!RoutePass.Premium(env) || RoutePass.Watched(d, env) <= 0 || !Environments.IsUnlocked(env, d.bestDistance)) continue;
+                int left = RoutePass.AdsLeft(d, env);
+                if (left > 0 && (route == null || left < adsLeft)) { route = Environments.Get(env).Name; adsLeft = left; }
+            }
         }
 
         private void Cancel()

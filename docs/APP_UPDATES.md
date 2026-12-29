@@ -4,7 +4,8 @@ At the main menu (once per app start) the game checks for a newer version:
 
 1. **Google Play In-App Updates** (recommended – Play itself says whether an update exists):
    * optional update → "MAY BAGONG VERSION!" ▸ **UPDATE** downloads it in the background while
-     you play ▸ **I-RESTART** installs it; **MAMAYA NA** skips that version.
+     you play ▸ **I-RESTART** (shown back at the main menu, never mid-ride) installs it;
+     **MAMAYA NA** waits 3 days, then the update is offered again.
    * high priority (Play Console *update priority* 4–5) or required (server minimum, below) →
      Play's full-screen update.
 2. **Server backup** (editor, plugin not installed, sideloaded APKs): Supabase table
@@ -17,8 +18,10 @@ At the main menu (once per app start) the game checks for a newer version:
    and add it: Window ▸ Package Manager ▸ **+ ▸ Add package from tarball…** (it also brings
    `com.google.play.common` and the External Dependency Manager; run *Assets ▸ External
    Dependency Manager ▸ Android Resolver ▸ Resolve*).
-2. Project Settings ▸ Player ▸ Android ▸ **Scripting Define Symbols**: add `JR_PLAY_UPDATES`
-   (next to `JR_ADMOB;JR_UNITY_IAP` if you use them).
+2. Nothing else in Unity: installing the package (from the **tarball**, so it shows up in Package Manager)
+   defines `JR_PLAY_UPDATES` for the game's scripts by itself (`JeepneyRush.asmdef` ▸ Version Defines).
+   If you imported the `.unitypackage` into Assets instead, add `JR_PLAY_UPDATES` to Player ▸ Android ▸
+   Scripting Define Symbols by hand.
 3. Apply the Supabase migration `20261126120000_jr_app_version.sql`.
 
 Without step 1–2 the game still builds and uses the server backup only.

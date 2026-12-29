@@ -1,7 +1,7 @@
 {
     "name": "JeepneyRush",
     "rootNamespace": "JeepneyRush",
-    "references": ["JeepneyRush.Logic", "Unity.InputSystem", "Unity.LevelPlay"],
+    "references": ["JeepneyRush.Logic", "Unity.InputSystem", "Unity.LevelPlay", "Unity.Notifications.Android", "Google.Play.AppUpdate", "Google.Play.Common"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
@@ -9,6 +9,9 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": [],
+    "versionDefines": [
+        { "name": "com.unity.mobile.notifications", "expression": "2.0.0", "define": "JR_NOTIFICATIONS" },
+        { "name": "com.google.play.appupdate", "expression": "1.0.0", "define": "JR_PLAY_UPDATES" }
+    ],
     "noEngineReferences": false
 }

@@ -46,15 +46,17 @@ namespace JeepneyRush
             if (!info.IsUpdateTypeAllowed(flexOpts)) { done(false); yield break; }
             bool? answer = null;
             Services.UI?.ShowUpdate(Logic.UpdateNeed.Optional, new Logic.AppVersionInfo { latest_code = info.AvailableVersionCode },
-                later: () => { answer = false; Services.Save.Data.updateDismissedCode = info.AvailableVersionCode; Services.Save.Save(); },
+                later: () => { answer = false; UpdateChecker.Dismissed(info.AvailableVersionCode); },
                 update: () => answer = true);
             while (answer == null) yield return null;
             done(true);
             if (answer == false) yield break;
             var flex = _mgr.StartUpdate(info, flexOpts);
             while (!flex.IsDone) yield return null; // downloads in the background while you play
-            if (flex.Status == AppUpdateStatus.Downloaded)
-                Services.UI?.ShowUpdateReady(() => { _mgr.CompleteUpdate(); });
+            if (flex.Status != AppUpdateStatus.Downloaded) yield break;
+            // never in the middle of a ride: wait until the player is back at the main menu
+            while (Services.Game != null && Services.Game.State != GameState.MainMenu) yield return new WaitForSecondsRealtime(1f);
+            Services.UI?.ShowUpdateReady(() => { _mgr.CompleteUpdate(); });
         }
     }
 }

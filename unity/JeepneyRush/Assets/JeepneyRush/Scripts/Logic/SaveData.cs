@@ -176,6 +176,8 @@ namespace JeepneyRush.Logic
         public List<JeepneyLook> looks = new List<JeepneyLook>();
         /// <summary>Newest optional update the player said MAMAYA NA to (asked again only for a newer one).</summary>
         public int updateDismissedCode;
+        /// <summary>Day number (LoginStreak.DayNumber) of that MAMAYA NA: the update is offered again after AppUpdates.RemindAfterDays.</summary>
+        public int updateDismissedDay;
         /// <summary>Single-run records shown as RECORD! badges on the results screen.</summary>
         public int bestChain, bestNearMisses, bestPassengers;
 

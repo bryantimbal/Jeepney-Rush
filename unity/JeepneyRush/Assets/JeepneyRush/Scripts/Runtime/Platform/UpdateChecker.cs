@@ -66,21 +66,30 @@ namespace JeepneyRush
             while (!serverDone && (wait -= Time.unscaledDeltaTime) > 0) yield return null;
             Server = server;
             var d = Services.Save.Data;
-            bool required = server != null && AppUpdates.Decide(current, server.latest_code, server.min_code, d.updateDismissedCode) == UpdateNeed.Required;
+            int dismissed = AppUpdates.StillDismissed(d.updateDismissedCode, d.updateDismissedDay, LoginStreak.DayNumber(PhilippineTime.Now));
+            bool required = server != null && AppUpdates.Decide(current, server.latest_code, server.min_code, dismissed) == UpdateNeed.Required;
 #if JR_PLAY_UPDATES && UNITY_ANDROID && !UNITY_EDITOR
             // Google Play knows best: ask it first
             bool handled = false;
-            yield return PlayAppUpdate.Run(required, d.updateDismissedCode, h => handled = h);
+            yield return PlayAppUpdate.Run(required, dismissed, h => handled = h);
             if (handled) yield break;
 #endif
             if (server == null) yield break;
-            Need = AppUpdates.Decide(current, server.latest_code, server.min_code, d.updateDismissedCode);
+            Need = AppUpdates.Decide(current, server.latest_code, server.min_code, dismissed);
             if (Need == UpdateNeed.None) yield break;
             Services.UI?.ShowUpdate(Need, server, later: () =>
             {
-                d.updateDismissedCode = server.latest_code;
-                Services.Save.Save();
+                Dismissed(server.latest_code);
             });
+        }
+
+        /// <summary>MAMAYA NA: hold this version back for AppUpdates.RemindAfterDays.</summary>
+        public static void Dismissed(int code)
+        {
+            var d = Services.Save.Data;
+            d.updateDismissedCode = code;
+            d.updateDismissedDay = LoginStreak.DayNumber(PhilippineTime.Now);
+            Services.Save.Save();
         }
 
         /// <summary>Opens the game's Play Store page.</summary>

@@ -54,12 +54,18 @@ The full release checklist (privacy policy, data safety form, content rating,
 testing tracks) is part of Phase 5 in `docs/ROADMAP.md`.
 
 ## Reminders (local notifications)
-The game can remind players: tomorrow's Daily Challenge (9 AM), a login streak at risk (7 PM, only if
-today's reward is unclaimed), a full Operator fleet, Simbang Gabi nights (16–24 Dec) and the barangay's last
-day of the week (Sunday). At most one per hour, all cancelled as soon as the game is opened again.
-Players can turn them off in Settings ▸ Reminders. To switch them on in a build:
-1. **Window ▸ Package Manager ▸ Unity Registry ▸ Mobile Notifications** (`com.unity.mobile.notifications`, 2.x) ▸ Install.
-2. **Player ▸ Android ▸ Scripting Define Symbols**: add `JR_NOTIFICATIONS` (next to `JR_ADMOB;JR_UNITY_IAP`).
-3. Build. On Android 13+ the game asks for the notification permission once, after the player's first run.
-Without the package and the define the reminders are simply off (nothing else changes).
+The game can remind players (`Logic/NotificationPlan.cs`): tomorrow's Daily Challenge (9 AM, a different
+text each day), a login streak at risk (7 PM, only if today's reward is unclaimed), a full Operator fleet,
+Simbang Gabi nights (16–24 Dec), the barangay's last day of the week (Sunday), a premium route one or two ads
+from unlocked (noon), Kadayawan in Davao (August) and "come back" nudges 2, 4 and 7 days after the last ride
+(one names the player's record). Never between 10 PM and 8 AM, at most one per hour, all cancelled as soon as
+the game is opened again. Players can turn them off in Settings ▸ Reminders. To switch them on in a build:
+1. **Window ▸ Package Manager ▸ Unity Registry ▸ Mobile Notifications** (`com.unity.mobile.notifications`, 2.4.x) ▸ Install
+   (it is listed in `Packages/manifest.json`, so a fresh copy of the project installs it by itself).
+2. That's all: installing the package defines `JR_NOTIFICATIONS` for the game's scripts by itself
+   (`JeepneyRush.asmdef` ▸ Version Defines). Don't add it to Scripting Define Symbols by hand.
+3. Optional: **Project Settings ▸ Mobile Notifications ▸ Android**: add a white-on-transparent small icon
+   with the identifier `icon_0`. Without one, Android shows the app icon (often as a plain white square).
+4. Build. On Android 13+ the game asks for the notification permission once, after the player's first run.
+Without the package the reminders are simply off (nothing else changes).
 "Your barangay was overtaken" needs a real server push (Firebase Cloud Messaging); it is not included.

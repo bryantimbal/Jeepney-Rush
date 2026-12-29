@@ -166,3 +166,52 @@ namespace Unity.Services.LevelPlay
         public void ShowAd(string placementName = null) { }
     }
 }
+
+// Google Play In-App Update (com.google.play.appupdate + com.google.play.common), signatures from the plugin's source.
+namespace Google.Play.Common
+{
+    public class VoidResult { }
+    public abstract class PlayAsyncOperation<TResult, TError> : UnityEngine.CustomYieldInstruction
+    {
+        public bool IsDone { get; protected set; }
+        public abstract bool IsSuccessful { get; }
+        public TError Error { get; protected set; }
+        public override bool keepWaiting => !IsDone;
+        public TResult GetResult() => default;
+    }
+}
+
+namespace Google.Play.AppUpdate
+{
+    using Google.Play.Common;
+    public enum AppUpdateErrorCode { NoError = 0 }
+    public enum AppUpdateType { Flexible = 0, Immediate = 1 }
+    public enum AppUpdateStatus { Unknown = 0, Pending = 1, Downloading = 2, Downloaded = 3, Installing = 4, Installed = 5, Failed = 6, Canceled = 7 }
+    public enum UpdateAvailability { Unknown = 0, UpdateNotAvailable = 1, UpdateAvailable = 2, DeveloperTriggeredUpdateInProgress = 3 }
+    public class AppUpdateOptions
+    {
+        public static AppUpdateOptions ImmediateAppUpdateOptions(bool allowAssetPackDeletion = false) => new AppUpdateOptions();
+        public static AppUpdateOptions FlexibleAppUpdateOptions(bool allowAssetPackDeletion = false) => new AppUpdateOptions();
+    }
+    public class AppUpdateInfo
+    {
+        public int AvailableVersionCode => 0;
+        public UpdateAvailability UpdateAvailability => default;
+        public AppUpdateStatus AppUpdateStatus => default;
+        public int UpdatePriority => 0;
+        public bool IsUpdateTypeAllowed(AppUpdateOptions appUpdateOptions) => false;
+    }
+    public abstract class AppUpdateRequest : UnityEngine.CustomYieldInstruction
+    {
+        public bool IsDone { get; protected set; }
+        public AppUpdateStatus Status { get; protected set; }
+        public AppUpdateErrorCode Error { get; protected set; }
+        public override bool keepWaiting => !IsDone;
+    }
+    public class AppUpdateManager
+    {
+        public PlayAsyncOperation<AppUpdateInfo, AppUpdateErrorCode> GetAppUpdateInfo() => null;
+        public AppUpdateRequest StartUpdate(AppUpdateInfo appUpdateInfo, AppUpdateOptions appUpdateOptions) => null;
+        public PlayAsyncOperation<VoidResult, AppUpdateErrorCode> CompleteUpdate() => null;
+    }
+}

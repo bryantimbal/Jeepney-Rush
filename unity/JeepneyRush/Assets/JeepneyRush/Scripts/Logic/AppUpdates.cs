@@ -19,6 +19,13 @@ namespace JeepneyRush.Logic
     /// </summary>
     public static class AppUpdates
     {
+        /// <summary>MAMAYA NA holds an optional update back this many days, then it is offered again.</summary>
+        public const int RemindAfterDays = 3;
+
+        /// <summary>The dismissed version still to respect today (0 once RemindAfterDays have passed).</summary>
+        public static int StillDismissed(int dismissedCode, int dismissedDay, int today) =>
+            dismissedCode > 0 && today - dismissedDay < RemindAfterDays && today >= dismissedDay ? dismissedCode : 0;
+
         public static UpdateNeed Decide(int currentCode, int latestCode, int minCode, int dismissedCode)
         {
             if (currentCode <= 0) return UpdateNeed.None;            // unknown version (editor without settings): never nag
