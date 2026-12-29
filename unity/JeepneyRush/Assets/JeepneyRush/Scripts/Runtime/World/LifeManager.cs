@@ -101,9 +101,16 @@ namespace JeepneyRush
             return side * Random.Range(r + (animal ? 0.7f : 0.9f), animal ? r + 1.8f : far);
         }
 
+        /// <summary>The jeepney's distance along the route, so walkers keep off the river crossings.</summary>
+        private float _distance;
+        /// <summary>Nobody walks where the ground falls away to a spillway's river or the bridge's ravine.</summary>
+        private bool Off(float z) => RouteSections.NoStanding(_env, _distance + z, 1.5f);
+
         private void Respawn(Walker w, float z)
         {
             w.X = w.ShownX = SidewalkX(w.Animal);
+            // step past a river crossing (spillway, wooden bridge) to solid ground beyond it
+            for (int g = 0; g < 40 && Off(z); g++) z += 5f;
             w.Z = z;
             w.Dir = Random.value < 0.5f ? 1f : -1f;
             w.Phase = Random.Range(0f, 10f);
@@ -177,14 +184,18 @@ namespace JeepneyRush
         }
 
         /// <param name="speed">Jeepney speed (m/s): the world slides back toward the jeepney.</param>
-        public void Tick(float dt, float speed, float night, float wet)
+        /// <param name="distance">The jeepney's distance along the route (m).</param>
+        public void Tick(float dt, float speed, float night, float wet, float distance)
         {
             _time += dt;
+            _distance = distance;
             // ---- walkers, dogs, chickens
             for (int i = 0; i < _walkers.Count; i++)
             {
                 var w = _walkers[i];
                 if (w.T == null) continue;
+                // walking toward a river crossing: turn round at its bank (the world still slides past)
+                if (!Off(w.Z) && Off(w.Z + w.Dir * 2f)) w.Dir = -w.Dir;
                 w.Z += (w.Dir * w.Speed - speed) * dt;
                 if (w.Z < -30f) Respawn(w, Random.Range(90f, 150f));
                 else if (w.Z > 170f) Respawn(w, Random.Range(-20f, 10f));

@@ -889,6 +889,12 @@ namespace JeepneyRush.Logic
                 var def = HazardCatalog.Get(c.Kind);
                 // Sa Aming Nayon: nothing stands on the wooden bridge or on its approach (where you may wait)
                 if (Math.Abs(c.Speed) < 0.01f && RouteSections.NearBridge(_env, distance - (rowZ + c.Dz), def.HalfLength + _cfg.playerHalfLength)) return false;
+                // ...and no people, animals, carts or obstacles on a spillway or the bridge, where they start or where they'll be when you get there
+                if (!HazardCatalog.IsVehicle(c.Kind))
+                {
+                    float start = distance - (rowZ + c.Dz), t = -(rowZ + c.Dz) / Math.Max(0.5f, speed - c.Speed);
+                    if (RouteSections.NoStandingSpan(_env, start, start + c.Speed * Math.Max(0f, t), def.HalfLength + 2f)) return false;
+                }
                 bool fullWidth = def.HalfWidth >= HazardCatalog.FullRoadHalfWidth - 0.01f;
                 foreach (float v in slow < speed - 0.25f ? new[] { speed, slow } : new[] { speed })
                 {

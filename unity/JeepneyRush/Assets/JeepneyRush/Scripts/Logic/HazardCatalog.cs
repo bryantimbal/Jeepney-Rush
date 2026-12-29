@@ -139,6 +139,8 @@ namespace JeepneyRush.Logic
         /// People on the road (never a crash): wait, slow down or honk as each asks, and they clear
         /// the lane (see <see cref="RouteRules.People"/>); rolling up on them makes them scramble clear.
         /// </summary>
+        /// <summary>Motor traffic (and your rival): the only hazards that may be on a spillway or the wooden bridge.</summary>
+        public static bool IsVehicle(HazardKind k) => k <= HazardKind.Truck || k == HazardKind.RivalJeepney;
         public static bool IsPeople(HazardKind k) => k == HazardKind.Crowd || k == HazardKind.Videoke || k == HazardKind.Bayanihan || k == HazardKind.BallKid;
     }
 }

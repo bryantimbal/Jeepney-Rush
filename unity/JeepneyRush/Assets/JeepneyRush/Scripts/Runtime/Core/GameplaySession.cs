@@ -897,7 +897,7 @@ namespace JeepneyRush
             _weather.Tick(_score.Distance, dt);
             float wet = _weather.Wetness;
             _player.SetRain(wet); // drops on the windshield + wipers (driver view)
-            _life.Tick(dt, Mathf.Max(0f, _speed), _weather.Night, wet);
+            _life.Tick(dt, Mathf.Max(0f, _speed), _weather.Night, wet, _score.Distance);
             // mountain road: small jolts over the concrete slabs (the mud patches are hazards of their own)
             float rough = Environments.Roughness(_env);
             _player.SetWetness(Mathf.Max(wet, 0.35f * rough));
@@ -1373,7 +1373,8 @@ namespace JeepneyRush
                     Services.UI.Float("-1 PASAHERO", UIManager.FloatKind.Bad);
                 }
             }
-            if (_enforcer.CanSpawn)
+            // no checkpoint on or by a spillway or the wooden bridge: the tanods set up on solid road
+            if (_enforcer.CanSpawn && !RouteSections.NoStandingSpan(_env, _score.Distance + EnforcerRules.SpawnAhead - 20f, _score.Distance + EnforcerRules.SpawnAhead + 20f, 0f))
             {
                 int side = _player.Lanes.Lane <= (_cfg.laneCount - 1) / 2 ? -1 : 1;
                 _enforcer.Spawn(side, EnforcerRules.SpawnAhead);

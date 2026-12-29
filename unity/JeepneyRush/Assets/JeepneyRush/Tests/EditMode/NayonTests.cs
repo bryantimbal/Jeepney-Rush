@@ -483,6 +483,33 @@ namespace JeepneyRush.Tests
         }
 
         [Test]
+        public void NobodyStandsOnTheSpillwaysOrTheBridge()
+        {
+            // the zones: each spillway with its banks, each bridge with its ravine and the approach where you wait
+            for (float s0 = RouteSections.SpillwayFirst; s0 < 9000f; s0 += RouteSections.SpillwayPeriod)
+                for (float w = s0 - 5f; w <= s0 + RouteSections.SpillwayLength + 5f; w += 1f) Assert.That(RouteSections.NoStanding(Nayon, w, 0f), $"spillway at {w}");
+            for (float b = RouteSections.BridgeFirst; b < 9000f; b += RouteSections.BridgePeriod)
+                for (float w = b + RouteSections.DeckFrom - RouteSections.BridgeWaitZone; w <= b + RouteSections.BridgeLength; w += 1f) Assert.That(RouteSections.NoStanding(Nayon, w, 0f), $"bridge at {w}");
+            Assert.IsFalse(RouteSections.NoStanding(Nayon, 600f, 0f), "plain barrio road");
+            Assert.IsFalse(RouteSections.NoStanding(Nayon, RouteSections.SpillwayFirst + 250f, 0f), "between a spillway and the bridge");
+            Assert.IsFalse(RouteSections.NoStanding(EnvironmentKind.Provincial, RouteSections.SpillwayFirst + 40f, 0f), "only Sa Aming Nayon has them");
+            // only motor traffic is ever placed there: no chickens, dogs, people, carts, palay or events
+            int placed = 0;
+            for (int seed = 1; seed <= 8; seed++)
+            {
+                var (_, sink, _) = Run(Nayon, seed, 8f);
+                foreach (var h in sink.Placed)
+                {
+                    if (HazardCatalog.IsVehicle(h.kind)) continue;
+                    placed++;
+                    var def = HazardCatalog.Get(h.kind);
+                    Assert.IsFalse(RouteSections.NoStanding(Nayon, h.w, def.HalfLength), $"seed {seed}: {h.kind} at {h.w}, on a river crossing");
+                }
+            }
+            Assert.Greater(placed, 50, "the barrio still has its chickens, dogs, carts and events");
+        }
+
+        [Test]
         public void PalayDriesOnlyOnSunnyDaysAndNeverInTheRain()
         {
             int sunny = 0;

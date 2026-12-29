@@ -247,6 +247,27 @@ namespace JeepneyRush.Logic.Geometry
         /// corners held down with stones, a branch laid at the edge as a warning, farmers under salakot
         /// raking it on the shoulder, sacks waiting. 18 m long.
         /// </summary>
+        /// <summary>Where the palay's farmers stand (in the palay's frame) and which way they face (radians): two raking, one carrying a sack.</summary>
+        public static readonly (float X, float Z, float Yaw, bool Rake)[] PalayFarmers =
+        {
+            (3.6f - 0.7f, -3.5f, -HalfPi + 0.3f, true),
+            (3.6f + 0.9f, 4.5f, -HalfPi - 0.2f, true),
+            (3.6f + 1.6f, -6.8f, (float)Math.PI, false),
+        };
+
+        /// <summary>
+        /// One of the palay's farmers, standing at the origin facing +z: with a kalaykay (rake) held out
+        /// in front, or with a sack of grain on the shoulder.
+        /// </summary>
+        public static MeshData PalayFarmer(int v, int i)
+        {
+            var b = new MeshBuilder();
+            var f = PalayFarmers[i];
+            Farmer(b, i == 0 ? 2 + v : i == 1 ? 5 + v : 7, 0, 0, 0, f.Rake);
+            if (!f.Rake) b.Box("paint", "#F4F1E8", 0.42f, 0.6f, 0.3f, 0.05f, 1.55f, -0.15f, new Rot(0, 0, 0.3f)); // the sack on the shoulder
+            return b.Data;
+        }
+
         public static MeshData Palay(int v)
         {
             var b = new MeshBuilder();
@@ -263,11 +284,7 @@ namespace JeepneyRush.Logic.Geometry
             for (int i = 0; i < 10; i++) b.Sphere("paint", i % 2 == 0 ? "#8C8378" : "#6E675E", rng.Range(0.12f, 0.2f), i < 5 ? xl + 0.18f : xr + 0.05f, 0.06f, -zl + (i % 5) * (zl / 2f), 6, 1.3f, 0.7f, 1f);
             b.Box("paint", "#5C4632", 0.08f, 0.08f, 2.6f, xl + 0.15f, 0.06f, -zl + 1.6f, new Rot(0, 0.2f, 0));
             for (int i = 0; i < 4; i++) b.Sphere("paint", "#4F8F3A", 0.28f, xl + 0.2f + rng.Range(-0.05f, 0.05f), 0.15f, -zl + 0.8f + i * 0.6f, 6, 1.2f, 0.6f, 1f);
-            // the farmers: two raking on the shoulder, one carrying a sack
-            Farmer(b, 2 + v, xr - 0.7f, -3.5f, -HalfPi + 0.3f, true);
-            Farmer(b, 5 + v, xr + 0.9f, 4.5f, -HalfPi - 0.2f, true);
-            Farmer(b, 7, xr + 1.6f, -6.8f, (float)Math.PI, false);
-            b.Box("paint", "#F4F1E8", 0.42f, 0.6f, 0.3f, xr + 1.65f, 1.55f, -6.95f, new Rot(0, 0, 0.3f));      // sack on the shoulder
+            // the farmers are separate models (PalayFarmers), so they can rake and walk
             for (int i = 0; i < 4; i++) b.Box("paint", i % 2 == 0 ? "#F4F1E8" : "#E8DFC8", 0.45f, 0.65f, 0.32f, xr + 1.2f + (i % 2) * 0.5f, 0.32f, 1.2f + (i / 2) * 0.4f); // filled sacks
             return b.Data;
         }

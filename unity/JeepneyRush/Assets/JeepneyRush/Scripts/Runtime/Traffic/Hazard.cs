@@ -1,4 +1,5 @@
 using JeepneyRush.Logic;
+using JeepneyRush.Logic.Geometry;
 using UnityEngine;
 
 namespace JeepneyRush
@@ -57,6 +58,20 @@ namespace JeepneyRush
             h.Def = def;
             h.PoolKey = poolKey;
             h._body = body.transform;
+            if (kind == HazardKind.Palay)
+            {
+                // the farmers move on their own: they rake the grain and carry the sacks
+                h.Parts = new Transform[NayonEvents.PalayFarmers.Length];
+                for (int i = 0; i < h.Parts.Length; i++)
+                {
+                    var spot = NayonEvents.PalayFarmers[i];
+                    int v = variant, k = i;
+                    var go = ModelLibrary.Instantiate(ModelLibrary.Get($"ev_palayfarmer{v}_{k}", () => NayonEvents.PalayFarmer(v, k)), "Farmer" + i, body.transform);
+                    go.transform.localPosition = new Vector3(spot.X, 0, spot.Z);
+                    go.transform.localRotation = Quaternion.Euler(0, spot.Yaw * Mathf.Rad2Deg, 0);
+                    h.Parts[i] = go.transform;
+                }
+            }
             return root;
         }
 
@@ -83,5 +98,7 @@ namespace JeepneyRush
         }
 
         public Transform Body => _body;
+        /// <summary>Moving parts of the model (the palay's farmers), animated by its manager; null for most hazards.</summary>
+        public Transform[] Parts { get; private set; }
     }
 }

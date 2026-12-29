@@ -150,6 +150,7 @@ namespace JeepneyRush.Logic.Geometry
             for (int v = 0; v < NayonEvents.BallKidVariants; v++) yield return ("ev_ballkid" + v, NayonEvents.BallKid(v));
             yield return ("ev_streethoop", NayonEvents.StreetHoop(0));
             for (int v = 0; v < NayonEvents.PalayVariants; v++) yield return ("ev_palay" + v, NayonEvents.Palay(v));
+            for (int v = 0; v < NayonEvents.PalayVariants; v++) for (int i = 0; i < NayonEvents.PalayFarmers.Length; i++) yield return ($"ev_palayfarmer{v}_{i}", NayonEvents.PalayFarmer(v, i));
             for (int v = 0; v < NayonTraffic.FarmTruckVariants; v++) yield return ("farm_truck" + v, NayonTraffic.FarmTruck(v));
             yield return ("tanod", PropBuilder.Enforcer(EnforcerKind.Tanod));
             yield return ("mud_patch", VehicleBuilder.MudPatch(1));

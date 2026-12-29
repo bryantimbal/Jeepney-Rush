@@ -290,6 +290,35 @@ namespace JeepneyRush.Logic
             }
         }
 
+        /// <summary>
+        /// Sa Aming Nayon: is [<paramref name="w"/> − <paramref name="margin"/>, <paramref name="w"/> + <paramref name="margin"/>]
+        /// on or by a river crossing (a spillway with its river banks, or the wooden bridge with its ravine and the
+        /// approach where you wait)? Nobody walks, stands or sets up there: no walkers, dogs or chickens on the
+        /// shoulders (the ground falls away to the water), no checkpoint, no road event.
+        /// </summary>
+        public static bool NoStanding(EnvironmentKind env, float w, float margin)
+        {
+            if (env != EnvironmentKind.Nayon) return false;
+            const float bank = 6f; // the river banks and abutments either side of the crossing
+            float ks = Math.Max(0f, (float)Math.Round((w - SpillwayFirst - SpillwayLength / 2f) / SpillwayPeriod));
+            float s0 = SpillwayFirst + ks * SpillwayPeriod;
+            if (w + margin > s0 - bank && w - margin < s0 + SpillwayLength + bank) return true;
+            return NearBridge(env, w, margin);
+        }
+
+        /// <summary>Is any point of [<paramref name="from"/>, <paramref name="to"/>] within <see cref="NoStanding"/>?</summary>
+        public static bool NoStandingSpan(EnvironmentKind env, float from, float to, float margin)
+        {
+            if (env != EnvironmentKind.Nayon) return false;
+            if (to < from) { var t = from; from = to; to = t; }
+            for (float w = from; ; w += 4f)
+            {
+                float x = Math.Min(w, to);
+                if (NoStanding(env, x, margin)) return true;
+                if (x >= to) return false;
+            }
+        }
+
         // ------------------------------------------------------------------ scenery variants
         /// <summary>The route's sections in scenery-pool order.</summary>
         public static RouteSection[] Sections(EnvironmentKind env)

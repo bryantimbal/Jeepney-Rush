@@ -20,6 +20,7 @@ namespace JeepneyRush
                 if (h.Kind == HazardKind.BallKid || h.Kind == HazardKind.Videoke) h.Body.localPosition = Vector3.MoveTowards(h.Body.localPosition, Vector3.zero, dt * 2f);
                 return;
             }
+            if (h.Kind == HazardKind.Palay) { AnimatePalay(h); return; } // the farmers keep working even if you drove over the edge
             if (h.Hit) return;
             switch (h.Kind)
             {
@@ -53,6 +54,40 @@ namespace JeepneyRush
             }
             if (h.Kind == HazardKind.ConstructionSign)
                 h.Body.localRotation = Quaternion.Euler(Mathf.Sin(h.Age * 3f) * 1.5f, 0, 0); // flapping in the wind
+        }
+
+        /// <summary>
+        /// The palay's farmers: the two with a kalaykay push and pull it through the grain, leaning into
+        /// each stroke and working slowly along the nets; the third carries a sack up and down the shoulder.
+        /// </summary>
+        private static void AnimatePalay(Hazard h)
+        {
+            if (h.Parts == null) return;
+            for (int i = 0; i < h.Parts.Length; i++)
+            {
+                var f = Logic.Geometry.NayonEvents.PalayFarmers[i];
+                var p = h.Parts[i];
+                float t = h.Age + i * 1.7f;
+                if (f.Rake)
+                {
+                    // a stroke every ~1.6 s: reach out, pull back; drift a metre and a half along the furrows and back
+                    float stroke = Mathf.Sin(t * 3.9f);
+                    var fwd = new Vector3(Mathf.Sin(f.Yaw), 0, Mathf.Cos(f.Yaw));
+                    var along = new Vector3(0, 0, Mathf.Sin(t * 0.22f) * 1.5f);
+                    p.localPosition = new Vector3(f.X, 0, f.Z) + fwd * (stroke * 0.22f) + along;
+                    p.localRotation = Quaternion.Euler(4f + stroke * 7f, f.Yaw * Mathf.Rad2Deg, 0);
+                }
+                else
+                {
+                    // walks 3 m one way along the shoulder, turns, walks back, bobbing under the sack
+                    float cycle = Mathf.Repeat(t * 0.12f, 1f);
+                    float u = cycle < 0.5f ? cycle * 2f : 2f - cycle * 2f;      // 0 → 1 → 0
+                    float dir = cycle < 0.5f ? -1f : 1f;                          // walking toward -z, then back toward +z
+                    float bob = Mathf.Abs(Mathf.Sin(t * 6.5f)) * 0.05f;
+                    p.localPosition = new Vector3(f.X, bob, f.Z + 3f - u * 6f);
+                    p.localRotation = Quaternion.Euler(0, dir < 0 ? 180f : 0f, Mathf.Sin(t * 6.5f) * 2.5f);
+                }
+            }
         }
     }
 }
