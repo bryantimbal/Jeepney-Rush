@@ -467,7 +467,12 @@ namespace JeepneyRush.Logic
                 // halfway between this row and the next; a failed attempt simply waits for the next gap
                 if (TryEventRow(z - gap * 0.5f, distance, speed)) _nextEventAt = Cursor + _eventRng.Range(RoadEvents.SpacingMin, RoadEvents.SpacingMax) * RoadEvents.SpacingScale(_env);
             }
-            if (_env == EnvironmentKind.SamarLeyte) foreach (float at in SamarLeyteOncomingAt) TryOncoming(z - gap * at, distance, speed); // the highway's (and the bridge's) busy stream
+            if (_env == EnvironmentKind.SamarLeyte)
+            {
+                // the highway's (and the bridge's) traffic, balanced between the two lanes
+                if (!sanJuanico) foreach (float at in HighwayFlowAt) TryHighwayFlow(z - gap * at, distance, speed); // the bridge has its own queue
+                foreach (float at in SamarLeyteOncomingAt) TryOncoming(z - gap * at, distance, speed);
+            }
             else if (_twoWay) TryOncoming(z - gap * (_oncomingRng.Chance(0.5) ? 0.25f : 0.75f), distance, speed);
             if (_extraChance > 0 && _rowJam < 0.15f) TryExtraTraffic(z - gap * (_cityRng.Chance(0.5) ? 0.3f : 0.7f), distance, speed);
             TryRouteExtra(z - gap * (_routeRng.Chance(0.5) ? 0.4f : 0.6f), distance, speed);
@@ -639,10 +644,37 @@ namespace JeepneyRush.Logic
         private static readonly HazardKind[] HighwayOncoming =
             { HazardKind.Truck, HazardKind.Truck, HazardKind.Truck, HazardKind.Bus, HazardKind.Bus, HazardKind.Sedan, HazardKind.Sedan, HazardKind.Suv, HazardKind.Suv,
               HazardKind.ParkedJeepney, HazardKind.ParkedJeepney, HazardKind.Tricycle, HazardKind.Motorcycle, HazardKind.Motorcycle };
-        /// <summary>Samar-Leyte is a busy highway: a steady stream the other way, up to three vehicles between two rows (0.6 elsewhere, one).</summary>
-        public const float SamarLeyteOncomingChance = 0.9f;
+        /// <summary>Samar-Leyte is a busy highway: up to two vehicles the other way between two rows (0.6 elsewhere, one), balanced by the traffic going your way (HighwayFlow).</summary>
+        public const float SamarLeyteOncomingChance = 0.5f;
         /// <summary>Where between two rows (share of the gap) Samar-Leyte's oncoming vehicles are tried.</summary>
-        private static readonly float[] SamarLeyteOncomingAt = { 0.2f, 0.5f, 0.8f };
+        private static readonly float[] SamarLeyteOncomingAt = { 0.25f, 0.75f };
+        /// <summary>
+        /// Samar-Leyte off the bridge: how often a vehicle going your way is tried between two rows, and how
+        /// fast it goes (× your speed): cruising a little slower than you, so you close in on it slowly and can
+        /// follow it or overtake when the other lane is clear.
+        /// </summary>
+        public const float HighwayFlowChance = 0.8f, HighwayFlowMin = 0.45f, HighwayFlowMax = 0.6f;
+        private static readonly (HazardKind, float)[] HighwayFlowKinds =
+            { (HazardKind.Truck, 2.5f), (HazardKind.Bus, 2f), (HazardKind.Sedan, 2f), (HazardKind.Suv, 2f), (HazardKind.Tricycle, 1f), (HazardKind.Motorcycle, 1.5f) };
+        private static readonly float[] HighwayFlowAt = { 0.35f, 0.65f };
+        public int HighwayFlowPlaced { get; private set; }
+
+        /// <summary>Samar-Leyte: a truck, bus, car, van, tricycle or motorbike ahead in your lane, going your way. Validated like any traffic.</summary>
+        private void TryHighwayFlow(float z, float distance, float speed)
+        {
+            if (!_oncomingRng.Chance(HighwayFlowChance)) return;
+            var k = _oncomingRng.Weighted(HighwayFlowKinds);
+            float v = Math.Max(3f, speed * _oncomingRng.Range(HighwayFlowMin, HighwayFlowMax));
+            int lane = _cfg.laneCount - 1; // your side of the road
+            _cands.Clear();
+            _cands.Add(new Candidate { Kind = k, Lane = lane, Speed = v });
+            if (Validate(z, distance, speed))
+            {
+                _sink.SpawnHazard(k, lane, z, v, false);
+                HighwayFlowPlaced++;
+            }
+            _cands.Clear();
+        }
         /// <summary>The bridge's own traffic starts this far before the deck and ends this far after it.</summary>
         public const float BridgeTrafficMargin = 30f;
         /// <summary>How often a row on the bridge carries a vehicle ahead in your lane, and how fast it goes (× your speed).</summary>

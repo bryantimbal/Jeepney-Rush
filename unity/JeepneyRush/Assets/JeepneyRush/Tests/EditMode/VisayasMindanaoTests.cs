@@ -282,10 +282,35 @@ namespace JeepneyRush.Tests
                 foreach (var h in sink.Hazards) if (h.speed < 0f) { kinds.Add(h.kind); Assert.AreEqual(Environments.OncomingLane, h.lane, "oncoming traffic keeps to its own lane"); }
                 prov += Drive(EnvironmentKind.Provincial, seed, 4f).d.OncomingPlaced;
             }
-            Assert.Greater(sl, prov * 1.6f, "far more oncoming traffic than an ordinary two-way road");
+            Assert.Greater(sl, prov * 1.1f, "more oncoming traffic than an ordinary two-way road");
             Assert.Greater(sl / 12f, 25f, "a steady stream: dozens of vehicles per kilometre-and-a-third");
             foreach (var k in new[] { HazardKind.Truck, HazardKind.Bus, HazardKind.ParkedJeepney, HazardKind.Sedan, HazardKind.Suv })
                 Assert.Contains(k, kinds.ToList(), "oncoming " + k);
+        }
+
+        [Test]
+        public void SamarLeyteTrafficIsBalancedBetweenTheTwoLanes()
+        {
+            int on = 0, mine = 0, provMine = 0, flow = 0;
+            var kinds = new HashSet<HazardKind>();
+            foreach (int seed in new[] { 11, 23, 777 })
+            {
+                var (d, sink) = Drive(Sl, seed, 4f);
+                flow += d.HighwayFlowPlaced;
+                foreach (var h in sink.Hazards)
+                {
+                    if (h.speed < 0f) on++;
+                    else if (h.speed > 0f) { mine++; kinds.Add(h.kind); Assert.AreNotEqual(Environments.OncomingLane, h.lane, "traffic going your way keeps to your lane"); }
+                }
+                foreach (var h in Drive(EnvironmentKind.Provincial, seed, 4f).sink.Hazards) if (h.speed > 0f) provMine++;
+            }
+            Assert.Greater(flow, 60, "trucks, buses and cars going your way on the highway");
+            Assert.Greater(mine, provMine * 1.25f, "more traffic in your lane than an ordinary provincial road");
+            // oncoming vehicles pass by at your speed plus theirs; traffic going your way stays in view far
+            // longer, so per kilometre the other lane may carry a few times as many without looking busier
+            Assert.Less(on, mine * 4f, "the oncoming lane no longer swamps your own");
+            foreach (var k in new[] { HazardKind.Truck, HazardKind.Bus, HazardKind.Sedan, HazardKind.Suv })
+                Assert.Contains(k, kinds.ToList(), "going your way: " + k);
         }
 
         [Test]
