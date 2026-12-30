@@ -10,7 +10,7 @@ namespace JeepneyRush
     /// </summary>
     public sealed class CoinManager : MonoBehaviour
     {
-        private const string PoolKey = "coin", GemPool = "gem", ParolPool = "parol", PostcardPool = "postcard";
+        private const string PoolKey = "coin", GemPool = "gem", ParolPool = "parol", PostcardPool = "postcard", FreeGasPool = "free_gas", FreeChargePool = "free_charge";
         private readonly List<Coin> _coins = new List<Coin>();
         private readonly List<Gem> _gems = new List<Gem>();
         private BalanceConfig _cfg;
@@ -23,6 +23,8 @@ namespace JeepneyRush
             if (!Services.Pools.Has(GemPool)) Services.Pools.Register(GemPool, Gem.Create, 2);
             if (!Services.Pools.Has(ParolPool)) Services.Pools.Register(ParolPool, Gem.CreateParol, 2);
             if (!Services.Pools.Has(PostcardPool)) Services.Pools.Register(PostcardPool, Gem.CreatePostcard, 1);
+            if (!Services.Pools.Has(FreeGasPool)) Services.Pools.Register(FreeGasPool, Gem.CreateFreeGas, 2);
+            if (!Services.Pools.Has(FreeChargePool)) Services.Pools.Register(FreeChargePool, Gem.CreateFreeCharge, 1);
         }
 
         public void SpawnFormation(CoinFormation f, int lane, int lane2, float unityZ, int count, float spacing)
@@ -75,6 +77,20 @@ namespace JeepneyRush
         {
             var g = Services.Pools.Get(PostcardPool, transform).GetComponent<Gem>();
             g.Collected = false;
+            g.transform.localPosition = new Vector3(_cfg.LaneX(lane), 1.5f, unityZ);
+            g.Visual.localScale = Vector3.one;
+            _gems.Add(g);
+        }
+
+        /// <summary>This run's jeepney is the E-Jeepney: free gas comes as a battery pack (LIBRENG KARGA).</summary>
+        public bool Battery;
+
+        /// <summary>LIBRENG GAS · Fuel Subsidy: a gas container floating over a lane.</summary>
+        public void SpawnFreeGas(int lane, float unityZ, float litres)
+        {
+            var g = Services.Pools.Get(Battery ? FreeChargePool : FreeGasPool, transform).GetComponent<Gem>();
+            g.Collected = false;
+            g.Litres = litres;
             g.transform.localPosition = new Vector3(_cfg.LaneX(lane), 1.5f, unityZ);
             g.Visual.localScale = Vector3.one;
             _gems.Add(g);

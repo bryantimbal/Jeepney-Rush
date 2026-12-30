@@ -24,6 +24,7 @@ namespace JeepneyRush.Tests
             public void SpawnGem(int lane, float z) { }
             public void SpawnParol(int lane, float z) { }
             public void SpawnPostcard(int lane, float z) { }
+            public void SpawnFreeGas(int lane, float z, float litres) { }
             public void SpawnPabili(PabiliStop stall, float z) => Pabili.Add((stall, z));
             public void SpawnStation(GasStation station, float z) { }
             public void SpawnIntersection(Intersection intersection, float z) { }

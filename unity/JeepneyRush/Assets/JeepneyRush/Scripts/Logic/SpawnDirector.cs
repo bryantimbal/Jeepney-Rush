@@ -27,6 +27,8 @@ namespace JeepneyRush.Logic
         void SpawnIntersection(Intersection intersection, float z);
         /// <summary>A PABILI stall on the right curb (newer routes): stop there for a rider's errand.</summary>
         void SpawnPabili(PabiliStop stall, float z);
+        /// <summary>LIBRENG GAS: a floating gas container worth <paramref name="litres"/> (see <see cref="FreeGas"/>).</summary>
+        void SpawnFreeGas(int lane, float z, float litres);
     }
 
     /// <summary>
@@ -190,9 +192,98 @@ namespace JeepneyRush.Logic
             _routeRng = rng.Fork(0x80B7E5A1u);
             _pabiliOn = PabiliRules.Has(environment);
             _nextPabiliAt = PabiliRules.FirstAt + _routeRng.Range(0, 200);
+            _gasRng = rng.Fork(0x6A5F12EEu); // own stream: free gas never changes the rest of the road
             PlanStops();
             PlanStation(NextStationAt);
             PlanCrossings(0);
+        }
+
+        // ---- LIBRENG GAS · Fuel Subsidy
+        private struct FreeGasSpot { public float At, Litres; public bool Bridge; }
+        private readonly GameRandom _gasRng;
+        private readonly List<FreeGasSpot> _freeGas = new List<FreeGasSpot>();
+        private float _bridgeScan;
+        public int FreeGasPlaced { get; private set; }
+        /// <summary>World positions of the free gas containers placed so far (tests).</summary>
+        public readonly List<float> FreeGasLog = new List<float>();
+
+        /// <summary>Between two stations: maybe one container about halfway (not on the San Juanico Bridge, which has its own).</summary>
+        private void PlanRoadGas(float from, float to)
+        {
+            bool roll = _gasRng.Chance(FreeGas.RoadChance);
+            float at = from + (to - from) * _gasRng.Range(0.45f, 0.6f);
+            // a gap that takes in the San Juanico Bridge is the longest drive in the game: always one
+            // container, just past the far end of the bridge (which has its own two)
+            float bridgeEnd = -1f;
+            for (float w = from; w < to; w += 20f)
+            {
+                float u = RouteSections.SanJuanicoU(_env, w);
+                if (u >= 0f) { bridgeEnd = w - u + RouteSections.SjLength; break; }
+            }
+            if (bridgeEnd > 0f) { roll = true; at = bridgeEnd + 150f; }
+            if (!roll || to - from < 600f || at > to - 200f) return;
+            AddGasSpot(new FreeGasSpot { At = at, Litres = FreeGas.RoadLitres });
+        }
+
+        /// <summary>Samar-Leyte: two containers over every crossing of the San Juanico Bridge (a third and two thirds across).</summary>
+        private void PlanBridgeGas(float until)
+        {
+            if (_env != EnvironmentKind.SamarLeyte) return;
+            for (; _bridgeScan < until; _bridgeScan += 10f)
+            {
+                if (RouteSections.SanJuanicoU(_env, _bridgeScan) < 0f || RouteSections.SanJuanicoU(_env, _bridgeScan - 10f) >= 0f && _bridgeScan > 0f) continue;
+                float start = _bridgeScan - RouteSections.SanJuanicoU(_env, _bridgeScan); // where this crossing begins
+                AddGasSpot(new FreeGasSpot { At = start + RouteSections.SjLength / 3f, Litres = FreeGas.BridgeLitres, Bridge = true });
+                AddGasSpot(new FreeGasSpot { At = start + RouteSections.SjLength * 2f / 3f, Litres = FreeGas.BridgeLitres, Bridge = true });
+            }
+        }
+
+        private void AddGasSpot(FreeGasSpot g)
+        {
+            int i = 0;
+            while (i < _freeGas.Count && _freeGas[i].At <= g.At) i++;
+            _freeGas.Insert(i, g);
+        }
+
+        /// <summary>
+        /// The road has reached the next container: put it in the middle of this row's gap, in a lane you can
+        /// reach safely (your own lane on two-way roads). True if one was placed (the row then skips its
+        /// power-up, gem and booster, so pickups never pile up).
+        /// </summary>
+        private bool TryPlaceFreeGas(float rowZ, float distance, float speed, float gap)
+        {
+            PlanBridgeGas(Cursor + 400f);
+            if (_freeGas.Count == 0) return false;
+            var g = _freeGas[0];
+            float z = rowZ - gap * 0.65f, w = distance - z;
+            if (w < g.At - gap) return false; // not there yet
+            bool tooLate = g.Bridge ? !RouteSections.OnSanJuanico(_env, w + 30f) : w > g.At + FreeGas.GiveUpAfter;
+            if (tooLate) { _freeGas.RemoveAt(0); return false; }
+            if (g.Bridge && !RouteSections.OnSanJuanico(_env, w)) return false;
+            _blockers.Clear();
+            _sink.CollectBlockers(_blockers);
+            MarkLights(_blockers, _distance, speed);
+            LaneOccupancy.BlockedIntervals(_blockers, speed, MaxHorizon, _cfg.playerHalfLength, _intervals);
+            foreach (var b in _blockers)
+                if (b.Soft)
+                {
+                    float tj = -b.Z / Math.Max(1f, speed);
+                    _intervals.Add(new LaneInterval { Lane = b.Lane, T0 = tj - 0.4f, T1 = tj + 0.4f });
+                }
+            float t = -z / Math.Max(1f, speed);
+            int start = _gasRng.Int(0, _cfg.laneCount - 1);
+            for (int i = 0; i < _cfg.laneCount; i++)
+            {
+                int l = (start + i) % _cfg.laneCount;
+                if (Environments.TwoWay(_env) && l == Environments.OncomingLane) continue; // never in the oncoming lane
+                if (!LaneOccupancy.LaneClear(_intervals, l, t - 0.5f, t + 0.5f) || Reserved(l, w, 3)) continue;
+                _sink.SpawnFreeGas(l, z, g.Litres);
+                _freeGas.RemoveAt(0);
+                FreeGasPlaced++;
+                FreeGasLog.Add(w);
+                return true;
+            }
+            return false; // blocked here: the next row tries again
         }
 
         // ---- agawan ng pasahero
@@ -312,8 +403,10 @@ namespace JeepneyRush.Logic
             // once the jeepney is past the current station, plan the next one
             if (distance > NextStationAt + 20f)
             {
+                float prev = NextStationAt;
                 NextStationAt += _rng.Range(_cfg.stationSpacingMin, _cfg.stationSpacingMax) * Environments.StationSpacingScale(_env);
                 PlanStation(NextStationAt);
+                PlanRoadGas(prev, NextStationAt);
             }
             int guard = 0;
             while (Cursor < distance + _cfg.spawnAhead && guard++ < 8) GenerateRow(distance, speed);
@@ -400,14 +493,34 @@ namespace JeepneyRush.Logic
         }
 
         /// <summary>Gas station in the right curb lane, shifted forward if a PARA stop is there.</summary>
+        /// <summary>
+        /// How many 40 m steps a stop or station may move forward to find a clear spot: enough to get past
+        /// the whole 2.16 km San Juanico Bridge (it used to give up after 800 m and land on the bridge).
+        /// </summary>
+        private const int MaxPush = 70;
+        /// <summary>Two stations are never closer than this (when one moves back before the bridge).</summary>
+        private const float MinStationGap = 700f;
+        private float _lastStationAt = -1000f;
+
         private void PlanStation(float at)
         {
             int lane = _cfg.laneCount - 1;
             float half = _cfg.stationZoneLength / 2;
+            bool Bad(float a) => Overlaps(lane, a - half - 30, a + half + 12) || NearKind(ZoneKind.Stop, a - half - StationStopGap, a + half + StationStopGap) || AfterLight(a - half)
+                    || TrafficDrivesThrough(lane, a - half - 22, a + half + 6)
+                    || RouteSections.TouchesCrossing(_env, a - half - 20, a + half + 10);
+            // Samar-Leyte: a station that would fall on the San Juanico Bridge moves back to just before it
+            // (the last gas station before the 2.16 km crossing) rather than past it, which left 3.8 km without one
+            float u = Math.Max(RouteSections.SanJuanicoU(_env, at - half - 20), RouteSections.SanJuanicoU(_env, at + half + 10));
+            if (u >= 0f)
+            {
+                float back = at + half + 10 - u - half - 60f; // clear of the bridge's approach
+                for (int g = 0; g < 15 && back > _lastStationAt + MinStationGap; g++, back -= 40f)
+                    if (!Bad(back)) { at = back; break; }
+            }
             int guard = 0;
-            while ((Overlaps(lane, at - half - 30, at + half + 12) || NearKind(ZoneKind.Stop, at - half - StationStopGap, at + half + StationStopGap) || AfterLight(at - half)
-                    || TrafficDrivesThrough(lane, at - half - 22, at + half + 6)
-                    || RouteSections.TouchesCrossing(_env, at - half - 20, at + half + 10)) && guard++ < 20) at += 40f;
+            while (Bad(at) && guard++ < MaxPush) at += 40f;
+            _lastStationAt = at;
             NextStationAt = at;
             var st = new GasStation { Id = ++_stationIds, At = at, Lane = lane };
             _pendingStations.Add(st);
@@ -425,7 +538,7 @@ namespace JeepneyRush.Logic
                 while ((Overlaps(lane, _nextStopAt - _cfg.stopZoneLength / 2 - 30, _nextStopAt + _cfg.stopZoneLength / 2 + 12)
                         || AfterLight(_nextStopAt - _cfg.stopZoneLength / 2)
                         || NearKind(ZoneKind.Station, _nextStopAt - _cfg.stopZoneLength / 2 - StationStopGap, _nextStopAt + _cfg.stopZoneLength / 2 + StationStopGap)
-                        || RouteSections.TouchesCrossing(_env, _nextStopAt - _cfg.stopZoneLength / 2 - 20, _nextStopAt + _cfg.stopZoneLength / 2 + 10)) && g++ < 20) _nextStopAt += 40f;
+                        || RouteSections.TouchesCrossing(_env, _nextStopAt - _cfg.stopZoneLength / 2 - 20, _nextStopAt + _cfg.stopZoneLength / 2 + 10)) && g++ < MaxPush) _nextStopAt += 40f;
                 var stop = _route.Plan(_nextStopAt, side, lane, Math.Max(1, _rng.Int(1, 4) + ExtraWaiting));
                 // Baguio: the first stop on each highway stretch with the drop on your side is a
                 // viewpoint lay-by (MINES VIEW): tourists wait there, stopping is optional
@@ -706,7 +819,7 @@ namespace JeepneyRush.Logic
         /// fast it goes (× your speed): cruising a little slower than you, so you close in on it slowly and can
         /// follow it or overtake when the other lane is clear.
         /// </summary>
-        public const float HighwayFlowChance = 0.8f, HighwayFlowMin = 0.45f, HighwayFlowMax = 0.6f;
+        public const float HighwayFlowChance = 0.95f, HighwayFlowMin = 0.45f, HighwayFlowMax = 0.6f;
         private static readonly (HazardKind, float)[] HighwayFlowKinds =
             { (HazardKind.Truck, 2.5f), (HazardKind.Bus, 2f), (HazardKind.Sedan, 2f), (HazardKind.Suv, 2f), (HazardKind.Tricycle, 1f), (HazardKind.Motorcycle, 1.5f) };
         private static readonly float[] HighwayFlowAt = { 0.35f, 0.65f };
@@ -1426,6 +1539,7 @@ namespace JeepneyRush.Logic
 
         private void PlaceCoins(float rowZ, float distance, float speed, float gap, bool hump)
         {
+            if (TryPlaceFreeGas(rowZ, distance, speed, gap)) { PlaceCoinTrail(rowZ, distance, speed, gap, hump); return; }
             // sticker album: one postcard, past the minimum distance
             if (PostcardsPlaced < PostcardBudget && Cursor - gap >= PostcardAt) TryPlaceExtra(rowZ - gap * 0.4f, distance, speed, false, true, true);
             // Christmas event: parol tokens a third of a gap ahead (their own random stream)
@@ -1443,6 +1557,12 @@ namespace JeepneyRush.Logic
                 _nextPowerUpAt = Cursor + _rng.Range(_cfg.powerUpSpacingMin, _cfg.powerUpSpacingMax);
                 return;
             }
+            PlaceCoinTrail(rowZ, distance, speed, gap, hump);
+        }
+
+        /// <summary>The row's coins: a short line after a hump, or (usually) a trail in a clear lane.</summary>
+        private void PlaceCoinTrail(float rowZ, float distance, float speed, float gap, bool hump)
+        {
             if (hump && _rng.Chance(0.6))
             {
                 // reward for slowing down: a short coin line just after the hump

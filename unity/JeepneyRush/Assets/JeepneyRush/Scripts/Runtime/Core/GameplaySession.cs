@@ -390,6 +390,7 @@ namespace JeepneyRush
             _traffic.FarmTrucks = _obstacles.FarmTrucks = _env == EnvironmentKind.Nayon; // farm trucks on the barrio road
             _traffic.KadayawanFloats = _obstacles.KadayawanFloats = _env == EnvironmentKind.Davao; // Davao's parade floats are Kadayawan floats
             _coins.Init(_cfg);
+            _coins.Battery = _energy.Battery;
             _difficulty.Init(_cfg);
             _score.Init(_cfg);
             _fx.Clear();
@@ -495,6 +496,7 @@ namespace JeepneyRush
             if (_walkOn) _fuel.SetFraction(Walkthrough.StartFuel); // half a tank, so the refuel step can happen
             _stationZone = null;
             _refuelling = _lowWarned = _engineDead = false;
+            _freeLitres = 0f;
             _refuelLeft = _refuelWalk = _stationDwell = _emptyT = _sputterT = _pumpSfxT = 0;
             _refuels = 0;
             _inZone = null;
@@ -1658,6 +1660,7 @@ namespace JeepneyRush
         private void OnGemTouched(Gem g)
         {
             if (_dying || !_coins.Collect(g)) return;
+            if (g.IsFreeGas) { FreeGasPicked(g); return; }
             if (g.IsPostcard)
             {
                 if (_runPostcard >= 0) return; // already found one this run (MINES VIEW)
@@ -1681,6 +1684,37 @@ namespace JeepneyRush
             Services.UI.Float("+1 GEM!", UIManager.FloatKind.Big);
             Haptics.Pulse(15);
         }
+
+        /// <summary>LIBRENG GAS · Fuel Subsidy: free litres in the tank (coins instead if it is already full).</summary>
+        private void FreeGasPicked(Gem g)
+        {
+            _fx.Confetti(g.transform.position + Vector3.up * 0.5f, 18);
+            string label = _energy.Battery ? FreeGas.BatteryLabel : FreeGas.Label;
+            float added = FreeGas.Added(_fuel.Fuel, _fuel.Capacity, g.Litres);
+            if (added < FreeGas.FullBelow)
+            {
+                _score.AddCoins(FreeGas.FullTankCoins);
+                Services.Audio.Play(Logic.Audio.Sfx.CoinRush, 0.8f, 1.2f);
+                Services.UI.Float($"{label} · PUNO NA · +{FreeGas.FullTankCoins} COINS", UIManager.FloatKind.Good);
+                return;
+            }
+            _fuel.Add(added);
+            _freeLitres += added;
+            Services.Audio.Play(_energy.Battery ? Logic.Audio.Sfx.Charge : Logic.Audio.Sfx.Refuel, 0.9f, 1.15f);
+            Services.UI.Float($"{label} · +{Mathf.RoundToInt(_energy.Battery ? added / Mathf.Max(1f, _fuel.Capacity) * 100f : added)}{(_energy.Battery ? "%" : "L")}", UIManager.FloatKind.Big);
+            Haptics.Pulse(15);
+            _lowWarned = _fuel.Low;
+            if (_engineDead)
+            {
+                // the tank ran dry while rolling: the engine starts again
+                _engineDead = false;
+                _emptyT = 0f;
+                Services.Audio.StartEngine();
+            }
+        }
+
+        /// <summary>Litres from LIBRENG GAS this run.</summary>
+        private float _freeLitres;
 
         private void OnPowerUpTouched(PowerUpPickup p)
         {

@@ -74,3 +74,35 @@ namespace JeepneyRush.Logic
         }
     }
 }
+
+namespace JeepneyRush.Logic
+{
+    /// <summary>
+    /// LIBRENG GAS · Fuel Subsidy: a floating gas container on the road that tops up the tank for free.
+    /// Two always float over the San Juanico Bridge (2.16 km with no station), and on every route one may
+    /// float about halfway between two gas stations. Placed by the road's seed (never by how much gas you
+    /// have), so a Daily Challenge road is the same for everyone. Stations stay the main way to fill up.
+    /// </summary>
+    public static class FreeGas
+    {
+        public const string Label = "LIBRENG GAS · Fuel Subsidy";
+        /// <summary>E-Jeepney: the same subsidy, as a charge.</summary>
+        public const string BatteryLabel = "LIBRENG KARGA · Charge Subsidy";
+        /// <summary>Litres from each container on the San Juanico Bridge.</summary>
+        public const float BridgeLitres = 30f;
+        /// <summary>Litres from a container between stations.</summary>
+        public const float RoadLitres = 15f;
+        /// <summary>Chance a container floats between two stations.</summary>
+        public const double RoadChance = 0.7;
+        /// <summary>Coins instead when the tank is already (nearly) full.</summary>
+        public const int FullTankCoins = 15;
+        /// <summary>A container between stations that finds no clear spot within this many metres is skipped.</summary>
+        public const float GiveUpAfter = 300f;
+
+        /// <summary>Litres actually added to a tank holding <paramref name="fuel"/> of <paramref name="capacity"/>.</summary>
+        public static float Added(float fuel, float capacity, float litres) => System.Math.Max(0f, System.Math.Min(litres, capacity - fuel));
+
+        /// <summary>The tank takes less than this: coins instead.</summary>
+        public const float FullBelow = 1f;
+    }
+}

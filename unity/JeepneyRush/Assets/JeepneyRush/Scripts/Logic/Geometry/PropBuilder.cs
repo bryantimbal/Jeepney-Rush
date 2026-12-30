@@ -137,6 +137,42 @@ namespace JeepneyRush.Logic.Geometry
             return b.Data;
         }
 
+        /// <summary>
+        /// LIBRENG GAS · Fuel Subsidy: a red plastic gas container (galon) with a yellow cap, a white band
+        /// with a green plus, floating inside a soft glow so it reads from far away. About 0.7 m tall.
+        /// </summary>
+        public static MeshData FreeGasCan()
+        {
+            var b = new MeshBuilder();
+            b.Box("paint", "#D7261E", 0.56f, 0.62f, 0.3f, 0, -0.02f, 0);             // body
+            b.Box("paint", "#B71C17", 0.6f, 0.06f, 0.33f, 0, -0.31f, 0);             // base rim
+            b.Box("paint", "#B71C17", 0.08f, 0.5f, 0.32f, -0.12f, 0, 0);             // moulded ribs
+            b.Box("paint", "#B71C17", 0.08f, 0.5f, 0.32f, 0.12f, 0, 0);
+            b.Box("paint", "#D7261E", 0.34f, 0.07f, 0.1f, -0.05f, 0.36f, 0);         // handle bar
+            b.Box("paint", "#D7261E", 0.06f, 0.12f, 0.1f, -0.2f, 0.31f, 0);          // handle legs
+            b.Box("paint", "#D7261E", 0.06f, 0.12f, 0.1f, 0.1f, 0.31f, 0);
+            b.Cylinder("paint", "#D7261E", 0.06f, 0.075f, 0.14f, 10, 0.21f, 0.34f, 0); // spout
+            b.Cylinder("glow", "#FFD23F", 0.075f, 0.075f, 0.06f, 10, 0.21f, 0.43f, 0);  // cap
+            b.Box("glow", "#FFFFFF", 0.58f, 0.2f, 0.32f, 0, 0.02f, 0);               // label band
+            b.Box("glow", "#22B04B", 0.16f, 0.05f, 0.33f, 0, 0.02f, 0);               // green plus
+            b.Box("glow", "#22B04B", 0.05f, 0.16f, 0.33f, 0, 0.02f, 0);
+            b.Sphere("bubble", "#FFE3A3", 0.72f, 0, 0.02f, 0, 10);                    // halo
+            return b.Data;
+        }
+
+        /// <summary>LIBRENG KARGA (E-Jeepney): a blue battery pack with a yellow lightning bolt, in the same glow.</summary>
+        public static MeshData FreeChargePack()
+        {
+            var b = new MeshBuilder();
+            b.Box("paint", "#1F5FD1", 0.42f, 0.62f, 0.3f, 0, -0.02f, 0);
+            b.Box("paint", "#E8EEF8", 0.16f, 0.08f, 0.16f, 0, 0.33f, 0);             // terminal
+            b.Box("glow", "#FFD23F", 0.1f, 0.26f, 0.32f, 0.04f, 0.08f, 0, new Rot(0, 0, -0.45f)); // bolt
+            b.Box("glow", "#FFD23F", 0.1f, 0.26f, 0.32f, -0.04f, -0.12f, 0, new Rot(0, 0, -0.45f));
+            b.Box("glow", "#FFD23F", 0.16f, 0.06f, 0.32f, 0f, -0.02f, 0);
+            b.Sphere("bubble", "#BDE0FE", 0.72f, 0, 0.02f, 0, 10);
+            return b.Data;
+        }
+
         /// <summary>Parol token (Christmas event): a glowing five-point lantern star with tassels.</summary>
         public static MeshData ParolToken()
         {

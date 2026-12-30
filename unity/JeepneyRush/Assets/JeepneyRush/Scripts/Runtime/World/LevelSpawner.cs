@@ -62,6 +62,7 @@ namespace JeepneyRush
         public void SpawnGem(int lane, float z) => _coins.SpawnGem(lane, -z);
         public void SpawnParol(int lane, float z) => _coins.SpawnParol(lane, -z);
         public void SpawnPostcard(int lane, float z) => _coins.SpawnPostcard(lane, -z);
+        public void SpawnFreeGas(int lane, float z, float litres) => _coins.SpawnFreeGas(lane, -z, litres);
 
         public void SpawnStation(GasStation station, float z) { if (Stations != null) Stations.Spawn(station, -z); }
 

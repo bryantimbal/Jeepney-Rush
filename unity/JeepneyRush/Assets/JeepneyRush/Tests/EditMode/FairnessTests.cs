@@ -107,6 +107,9 @@ namespace JeepneyRush.Tests
             public void SpawnGem(int lane, float z) { Gems++; }
             public void SpawnParol(int lane, float z) { }
             public void SpawnPostcard(int lane, float z) { }
+            /// <summary>LIBRENG GAS containers: (world position, litres).</summary>
+            public readonly List<(float w, float litres)> FreeGas = new List<(float, float)>();
+            public void SpawnFreeGas(int lane, float z, float litres) => FreeGas.Add((Distance - z, litres));
             public void SpawnPabili(PabiliStop stall, float z) { Pabili.Add(stall); }
             public readonly List<PabiliStop> Pabili = new List<PabiliStop>();
             public readonly List<(GasStation station, float z)> Stations = new List<(GasStation, float)>();
@@ -382,8 +385,11 @@ namespace JeepneyRush.Tests
             var cfg = new BalanceConfig();
             for (int i = 0; i < world.Stations.Count; i++)
             {
-                float prev = i == 0 ? 0 : world.Stations[i - 1].station.At;
-                Assert.Less(world.Stations[i].station.At - prev, FuelTank.RangeOnGas(cfg) - 100f, "stations too far apart for a full tank");
+                float prev = i == 0 ? 0 : world.Stations[i - 1].station.At, at = world.Stations[i].station.At;
+                // LIBRENG GAS on the way stretches the range (the San Juanico Bridge has no station, but free gas)
+                float free = 0f;
+                foreach (var g in world.FreeGas) if (g.w > prev && g.w < at) free += g.litres;
+                Assert.Less(at - prev, FuelTank.RangeOnGas(cfg) * (1f + free / cfg.fuelCapacity) - 100f, "stations too far apart for a full tank");
             }
         }
 
