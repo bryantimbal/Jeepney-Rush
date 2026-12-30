@@ -12,7 +12,8 @@ namespace JeepneyRush
     /// </summary>
     public sealed partial class UIManager
     {
-        private VisualElement _fxLayer, _comboBox, _banner;
+        private VisualElement _fxLayer, _comboAnchor, _comboBox, _banner;
+        private int _comboAnim; // newest combo animation wins (older ones stop touching the tag)
         private Label _comboLabel, _bannerLabel;
         private int _flyingCoins, _lastCombo;
         private readonly List<VisualElement> _bubbles = new List<VisualElement>();
@@ -24,18 +25,29 @@ namespace JeepneyRush
             _fxLayer.style.left = _fxLayer.style.right = _fxLayer.style.top = _fxLayer.style.bottom = 0;
             _root.Add(_fxLayer);
 
-            // coin combo: a small pill at the bottom of the right HUD column (under VIEW / the race
-            // strip), in the column's own flow so it can never sit on the GAS gauge or the speed
+            // coin combo: a little tag hanging from the bottom of the coin counter. Absolutely positioned
+            // (it takes no room in any column), so showing, hiding or animating it never moves the
+            // pop-up words in the middle of the screen
+            _comboAnchor = UiKit.Box("comboAnchor");
+            _comboAnchor.style.position = Position.Absolute;
+            _comboAnchor.style.left = _comboAnchor.style.right = 0;
+            _comboAnchor.style.top = Length.Percent(100);
+            _comboAnchor.style.marginTop = -10; // tucked under the pill's rim
+            _comboAnchor.style.alignItems = Align.Center;
+            _comboAnchor.pickingMode = PickingMode.Ignore;
             _comboBox = UiKit.Box("combo");
-            _comboBox.style.marginTop = 10;
-            _comboBox.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.8f);
-            UiKit.Border(_comboBox.style, 3, new Color(1, 1, 1, 0.25f), 24);
-            UiKit.Pad(_comboBox.style, 2, 16);
+            _comboBox.style.backgroundColor = new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.92f);
+            UiKit.Border(_comboBox.style, 3, UiKit.Yellow, 18);
+            UiKit.Pad(_comboBox.style, 1, 14);
             _comboBox.pickingMode = PickingMode.Ignore;
-            _comboLabel = UiKit.Text("", 34, UiKit.Yellow, true, 2f);
+            _comboLabel = UiKit.Text("", 26, UiKit.Yellow, true, 2f);
+            _comboLabel.style.whiteSpace = WhiteSpace.NoWrap;
             _comboBox.Add(_comboLabel);
-            Show(_comboBox, false);
-            if (_hudRight != null) _hudRight.Add(_comboBox); else _hud.Add(_comboBox);
+            _comboAnchor.Add(_comboBox);
+            _comboAnchor.style.visibility = Visibility.Hidden;
+            var coinPill = _coins != null ? _coins.parent : null;
+            if (coinPill != null) coinPill.Add(_comboAnchor);
+            else { _comboAnchor.style.top = 160; _hud.Add(_comboAnchor); }
 
             // MMDA checkpoint warning
             _banner = UiKit.Box("mmdaBanner");
@@ -214,22 +226,65 @@ namespace JeepneyRush
             if (chain > 0 && multiplier >= 2) _arcadeFill.style.width = Length.Percent(remaining01 * 100f);
         }
 
+        /// <summary>
+        /// "COMBO xN" tag under the coin counter while a coin streak is going. Its animations only use
+        /// translate / scale / rotate / opacity on an absolutely placed tag, so nothing else moves:
+        /// it drops out of the pill when the streak starts, gives a springy wobble on every coin,
+        /// a bigger stamp at x10 / x20 / x30, and fades back into the pill when the streak ends.
+        /// </summary>
         public void SetCombo(int combo)
         {
-            if (combo == _lastCombo) return;
-            bool rising = combo > _lastCombo;
+            if (_comboAnchor == null || combo == _lastCombo) return;
+            int was = _lastCombo;
             _lastCombo = combo;
-            bool show = combo >= 3;
-            Show(_comboBox, show);
-            if (!show) return;
-            _comboLabel.text = $"COMBO x{combo}";
-            _comboLabel.style.color = combo >= 30 ? UiKit.Hex("#FF5AF0") : combo >= 20 ? UiKit.Hex("#FF8A1F") : combo >= 10 ? UiKit.Hex("#3EE07A") : UiKit.Yellow;
-            if (rising)
-                Animate(_comboLabel, 0.15f, k =>
+            bool show = combo >= 3, wasShown = was >= 3;
+            int id = ++_comboAnim;
+            var tag = _comboBox;
+            if (!show)
+            {
+                if (!wasShown) { _comboAnchor.style.visibility = Visibility.Hidden; return; }
+                // streak over: slides back up into the coin pill and fades
+                Animate(tag, 0.22f, k =>
                 {
-                    float s = 1f + Mathf.Sin(k * Mathf.PI) * 0.25f;
-                    _comboLabel.style.scale = new Scale(new Vector3(s, s, 1));
+                    if (id != _comboAnim) return;
+                    tag.style.translate = new Translate(0, -18f * k);
+                    tag.style.opacity = 1f - k;
+                }, () => { if (id == _comboAnim) _comboAnchor.style.visibility = Visibility.Hidden; });
+                return;
+            }
+            var col = combo >= 30 ? UiKit.Hex("#FF5AF0") : combo >= 20 ? UiKit.Hex("#FF8A1F") : combo >= 10 ? UiKit.Hex("#3EE07A") : UiKit.Yellow;
+            _comboLabel.text = $"COMBO x{combo}";
+            _comboLabel.style.color = col;
+            UiKit.Border(tag.style, 3, col, 18);
+            _comboAnchor.style.visibility = Visibility.Visible;
+            if (!wasShown)
+            {
+                // streak starts: drops out of the coin pill with a little bounce
+                Animate(tag, 0.32f, k =>
+                {
+                    if (id != _comboAnim) return;
+                    float y = -22f * (1f - k) * (1f - k) + Mathf.Sin(k * Mathf.PI) * 5f;
+                    tag.style.translate = new Translate(0, y);
+                    tag.style.opacity = Mathf.Clamp01(k * 3f);
+                    tag.style.scale = new Scale(Vector3.one);
+                    tag.style.rotate = new Rotate(0);
                 });
+                return;
+            }
+            if (combo < was) return; // (never happens: a streak only grows or ends)
+            bool milestone = combo % 10 == 0;
+            tag.style.translate = new Translate(0, 0);
+            tag.style.opacity = 1f;
+            // every coin: a springy wobble; every tenth: a bigger stamp
+            Animate(tag, milestone ? 0.45f : 0.25f, k =>
+            {
+                if (id != _comboAnim) return;
+                float decay = 1f - k;
+                float s = 1f + (milestone ? 0.45f : 0.16f) * Mathf.Sin(k * Mathf.PI * 2f) * decay;
+                float r = (milestone ? 10f : 6f) * Mathf.Sin(k * Mathf.PI * 3f) * decay;
+                tag.style.scale = new Scale(new Vector3(s, s, 1));
+                tag.style.rotate = new Rotate(r);
+            }, () => { if (id == _comboAnim) { tag.style.scale = new Scale(Vector3.one); tag.style.rotate = new Rotate(0); } });
         }
 
         /// <summary>

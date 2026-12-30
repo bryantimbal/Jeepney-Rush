@@ -916,7 +916,7 @@ namespace JeepneyRush
             _viewLabel.style.marginTop = -2;
             _viewBtn.Add(_viewLabel);
             right.Add(_viewBtn);
-            _hudRight = right;      // the coin-combo pill joins this column (BuildJuice)
+            _hudRight = right;
             top.Add(right);
             _hud.Add(top);
             _hud.Add(BuildRace()); // agawan race strip (hidden until a race): down between TURBO and BUSINA, off the road view

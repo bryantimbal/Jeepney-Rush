@@ -32,6 +32,8 @@ namespace JeepneyRush
         // written by the main thread, read by the audio thread
         private volatile float _rpm = JeepneyDrivetrain.IdleRpm, _throttle, _volume;
         private volatile bool _running;
+        /// <summary>Pause screen: the synthesiser writes silence even if the audio thread keeps calling it.</summary>
+        private volatile bool _paused;
         private float _gain;
         private float _lastSpeed;
 
@@ -87,6 +89,7 @@ namespace JeepneyRush
         public void Run(bool on)
         {
             _running = on;
+            if (on) _paused = false;
             if (on)
             {
                 _drive.Reset();
@@ -98,7 +101,21 @@ namespace JeepneyRush
         /// <summary>The loop gets quiet for a while (the pull-away recording is playing over it).</summary>
         public void Duck(float seconds) { _duckT = seconds; }
 
-        public void Pause(bool paused) { if (paused) _src.Pause(); else _src.UnPause(); }
+        public void Pause(bool paused)
+        {
+            _paused = paused;
+            if (paused)
+            {
+                _src.Pause();
+                _duckT = 0f;
+            }
+            else
+            {
+                // back from the pause screen: settle at idle-ish revs instead of resuming a held roar
+                _throttle = 0f;
+                _src.UnPause();
+            }
+        }
         public void Mute(bool mute) => _src.mute = mute;
 
         /// <summary>Called every frame with the jeepney's state.</summary>
@@ -125,13 +142,14 @@ namespace JeepneyRush
                 // while the pull-away recording plays, the loop steps back so the engine isn't doubled
                 _duckT -= dt;
                 _duck = Mathf.MoveTowards(_duck, _duckT > 0.3f ? 0.15f : 1f, dt * (_duckT > 0.3f ? 8f : 2.5f));
-                _src.volume = _running ? _volume * _duck : 0f;
+                _src.volume = _running && !_paused ? _volume * _duck : 0f;
             }
         }
 
         private void OnAudioFilterRead(float[] data, int channels)
         {
             if (_synth == null || !_synthOn) return; // recording (passes through) or silent
+            if (_paused) { System.Array.Clear(data, 0, data.Length); _gain = 0f; return; } // fades back in on resume
             int frames = data.Length / channels;
             if (frames > _mono.Length) return; // never allocate on the audio thread
             _synth.TargetRpm = _rpm;

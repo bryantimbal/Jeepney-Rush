@@ -224,7 +224,7 @@ namespace JeepneyRush
                 case GameState.Paused: _engineAudio.Pause(true); SilenceRevs(); _rainSrc.Pause(); break;
                 case GameState.GameOver: StopEngine(); SetRain(0); break;
             }
-            if (from == GameState.Paused && to == GameState.Playing) { _engineAudio.Pause(false); _rainSrc.UnPause(); }
+            if (from == GameState.Paused) { if (to == GameState.Playing || to == GameState.Starting) _engineAudio.Pause(false); _rainSrc.UnPause(); } // (other screens stop the engine; starting it again clears the pause)
         }
 
         // ------------------------------------------------------------------ music
@@ -321,7 +321,7 @@ namespace JeepneyRush
         public void UpdateEngine(float speed, bool gas, bool braking)
         {
             _speed = speed;
-            if (_engineAudio == null || !_engineAudio.Running) return;
+            if (_engineAudio == null || !_engineAudio.Running || !Driving) return; // frozen on the pause screen
             _engineAudio.Drive(Time.deltaTime, speed, gas, braking);
         }
 
