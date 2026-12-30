@@ -21,6 +21,8 @@ namespace JeepneyRush.Logic
         public float Fraction => Capacity > 0 ? Fuel / Capacity : 0;
         public bool Empty => Fuel <= 0f;
         public bool Low => Fraction <= _cfg.fuelLowFraction;
+        /// <summary>Range multiplier: energy used per metre is divided by this (Metro E-Bus big battery).</summary>
+        public float Efficiency = 1f;
 
         public FuelTank(BalanceConfig cfg)
         {
@@ -32,7 +34,7 @@ namespace JeepneyRush.Logic
         /// <summary>Burns fuel for <paramref name="metres"/> driven (forward or reverse) over <paramref name="dt"/> seconds.</summary>
         public void Burn(float metres, bool gas, float dt)
         {
-            float use = Math.Abs(metres) * _cfg.fuelPerMetre * (gas ? _cfg.fuelGasFactor : 1f) + Math.Max(0, dt) * _cfg.fuelIdlePerSecond;
+            float use = (Math.Abs(metres) * _cfg.fuelPerMetre * (gas ? _cfg.fuelGasFactor : 1f) + Math.Max(0, dt) * _cfg.fuelIdlePerSecond) / Math.Max(0.5f, Efficiency);
             Fuel = Math.Max(0f, Fuel - use);
         }
 

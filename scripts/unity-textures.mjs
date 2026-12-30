@@ -778,6 +778,13 @@ const textures = await page.evaluate(() => {
       { id: 'minibus', body: '#FFFFFF', a1: '#E63946', a2: '#F4A261', motif: 'stripes', slogan: 'PITX Express', route: 'QUIAPO - PITX', rear: 'STANDING ROOM ONLY', plate: 'PUV 4040', sign: 'QUIAPO - PITX', signBg: '#0A0A0A', signFg: '#FFB000', led: true },
       { id: 'sarao', body: '#C8102E', a1: '#1F3FBF', a2: '#FCD116', motif: 'heritage', slogan: 'Hari ng Kalsada', route: 'BACLARAN - DIVISORIA', rear: 'TRADISYON AT MODERNO', plate: 'SAR 1953', sign: 'BACLARAN', signBg: '#FFFFFF', signFg: '#C8102E' },
       { id: 'airport', body: '#FFFFFF', a1: '#F77F00', a2: '#D62828', motif: 'speed', slogan: 'NAIA Express', route: 'NAIA LOOP', rear: 'WELCOME HOME, KABAYAN!', plate: 'NAIA 3', sign: 'NAIA LOOP', signBg: '#0A0A0A', signFg: '#FFB000', led: true },
+      // premium e-jeepneys
+      { id: 'eloop', rearFg: '#7FE0D6', body: '#F7F9FC', a1: '#2438A6', a2: '#7FE0D6', motif: 'eloop', slogan: 'ECO-LOOP', route: 'CAMPUS LOOP', rear: 'SALAMAT SA PAGSAKAY!', plate: 'ELP 360', sign: 'CAMPUS LOOP', signBg: '#0A0A0A', signFg: '#7CFF6B', led: true },
+      { id: 'edilaw', rearFg: '#F4A814', body: '#F4A814', a1: '#FFFFFF', a2: '#111111', motif: 'edilaw', slogan: 'ELECTRIC', route: 'QUIAPO · CUBAO', rear: 'TAHIMIK PERO MABILIS', plate: 'DLW 2026', sign: 'QUIAPO · CUBAO', signBg: '#0A0A0A', signFg: '#FF8A00', led: true },
+      { id: 'ekalikasan', rearFg: '#F8D21C', body: '#1E9E4A', a1: '#F8D21C', a2: '#0038A8', motif: 'kalikasan', slogan: 'SAVE OUR PLANET', route: 'BAYAN - BUKID', rear: 'ALAGAAN ANG KALIKASAN', plate: 'KLK 108', sign: 'SAVE OUR PLANET', signBg: '#F8D21C', signFg: '#1E9E4A' },
+      { id: 'ebus', rearFg: '#FFFFFF', body: '#FFFFFF', a1: '#1E88E5', a2: '#9AA5B1', motif: 'ebus', slogan: '#GoElectric', route: 'ORTIGAS - BGC', rear: 'ZERO EMISSION BUS', plate: 'MEB 4040', sign: 'ORTIGAS', signBg: '#0A0A0A', signFg: '#5CFF7A', led: true },
+      { id: 'ebarangay', rearFg: '#7CFF9B', body: '#F2F4F5', a1: '#2E9D5B', a2: '#2E9D5B', motif: 'ebarangay', slogan: 'Barangay E-Loop', route: 'PLAZA · PALENGKE · MUNISIPYO', rear: 'INGAT PO SA PAGBABA', plate: 'BEL 1806', sign: 'TS-LOOP · PLAZA', signBg: '#0A0A0A', signFg: '#5CFF7A', led: true },
+      { id: 'eheritage', rearFg: '#F6E27A', body: '#F6E27A', a1: '#173E8C', a2: '#173E8C', motif: 'evigan', slogan: 'E - JEEPNEY', route: 'ILOCOS SUR', rear: 'LOCATION: VIGAN', plate: 'TXC 11', sign: 'VIGAN', signBg: '#F6E27A', signFg: '#173E8C' },
       { id: 'pasko', body: '#B3001B', a1: '#FCD116', a2: '#1E7B45', motif: 'pasko', slogan: 'Maligayang Pasko!', route: 'SIMBANG GABI', rear: 'MANIGONG BAGONG TAON', plate: 'XMAS 25', sign: 'MALIGAYANG PASKO', signBg: '#1E7B45', signFg: '#FCD116' },
       { id: 'nightowl', body: '#22223B', a1: '#00F5D4', a2: '#F15BB5', motif: 'neon', slogan: 'Night Owl', route: '24/7 PASADA', rear: 'GISING PA KAMI', plate: 'OWL 247', sign: '24/7 PASADA', signBg: '#0A0A0A', signFg: '#00F5D4', led: true },
     ];
@@ -861,6 +868,51 @@ const textures = await page.evaluate(() => {
           for (let k = 0; k < 40; k++) { x.fillStyle = ['#FF4D6D', '#FFD23F', '#4CC9F0', '#80ED99'][k % 4]; x.beginPath(); x.arc(k * 26 + 13, 216 + Math.sin(k) * 6, 6, 0, Math.PI * 2); x.fill(); }
           break;
         }
+        case 'eloop': {
+          // blue skirt with a teal pinstripe and a multicolour pinwheel logo
+          x.fillStyle = j.a1; x.fillRect(0, 200, 1024, 56); x.fillStyle = j.a2; x.fillRect(0, 192, 1024, 8);
+          const wheel = (cx, cy, r) => { const cols = ['#E63946', '#F4A261', '#FFD23F', '#2A9D8F', '#2438A6', '#7B2FF7']; for (let k = 0; k < 6; k++) { x.fillStyle = cols[k]; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r, k * Math.PI / 3, k * Math.PI / 3 + 0.8); x.closePath(); x.fill(); } x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(cx, cy, r * 0.25, 0, Math.PI * 2); x.fill(); };
+          wheel(120, 100, 56); wheel(904, 100, 56);
+          break;
+        }
+        case 'edilaw': {
+          // retro yellow: a white stripe and a black rocker band, bolts by the name
+          x.fillStyle = j.a1; x.fillRect(0, 168, 1024, 14); x.fillStyle = j.a2; x.fillRect(0, 214, 1024, 42);
+          const bolt = (bx, by, sc) => { x.save(); x.translate(bx, by); x.scale(sc, sc); x.fillStyle = '#111111'; x.beginPath(); x.moveTo(10, -40); x.lineTo(-14, 6); x.lineTo(2, 6); x.lineTo(-8, 40); x.lineTo(18, -8); x.lineTo(2, -8); x.lineTo(14, -40); x.closePath(); x.fill(); x.restore(); };
+          bolt(250, 100, 1.4); bolt(950, 100, 1.4);
+          break;
+        }
+        case 'kalikasan': {
+          // green top, yellow lower half with sun, mountains and sea, a blue/red flag stripe
+          x.fillStyle = j.a1; x.fillRect(0, 128, 1024, 128);
+          x.fillStyle = '#0038A8'; x.fillRect(0, 120, 1024, 8); x.fillStyle = '#CE1126'; x.fillRect(0, 128, 1024, 6);
+          sun(x, 120, 70, 34, j.a1);
+          for (let k = 0; k < 4; k++) { x.fillStyle = k % 2 ? '#2D6A4F' : '#40916C'; const mx = 830 + k * 65; x.beginPath(); x.moveTo(mx - 90, 230); x.lineTo(mx, 150); x.lineTo(mx + 90, 230); x.fill(); }
+          for (let k = 0; k < 3; k++) { x.fillStyle = k % 2 ? '#48CAE4' : '#0077B6'; x.beginPath(); x.moveTo(0, 256); for (let px = 0; px <= 1024; px += 16) x.lineTo(px, 222 + k * 10 + Math.sin(px / 40 + k) * 6); x.lineTo(1024, 256); x.fill(); }
+          break;
+        }
+        case 'ebus': {
+          // white bus: a blue and grey swoosh rising to the rear
+          x.fillStyle = j.a2; x.beginPath(); x.moveTo(0, 30); x.bezierCurveTo(200, 60, 360, 200, 640, 256); x.lineTo(0, 256); x.fill();
+          x.fillStyle = j.a1; x.beginPath(); x.moveTo(0, 90); x.bezierCurveTo(160, 120, 300, 220, 480, 256); x.lineTo(0, 256); x.fill();
+          x.fillStyle = j.a1; x.fillRect(0, 240, 1024, 16);
+          break;
+        }
+        case 'ebarangay': {
+          // clean white town shuttle: one green stripe and the loop number
+          x.fillStyle = j.a1; x.fillRect(0, 206, 1024, 22); x.fillRect(0, 234, 1024, 6);
+          x.fillStyle = j.a1; x.beginPath(); x.arc(110, 100, 58, 0, Math.PI * 2); x.fill();
+          x.fillStyle = '#FFFFFF'; x.font = `96px ${D}`; x.fillText('13', 110, 108);
+          break;
+        }
+        case 'evigan': {
+          // pale yellow with royal blue bands and fine pinstripes, a sun on each end
+          x.fillStyle = j.a1; x.fillRect(0, 0, 1024, 22); x.fillRect(0, 204, 1024, 36);
+          x.strokeStyle = j.a1; x.lineWidth = 3; for (const y of [32, 194]) { x.beginPath(); x.moveTo(0, y); x.lineTo(1024, y); x.stroke(); }
+          x.lineWidth = 2; x.beginPath(); x.roundRect(36, 44, 952, 140, 20); x.stroke();
+          sun(x, 120, 114, 30, j.a1); sun(x, 904, 114, 30, j.a1);
+          break;
+        }
         case 'speed':
           for (const [col, y, h] of [[j.a1, 150, 26], ['#FCBF49', 184, 14], [j.a2, 204, 10]]) { x.fillStyle = col; x.beginPath(); x.moveTo(0, y + 60); x.lineTo(1024, y - 30); x.lineTo(1024, y - 30 + h); x.lineTo(0, y + 60 + h); x.fill(); }
           break;
@@ -870,12 +922,13 @@ const textures = await page.evaluate(() => {
           x.fillStyle = 'rgba(26,26,26,0.75)'; x.fillRect(250, 50, 524, 140);
           break;
       }
-      const fill = j.motif === 'gold' ? goldGrad(x, 60, 170) : j.motif === 'neon' ? j.a1 : j.motif === 'patok' ? j.a2 : '#FFFFFF';
-      const stroke = j.motif === 'flag' || j.motif === 'gold' || j.motif === 'neon' || j.motif === 'patok' ? '#000000' : j.a1 === '#FFFFFF' ? '#1B1033' : Palette(j.a1);
+      const pale = ['eloop', 'ebus', 'ebarangay', 'evigan'].includes(j.motif);
+      const fill = j.motif === 'gold' ? goldGrad(x, 60, 170) : j.motif === 'neon' ? j.a1 : j.motif === 'patok' ? j.a2 : pale ? j.a1 : j.motif === 'edilaw' ? '#111111' : '#FFFFFF';
+      const stroke = pale || j.motif === 'edilaw' ? '#FFFFFF' : j.motif === 'kalikasan' ? '#0B4F25' : j.motif === 'flag' || j.motif === 'gold' || j.motif === 'neon' || j.motif === 'patok' ? '#000000' : j.a1 === '#FFFFFF' ? '#1B1033' : Palette(j.a1);
       if (j.motif === 'neon' || j.motif === 'patok') { x.shadowColor = j.motif === 'patok' ? j.a1 : j.a1; x.shadowBlur = 20; }
-      outlined(x, j.slogan, 600, 110, 560, 110, fill, stroke, 12);
+      outlined(x, j.slogan, 600, 110, pale || j.motif === 'edilaw' ? 440 : 560, 110, fill, stroke, 12);
       x.shadowBlur = 0;
-      x.fillStyle = j.motif === 'neon' ? j.a2 : j.motif === 'patok' ? (j.body === '#EEF1F6' ? j.a1 : '#FFFFFF') : '#FFFFFF'; fit(x, j.route, 0, 0, 520, 24, (z) => `900 ${z}px ${B}`); x.fillText(j.route, 600, 190);
+      x.fillStyle = j.motif === 'neon' ? j.a2 : j.motif === 'patok' ? (j.body === '#EEF1F6' ? j.a1 : '#FFFFFF') : pale ? (j.motif === 'ebus' ? j.a1 : '#1B1033') : j.motif === 'edilaw' ? '#111111' : j.motif === 'kalikasan' ? '#0B4F25' : '#FFFFFF'; fit(x, j.route, 0, 0, 520, 24, (z) => `900 ${z}px ${B}`); x.fillText(j.route, 600, j.motif === 'evigan' || j.motif === 'ebarangay' ? 172 : 190);
       gloss(x, 1024, 256);
       save('jeepney_side_' + j.id, c);
       // ---- rear 512x416
@@ -884,7 +937,7 @@ const textures = await page.evaluate(() => {
       if (j.motif === 'flag') { x.fillStyle = '#0038A8'; x.fillRect(0, 0, 512, 208); x.fillStyle = '#CE1126'; x.fillRect(0, 208, 512, 208); }
       x.fillStyle = j.motif === 'gold' ? '#000000' : '#1B1033'; x.fillRect(0, 0, 512, 70);
       x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = j.motif === 'gold' ? '#FFD700' : j.a2 === '#FFFFFF' ? '#FFD23F' : j.a2;
+      x.fillStyle = j.rearFg ?? (j.motif === 'gold' ? '#FFD700' : j.a2 === '#FFFFFF' ? '#FFD23F' : j.a2);
       fit(x, j.rear, 0, 0, 480, 44, (z) => `${z}px ${D}`); x.fillText(j.rear, 256, 38);
       x.fillStyle = '#140F1A'; x.fillRect(150, 80, 212, 336);
       x.fillStyle = '#8B1E2D'; x.fillRect(150, 250, 40, 166); x.fillRect(322, 250, 40, 166);
@@ -1421,6 +1474,104 @@ const textures = await page.evaluate(() => {
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1b1b1b'; fit(x, 'BABALA · WARNING', 0, 0, 440, 36, (z) => `900 ${z}px ${B}`); x.fillText('BABALA · WARNING', w / 2, 56);
       outlined(x, 'LAHAR CHANNEL', w / 2, 130, 460, 66, '#1b1b1b', '#ffc400', 2);
       x.fillStyle = '#c8102e'; x.beginPath(); x.roundRect(50, 190, w - 100, 86, 14); x.fill(); x.fillStyle = '#ffffff'; fit(x, 'BAWAL HUMINTO', 0, 0, w - 140, 54, (z) => `${z}px ${D}`); x.fillText('BAWAL HUMINTO', w / 2, 234); });
+  }
+  // -------------------------------------------------- digital dashboards (e-jeepneys, modern PUVs).
+  // Slot positions match DashCluster.cs (pixels of the face, y down). Digits / frames are separate
+  // atlases the game slides through; everything here is printed once.
+  {
+    // seven-segment digits 0-9, blank, dash (16 cells of 64 × 112, white on transparent: the game tints them)
+    const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', 11: 'g' };
+    const seg7 = (x, ox, oy, w, h, on) => {
+      const t = w * 0.16, g = t * 0.25, sk = 0.1; // thickness, gap, italic skew
+      const P = (px, py) => [ox + px + (h - py) * sk, oy + py];
+      const hseg = (y) => { const L = t / 2 + g, R = w - t / 2 - g; return [P(L, y), P(L + t / 2, y - t / 2), P(R - t / 2, y - t / 2), P(R, y), P(R - t / 2, y + t / 2), P(L + t / 2, y + t / 2)]; };
+      const vseg = (xx, y0, y1) => { const T = y0 + t / 2 + g, B = y1 - t / 2 - g; return [P(xx, T), P(xx + t / 2, T + t / 2), P(xx + t / 2, B - t / 2), P(xx, B), P(xx - t / 2, B - t / 2), P(xx - t / 2, T + t / 2)]; };
+      const l = t / 2, r = w - t / 2, top = t / 2, mid = h / 2, bot = h - t / 2;
+      const segs = { a: hseg(top), g: hseg(mid), d: hseg(bot), f: vseg(l, top, mid), b: vseg(r, top, mid), e: vseg(l, mid, bot), c: vseg(r, mid, bot) };
+      for (const [k, pts] of Object.entries(segs)) {
+        const lit = on.includes(k);
+        x.fillStyle = lit ? '#FFFFFF' : 'rgba(255,255,255,0.07)';
+        x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.fill();
+      }
+    };
+    let [c, x] = cv(1024, 112);
+    for (let i = 0; i < 16; i++) { if (i > 11) continue; x.save(); x.shadowColor = 'rgba(255,255,255,0.8)'; x.shadowBlur = 6; seg7(x, i * 64 + 8, 8, 46, 96, i === 10 ? '' : SEG[i]); x.restore(); }
+    save('dash_digits', c);
+
+    // 25-frame atlases (5 × 5 cells): n segments lit
+    const atlas = (name, cell, draw) => { const [c2, x2] = cv(cell * 5, cell * 5); for (let f = 0; f < 25; f++) { x2.save(); x2.translate((f % 5) * cell, Math.floor(f / 5) * cell); draw(x2, f, cell); x2.restore(); } save(name, c2); };
+    const ringSegs = (x2, f, cell, colour) => {
+      const cx = cell / 2, cy = cell / 2, r0 = cell * 0.4, r1 = cell * 0.47, a0 = Math.PI * 0.75, span = Math.PI * 1.5;
+      for (let k = 0; k < 24; k++) {
+        const s0 = a0 + span * k / 24 + 0.02, s1 = a0 + span * (k + 1) / 24 - 0.02;
+        x2.fillStyle = k < f ? colour(k) : 'rgba(255,255,255,0.12)';
+        x2.beginPath(); x2.arc(cx, cy, r1, s0, s1); x2.arc(cx, cy, r0, s1, s0, true); x2.closePath(); x2.fill();
+      }
+    };
+    atlas('dash_ring', 160, (x2, f, cell) => ringSegs(x2, f, cell, () => '#FFFFFF'));
+    atlas('dash_rpm', 160, (x2, f, cell) => ringSegs(x2, f, cell, (k) => (k >= 21 ? '#FF3B30' : k >= 17 ? '#FFB000' : '#FFFFFF')));
+    const barSegs = (x2, f, cell, colour) => {
+      const w = cell * 5, h = cell; // a bar cell is 5 times wider than tall
+      for (let k = 0; k < 24; k++) { x2.fillStyle = colour(k, f) ?? 'rgba(255,255,255,0.12)'; x2.fillRect(k * w / 24 + 2, h * 0.2, w / 24 - 4, h * 0.6); }
+    };
+    // bars: 5 × 5 frames of 400 × 80 (the quad is 5:1 too… the game stretches to the slot)
+    const barAtlas = (name, colour) => { const cw = 400, ch = 80; const [c2, x2] = cv(cw * 5, ch * 5); for (let f = 0; f < 25; f++) { x2.save(); x2.translate((f % 5) * cw, Math.floor(f / 5) * ch); for (let k = 0; k < 24; k++) { x2.fillStyle = colour(k, f) ?? 'rgba(255,255,255,0.12)'; x2.fillRect(k * cw / 24 + 2, ch * 0.18, cw / 24 - 4, ch * 0.64); } x2.restore(); } save(name, c2); };
+    // POWER / REGEN: centre frame 12; regen fills left in green, power fills right in blue
+    barAtlas('dash_bar', (k, f) => (f < 12 && k >= f && k < 12 ? '#5CFF7A' : f > 12 && k >= 12 && k < f ? '#4FC3F7' : null));
+    barAtlas('dash_level', (k, f) => (k < f ? '#FFFFFF' : null));
+    barAtlas('dash_temp', (k, f) => (k < f ? (k >= 19 ? '#FF3B30' : k < 6 ? '#4FC3F7' : '#FFFFFF') : null));
+    // P R N D strip: 4 frames stacked (one letter lit each)
+    [c, x] = cv(440, 352);
+    for (let f = 0; f < 4; f++) {
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 60px ${B}`;
+      ['P', 'R', 'N', 'D'].forEach((L, i) => { const lit = i === f; x.fillStyle = lit ? (L === 'R' ? '#FF8A65' : '#5CFF7A') : 'rgba(255,255,255,0.28)'; x.fillText(L, 55 + i * 110, f * 88 + 46); if (lit) { x.fillRect(25 + i * 110, f * 88 + 80, 60, 5); } });
+    }
+    save('dash_prnd', c);
+
+    // faces (1024 × 416): dark glass, printed labels; rings left 45..305, right 719..979
+    const glass = (x2, w, h) => {
+      const g = x2.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#11161D'); g.addColorStop(1, '#05070A'); x2.fillStyle = g; x2.fillRect(0, 0, w, h);
+      x2.strokeStyle = 'rgba(120,190,255,0.25)'; x2.lineWidth = 3; x2.beginPath(); x2.roundRect(6, 6, w - 12, h - 12, 26); x2.stroke();
+    };
+    const label = (x2, t, px, py, size, col = 'rgba(220,235,255,0.75)', weight = 800) => { x2.fillStyle = col; x2.font = `${weight} ${size}px ${B}`; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText(t, px, py); };
+    const leaf = (x2, lx, ly, sc, col) => { x2.save(); x2.translate(lx, ly); x2.scale(sc, sc); x2.fillStyle = col; x2.beginPath(); x2.moveTo(0, 12); x2.quadraticCurveTo(-4, -14, 22, -20); x2.quadraticCurveTo(24, 6, 0, 12); x2.fill(); x2.restore(); };
+    const odoRow = (x2) => {
+      label(x2, 'ODO', 438 - 6 * 11 - 34, 362, 22); label(x2, 'km', 438 + 6 * 11 + 22, 362, 20);
+      label(x2, 'TRIP', 642 - 4 * 11 - 38, 362, 22); label(x2, 'km', 642 + 4 * 11 + 22, 362, 20);
+      x2.fillStyle = '#FFFFFF'; x2.beginPath(); x2.arc(642 + 11, 378, 3, 0, Math.PI * 2); x2.fill(); // trip tenths dot
+    };
+    [c, x] = cv(1024, 416); glass(x, 1024, 416);
+    label(x, 'BATT', 175, 120, 24); label(x, '%', 175 + 70, 182, 34, '#FFFFFF', 900); label(x, 'km left', 175, 300, 22);
+    label(x, 'POWER', 849, 120, 24); label(x, 'kW', 849, 245, 26, '#FFFFFF', 900);
+    label(x, 'REGEN', 512 - 230, 34, 18, '#5CFF7A'); label(x, 'POWER', 512 + 232, 34, 18, '#4FC3F7');
+    label(x, 'km/h', 512, 238, 30, '#FFFFFF', 900);
+    leaf(x, 356, 300, 1.4, '#5CFF7A'); label(x, 'ECO', 400, 300, 22, '#5CFF7A', 900);
+    x.fillStyle = '#5CFF7A'; x.beginPath(); x.moveTo(676, 282); x.lineTo(660, 304); x.lineTo(672, 304); x.lineTo(664, 322); x.lineTo(684, 296); x.lineTo(672, 296); x.lineTo(682, 282); x.fill(); // ready bolt
+    label(x, 'READY', 720, 300, 20, '#5CFF7A', 900);
+    odoRow(x);
+    save('dash_ev_face', c);
+    [c, x] = cv(1024, 416); glass(x, 1024, 416);
+    label(x, 'x1000 rpm', 175, 300, 22); label(x, 'GEAR', 175, 120, 22);
+    for (let k = 0; k <= 3; k++) { const a = Math.PI * 0.75 + Math.PI * 1.5 * k / 3; label(x, String(k), 175 + Math.cos(a) * 92, 200 + Math.sin(a) * 92, 20); }
+    label(x, 'GAS', 849, 120, 24); label(x, '%', 849 + 70, 190, 34, '#FFFFFF', 900);
+    x.fillStyle = 'rgba(220,235,255,0.75)'; x.fillRect(830, 240, 30, 40); x.fillRect(860, 248, 10, 6); // pump icon
+    label(x, 'C', 512 - 214, 34, 18, '#4FC3F7'); label(x, 'H', 512 + 214, 34, 18, '#FF3B30');
+    label(x, 'km/h', 512, 238, 30, '#FFFFFF', 900);
+    odoRow(x);
+    save('dash_puv_face', c);
+    // centre screens (512 × 320)
+    const screen = (name, stationWord, levelWord) => {
+      const [c2, x2] = cv(512, 320); glass(x2, 512, 320);
+      x2.fillStyle = 'rgba(255,255,255,0.9)'; x2.beginPath(); x2.arc(430, 34, 3, 0, Math.PI * 2); x2.arc(430, 46, 3, 0, Math.PI * 2); x2.fill(); // clock colon
+      label(x2, 'JEEPNEY RUSH', 120, 34, 22, 'rgba(255,214,10,0.9)', 900);
+      x2.font = `900 26px ${B}`; fit(x2, 'SUSUNOD NA SAKAYAN', 0, 0, 220, 26, (z) => `900 ${z}px ${B}`); x2.fillStyle = '#FFFFFF'; x2.textAlign = 'center'; x2.fillText('SUSUNOD NA SAKAYAN', 136, 112); label(x2, 'm', 330 + 2 * 34 + 22, 124, 26);
+      label(x2, 'PASAHERO', 215, 160, 20); label(x2, '/', 215, 200, 40, '#FFFFFF', 900);
+      label(x2, stationWord, 400, 160, 20); label(x2, 'm', 400 + 2 * 30 + 16, 212, 22);
+      label(x2, levelWord, 46, 250, 18);
+      save(name, c2);
+    };
+    screen('dash_ev_screen', 'CHARGING', 'BATT');
+    screen('dash_puv_screen', 'GAS STATION', 'GAS');
   }
   return out;
 });

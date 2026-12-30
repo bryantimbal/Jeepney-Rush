@@ -36,7 +36,7 @@ namespace JeepneyRush.Logic
             new ProductDef { Id = "jr.gems.large", Kind = ProductKind.Consumable, Title = "Gem Chest", Description = "1,200 gems (+20%)", Gems = 1200, FallbackPrice = "₱499" },
             new ProductDef { Id = "jr.pack.fiesta", Kind = ProductKind.NonConsumable, Title = "Fiesta Pack", Description = "Fiesta Edition + Philippine Flag Edition jeepneys and 5,000 coins", Coins = 5000, Jeepneys = new[] { "fiesta", "flag" }, FallbackPrice = "₱199" },
             new ProductDef { Id = "jr.pack.premium", Kind = ProductKind.NonConsumable, Title = "Premium Skins", Description = "Gold VIP + Neon Street Racer jeepneys", Jeepneys = new[] { "gold", "neon" }, FallbackPrice = "₱249" },
-            new ProductDef { Id = "jr.adfree", Kind = ProductKind.NonConsumable, Title = "No Ads", Description = "Removes banner and between-run ads forever (optional reward ads stay available)", AdFree = true, FallbackPrice = "₱149" },
+            new ProductDef { Id = "jr.adfree", Kind = ProductKind.NonConsumable, Title = "No Ads", Description = "Removes banner and between-run ads forever and unlocks all 6 premium e-jeepneys (optional reward ads stay available)", AdFree = true, FallbackPrice = "₱149" },
         };
 
         public static ProductDef Get(string id) => Array.Find(All, p => p.Id == id);
@@ -45,7 +45,7 @@ namespace JeepneyRush.Logic
     /// <summary>Which ad network the build uses (MonetizationConfig ▸ Ad Network).</summary>
     public enum AdNetwork { AdMob, LevelPlay }
 
-    public enum RewardedKind { Revive, DoubleCoins, DailyBonus, Trial, StreakDouble, StreakSave, RouteUnlock }
+    public enum RewardedKind { Revive, DoubleCoins, DailyBonus, Trial, StreakDouble, StreakSave, RouteUnlock, JeepUnlock }
 
     /// <summary>Per-player ad bookkeeping (saved locally; rewards themselves are granted by the server).</summary>
     [Serializable]

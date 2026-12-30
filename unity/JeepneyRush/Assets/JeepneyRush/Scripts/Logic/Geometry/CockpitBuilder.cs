@@ -6,6 +6,8 @@ namespace JeepneyRush.Logic.Geometry
     public struct CockpitLayout
     {
         public V3 Eye, WheelPos, GaugePos, MirrorPos;
+        /// <summary>Digital dashboards: the cluster behind the wheel and the centre screen on the dash.</summary>
+        public V3 ClusterPos, ScreenPos;
         /// <summary>Z of the windshield.</summary>
         public float Windshield;
         public bool Modern;
@@ -24,6 +26,8 @@ namespace JeepneyRush.Logic.Geometry
         public const float WheelTiltDeg = 30f;
         public const float GaugeSize = 0.12f;
         public const float GaugeTiltDeg = 18f;
+        /// <summary>Digital dashboards: cluster tilt, centre-screen tilt and its turn toward the driver.</summary>
+        public const float ClusterTiltDeg = 16f, ScreenTiltDeg = -16f, ScreenYawDeg = -16f; // (the overhead screen leans down and turns toward the driver on its right)
         /// <summary>The modern PUV's windshield is this much further forward than the classic one.</summary>
         public const float ModernShift = 1.73f;
 
@@ -39,6 +43,11 @@ namespace JeepneyRush.Logic.Geometry
                 WheelPos = new V3(-0.5f, 1.5f, 0.9f + dz),
                 GaugePos = new V3(-0.34f, 1.69f, 1.0f + dz),
                 MirrorPos = new V3(-0.36f, 2.02f, 1.14f + dz),
+                // digital dashboards: the cluster just above the wheel rim; the info screen hangs from the roof
+                // left of the mirror, like the monitors in modern PUVs (portrait phones see only ~±35° around
+                // the eye, so there is no room for it on the dash beside the wheel)
+                ClusterPos = new V3(-0.38f, 1.735f, 1.02f + dz),
+                ScreenPos = new V3(-0.555f, 2.0f, 1.08f + dz),
             };
         }
 
@@ -210,6 +219,45 @@ namespace JeepneyRush.Logic.Geometry
                 b.Box("chrome", "#D9DDE3", 0.2f, 0.018f, 0.012f, (float)Math.Cos(a) * 0.1f, (float)Math.Sin(a) * 0.1f, 0, new Rot(0, 0, a));
             b.Cylinder("chrome", "#C9CED6", 0.05f, 0.05f, 0.04f, 14, 0, 0, -0.01f, new Rot((float)(Math.PI / 2), 0, 0));
             b.Cylinder("paint", "#C8102E", 0.022f, 0.022f, 0.01f, 10, 0, 0, -0.035f, new Rot((float)(Math.PI / 2), 0, 0)); // horn button
+            return b.Data;
+        }
+
+        /// <summary>
+        /// Digital cluster (e-jeepneys, modern PUVs) facing the driver (−Z), centred at the origin: the printed
+        /// face and, on top, one quad per digit / ring / bar with its own material (the session slides each
+        /// one's texture offset to the digit or frame to show, see <see cref="DashCluster"/>).
+        /// </summary>
+        public static MeshData DigitalCluster(DashKind kind) =>
+            DashPanel(DashCluster.FaceTexture(kind), DashCluster.FaceSlots(kind), DashCluster.FaceW, DashCluster.FaceH, DashCluster.FaceMetres);
+
+        /// <summary>The info screen hanging from the roof (next stop, riders, charging bay / gas station, clock).</summary>
+        public static MeshData CentreScreen(DashKind kind) =>
+            DashPanel(DashCluster.ScreenTexture(kind), DashCluster.Screen, DashCluster.ScreenW, DashCluster.ScreenH, DashCluster.ScreenMetres, 0.13f);
+
+        private static MeshData DashPanel(string face, DashSlot[] slots, int pw, int ph, float widthM, float mount = 0f)
+        {
+            var b = new MeshBuilder();
+            float k = widthM / pw, hw = pw * k / 2f, hh = ph * k / 2f;
+            // overhead screen: a short bracket up into the roof
+            if (mount > 0f) b.Box("paint", "#1A1C20", 0.03f, mount, 0.03f, 0, hh + mount / 2f, 0.02f);
+            // housing: a dark bezel a little bigger than the screen, behind it
+            b.Box("paint", "#0E1013", hw * 2f + 0.016f, hh * 2f + 0.016f, 0.02f, 0, 0, 0.011f);
+            b.Quad("utex:" + face, new V3(-hw, -hh, 0), new V3(hw, -hh, 0), new V3(hw, hh, 0), new V3(-hw, hh, 0), new V3(0, 0, -1),
+                new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+            foreach (var s in slots)
+            {
+                int n = Math.Max(1, s.Digits);
+                float cw = s.Digits > 0 ? s.W : s.W, ch = s.H;
+                float x0 = (s.X - (s.Digits > 0 ? n * cw / 2f : cw / 2f)) * k - hw, yTop = hh - (s.Y - ch / 2f) * k;
+                float u1 = 1f / s.Cols, v0 = 1f - 1f / s.Rows;
+                for (int i = 0; i < n; i++)
+                {
+                    float xa = x0 + i * cw * k, xb = xa + cw * k, ya = yTop - ch * k;
+                    // frame 0 / digit cell 0; the session moves the material's offset
+                    b.Quad(s.Key(i), new V3(xa, ya, -0.0015f), new V3(xb, ya, -0.0015f), new V3(xb, yTop, -0.0015f), new V3(xa, yTop, -0.0015f), new V3(0, 0, -1),
+                        new V2(0, v0), new V2(u1, v0), new V2(u1, 1), new V2(0, 1));
+                }
+            }
             return b.Data;
         }
 

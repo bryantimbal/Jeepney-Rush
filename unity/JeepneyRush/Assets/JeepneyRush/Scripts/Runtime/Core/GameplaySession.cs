@@ -140,7 +140,7 @@ namespace JeepneyRush
         private float _speed, _runTime, _dyingTime, _cleanDistance, _bestClean, _turboFx, _wetDistance;
         private int _smoothHumps, _hits;
         private bool _gasWas;
-        private float _revCooldown, _dwell, _loadT, _beepT, _roughT;
+        private float _revCooldown, _dwell, _loadT, _beepT, _roughT, _dwellFactor = 1f;
         /// <summary>Gear shift: false = D (drive), true = R (reverse).</summary>
         private bool _reverseGear;
         public bool ReverseGear => _reverseGear;
@@ -412,6 +412,8 @@ namespace JeepneyRush
             var livery = JeepneyCatalog.Get(RunJeepney);
             route.TipMultiplier = JeepneyPerks.TipMultiplier(livery);
             route.BalikbayanBoost = JeepneyPerks.BalikbayanBoost(livery);
+            route.BusyStopBonus = JeepneyPerks.BusyStopBonus(livery);
+            _dwellFactor = JeepneyPerks.DwellFactor(livery);
             _passengers.BarkerBonus = JeepneyPerks.BarkerBonus(livery);
             _fx.SmokeFactor = JeepneyPerks.Smoke(livery);
             Services.Audio.SetEngineLoudness(JeepneyPerks.EngineVolume(livery));
@@ -492,7 +494,7 @@ namespace JeepneyRush
             _dwell = _loadT = _beepT = 0;
             _reverseGear = false;
             Services.UI.SetGear(false);
-            _fuel = new FuelTank(_cfg);
+            _fuel = new FuelTank(_cfg) { Efficiency = JeepneyPerks.Efficiency(JeepneyCatalog.Get(RunJeepney)) }; // Metro E-Bus: bigger battery
             if (_walkOn) _fuel.SetFraction(Walkthrough.StartFuel); // half a tank, so the refuel step can happen
             _stationZone = null;
             _refuelling = _lowWarned = _engineDead = false;
@@ -985,7 +987,7 @@ namespace JeepneyRush
 
             // ---- world + power-up effects
             _passengers.Route.FareMultiplier = pu.FareMultiplier * _rating.FareMultiplier * GameModes.FareFactor(Mode) // good drivers get better tips; night fares pay more
-                * JeepneyPerks.FareFactor(JeepneyCatalog.Get(RunJeepney), _passengers.Route.Night) // Night Owl: +10 % after dark
+                * JeepneyPerks.FareFactor(JeepneyCatalog.Get(RunJeepney), _passengers.Route.Night, _env) // Night Owl after dark; Kalikasan / Heritage E-Jeep on their routes
                 * (DriverStyle.HasKonduktor(Services.Save.Data) ? 1f + DriverStyle.KonduktorFare : 1f) // the konduktor collects every fare
                 * _fever.Multiplier // Pasada Fever: x2 fares
                 * TyphoonFareFactor; // Signal #3: evacuees ride free (BAYANI coins instead)
@@ -1062,6 +1064,7 @@ namespace JeepneyRush
             // speedometer: HUD gauge (behind view) and the dashboard gauge (driver view)
             float kmh = Logic.Speedometer.Kmh(_speed);
             _player.SetGauge(kmh);
+            if (_player.DriverView) _player.SetDash(DashNow(kmh));
             _player.SetMirrorRiders(_passengers.Route.Inside);
             Services.UI.SetSpeedo(kmh, Services.Save.Data.totalDistance + _score.MaxDistance);
             if (!_engineDead) Services.Audio.UpdateEngine(_speed, _player.GasHeld, _player.Braking);
@@ -1804,6 +1807,24 @@ namespace JeepneyRush
         }
 
         // ---------------------------------------------------------------- fuel
+        /// <summary>The digital dashboard's readout (e-jeepneys and modern PUVs, driver view).</summary>
+        private DashReadout DashNow(float kmh)
+        {
+            float stationM = NextStationAhead(out float sz) ? sz : (_director != null ? _director.NextStationAt - _score.Distance : -1f);
+            return new DashReadout
+            {
+                Speed = _speed, Kmh = kmh,
+                Energy = _fuel.Fraction,
+                RangeKm = DashCluster.RangeKm(_fuel.Fuel, _cfg, _fuel.Efficiency),
+                Reverse = _reverseGear,
+                OdoKm = (Services.Save.Data.totalDistance + _score.MaxDistance) / 1000f,
+                TripKm = _score.MaxDistance / 1000f,
+                Riders = _passengers.Route.Count, Seats = _passengers.Route.Capacity,
+                StationM = stationM, StopM = NextStopAhead(),
+                Hour = _hour,
+            };
+        }
+
         private bool NextStationAhead(out float metres)
         {
             metres = -1;
@@ -1948,7 +1969,7 @@ namespace JeepneyRush
             if (_inZone != null && Mathf.Abs(_speed) <= _cfg.stopSpeed)
             {
                 _dwell += dt;
-                if (_dwell >= _cfg.stopDwell)
+                if (_dwell >= _cfg.stopDwell * _dwellFactor) // E-Loop Shuttle: riders hop on faster
                 {
                     _dwell = 0;
                     var r = ServeStop(_inZone);

@@ -40,8 +40,9 @@ namespace JeepneyRush.Tests
         public void ServerCatalogCarriesTheClass()
         {
             string sql = CatalogExport.Sql();
-            StringAssert.Contains("values ('gold', 'Gold VIP Jeepney', 8000, 500, 2);", sql);
-            StringAssert.Contains("values ('pilipinas', 'Pilipinas Classic', 0, 0, 0);", sql);
+            StringAssert.Contains("values ('gold', 'Gold VIP Jeepney', 8000, 500, 2, false);", sql);
+            StringAssert.Contains("values ('pilipinas', 'Pilipinas Classic', 0, 0, 0, false);", sql);
+            StringAssert.Contains("values ('eloop', 'E-Loop Shuttle', 4200, 0, 0, true);", sql);
             Assert.AreEqual("week:c1", JeepneyClasses.BoardKey("week", JeepneyClass.Sport));
         }
     }

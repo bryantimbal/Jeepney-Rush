@@ -49,6 +49,18 @@ namespace JeepneyRush.Logic
         public JeepneyPerk Perk;
         /// <summary>Event reward (the Pasko Jeepney): not sold, granted by the event.</summary>
         public bool EventOnly;
+        /// <summary>
+        /// Premium e-jeepney: never sold for coins or gems. Unlocked for good with No Ads or
+        /// <see cref="JeepneyPass.AdsNeeded"/> rewarded ads watched for it (the server checks the same).
+        /// <see cref="Price"/> only rates it for the operator business.
+        /// </summary>
+        public bool Premium;
+        /// <summary>Runs on a battery with an electric motor (premium e-jeepneys; the E-Jeepney has the Electric perk).</summary>
+        public bool ElectricDrive;
+        /// <summary>E-Loop shuttle face: coloured front panel with grille slots and round headlamps.</summary>
+        public bool ShuttleFace;
+        /// <summary>Bus-style mirrors on tall stalks hanging in front of the windshield.</summary>
+        public bool TallMirrors;
 
         // stats (added on top of the base balance & upgrades)
         public int CapacityBonus;
@@ -233,6 +245,55 @@ namespace JeepneyRush.Logic
                 Body = "#22223B", Hood = "#22223B", Accent1 = "#00F5D4", Accent2 = "#F15BB5", Roof = "#1A1A2E", Trim = "#00F5D4",
                 RoofSign = "24/7 PASADA", Route = "24/7 PASADA", Slogan = "Night Owl", RearText = "GISING PA KAMI", Plate = "OWL 247",
                 ClosedBody = true, RoofAc = true, Neon = true, CapacityBonus = 4,
+            },
+            // ---- Premium E-Jeepneys (3 ads or No Ads; never sold): all electric, each with its own perk
+            new JeepneyLivery
+            {
+                Id = "eloop", DisplayName = "E-Loop Shuttle", Price = 4200, Premium = true, ElectricDrive = true, Style = JeepneyStyle.Modern, Motif = ArtMotif.Waves, Perk = JeepneyPerk.QuickBoard,
+                Description = "Open-sided campus shuttle with a friendly teal face. Riders hop on and off in a snap.",
+                Body = "#F7F9FC", Hood = "#7FE0D6", Accent1 = "#2438A6", Accent2 = "#7FE0D6", Roof = "#2438A6", Trim = "#2438A6",
+                RoofSign = "CAMPUS LOOP", Route = "CAMPUS LOOP", Slogan = "ECO-LOOP", RearText = "SALAMAT SA PAGSAKAY!", Plate = "ELP 360",
+                ShuttleFace = true, CapacityBonus = 3,
+            },
+            new JeepneyLivery
+            {
+                Id = "edilaw", DisplayName = "Dilaw Retro E-Jeep", Price = 5500, Premium = true, ElectricDrive = true, Motif = ArtMotif.Sunburst, Perk = JeepneyPerk.BusyStops,
+                Description = "The classic long-hood jeepney in bright yellow, now fully electric. Busy stops love it.",
+                Body = "#F4A814", Hood = "#F4A814", Accent1 = "#FFFFFF", Accent2 = "#111111", Roof = "#111111", Trim = "#111111",
+                RoofSign = "QUIAPO · CUBAO", Route = "QUIAPO · CUBAO", Slogan = "ELECTRIC", RearText = "TAHIMIK PERO MABILIS", Plate = "DLW 2026",
+                ClosedBody = true, CapacityBonus = 3, HealthBonus = 1,
+            },
+            new JeepneyLivery
+            {
+                Id = "ekalikasan", DisplayName = "Kalikasan E-Jeep", Price = 6800, Premium = true, ElectricDrive = true, Motif = ArtMotif.Mountains, Perk = JeepneyPerk.CleanAir,
+                Description = "Green and yellow with sun, mountains and sea painted on. Country riders pay a little more.",
+                Body = "#1E9E4A", Hood = "#1E9E4A", Accent1 = "#F8D21C", Accent2 = "#0038A8", Roof = "#1E9E4A", Trim = "#F8D21C",
+                RoofSign = "SAVE OUR PLANET", Route = "BAYAN - BUKID", Slogan = "SAVE OUR PLANET", RearText = "ALAGAAN ANG KALIKASAN", Plate = "KLK 108",
+                Ornament = OrnamentKind.Carabao, CapacityBonus = 3, HealthBonus = 1,
+            },
+            new JeepneyLivery
+            {
+                Id = "ebus", DisplayName = "Metro E-Bus", Price = 8500, Premium = true, ElectricDrive = true, Style = JeepneyStyle.Modern, Motif = ArtMotif.Waves, Perk = JeepneyPerk.LongRange,
+                Description = "Electric minibus with a big battery, tall bus mirrors and room for a crowd.",
+                Body = "#FFFFFF", Hood = "#FFFFFF", Accent1 = "#1E88E5", Accent2 = "#9AA5B1", Roof = "#EDEFF2", Trim = "#1E88E5",
+                RoofSign = "ORTIGAS", Route = "ORTIGAS - BGC", Slogan = "#GoElectric", RearText = "ZERO EMISSION BUS", Plate = "MEB 4040",
+                ClosedBody = true, RoofAc = true, BusNose = true, TallMirrors = true, CapacityBonus = 8, HandlingBonus = -0.05f,
+            },
+            new JeepneyLivery
+            {
+                Id = "ebarangay", DisplayName = "Barangay E-Loop", Price = 3000, Premium = true, ElectricDrive = true, Style = JeepneyStyle.Modern, Motif = ArtMotif.Waves, Perk = JeepneyPerk.Barangay,
+                Description = "Small white town shuttle: plaza, palengke, munisipyo. The cheapest jeepney to charge.",
+                Body = "#F2F4F5", Hood = "#F2F4F5", Accent1 = "#2E9D5B", Accent2 = "#2E9D5B", Roof = "#F2F4F5", Trim = "#2E9D5B",
+                RoofSign = "TS-LOOP · PLAZA", Route = "PLAZA · PALENGKE · MUNISIPYO", Slogan = "Barangay E-Loop 13", RearText = "INGAT PO SA PAGBABA", Plate = "BEL 1806",
+                ClosedBody = true, SolarRoof = true, HandlingBonus = 0.02f,
+            },
+            new JeepneyLivery
+            {
+                Id = "eheritage", DisplayName = "Heritage E-Jeep", Price = 7500, Premium = true, ElectricDrive = true, Motif = ArtMotif.SunStars, Perk = JeepneyPerk.HeritageRoute,
+                Description = "Pale yellow with royal blue pinstripes and a roof rack, made for the old towns.",
+                Body = "#F6E27A", Hood = "#F6E27A", Accent1 = "#173E8C", Accent2 = "#173E8C", Roof = "#F6E27A", Trim = "#173E8C",
+                RoofSign = "VIGAN", Route = "ILOCOS SUR", Slogan = "E - JEEPNEY", RearText = "LOCATION: VIGAN", Plate = "TXC 11",
+                LuggageRack = true, CapacityBonus = 3, HealthBonus = 1,
             },
             // ---- Paskong Pasada (Christmas event reward, never sold: the price only keeps the server from selling it)
             new JeepneyLivery

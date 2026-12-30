@@ -15,7 +15,7 @@ namespace JeepneyRush
         private VisualElement _shop, _shopList, _testAd, _testBanner, _revive;
         private Label _shopGems, _menuGems, _testAdLabel, _reviveCount;
         private Button _testAdClose, _goDouble;
-        private Button _garageGems, _garageTrial;
+        private Button _garageGems, _garageTrial, _garageNoAds;
         private Action<bool> _testAdDone;
 
         // ------------------------------------------------------------------ shared bits
@@ -161,7 +161,12 @@ namespace JeepneyRush
             _garageGems.style.marginRight = 10;
             _garageTrial = UiKit.Button("TRY 1 RUN · AD", GarageTrial, Color.white, UiKit.Ink, 32, 100);
             _garageTrial.style.flexGrow = 1;
+            // premium e-jeepneys: No Ads unlocks every one of them (the ads count on the main button)
+            _garageNoAds = UiKit.Button("NO ADS · UNLOCK ALL", () => { CloseModal(); Services.Game.Menu?.SetGarageMode(false); OpenShop(); }, UiKit.Hex("#C8102E"), Color.white, 30, 100);
+            _garageNoAds.style.flexGrow = 1;
+            _garageNoAds.style.marginRight = 10;
             row.Add(_garageGems);
+            row.Add(_garageNoAds);
             row.Add(_garageTrial);
             page.Add(row);
         }
@@ -171,7 +176,8 @@ namespace JeepneyRush
             if (_garageGems == null) return;
             var d = Services.Save.Data;
             bool owned = d.Owns(j.Id);
-            Show(_garageGems, !owned && j.GemPrice > 0);
+            Show(_garageGems, !owned && !j.Premium && j.GemPrice > 0);
+            Show(_garageNoAds, !owned && j.Premium && !d.adFree);
             _garageGems.text = $"BUY · {j.GemPrice:N0} GEMS";
             _garageGems.SetEnabled(d.gems >= j.GemPrice);
             _garageGems.style.opacity = _garageGems.enabledSelf ? 1f : 0.55f;
@@ -201,6 +207,43 @@ namespace JeepneyRush
             Services.Save.Save();
             Services.Audio.Play(Logic.Audio.Sfx.Purchase);
             RefreshGarage();
+        }
+
+        /// <summary>One rewarded ad towards a premium e-jeepney (verified and kept by the server when online).</summary>
+        private void WatchJeepneyAd(JeepneyLivery j)
+        {
+            if (!Services.Ads.RewardedReady) { Toast("Walang ad ngayon – subukan ulit mamaya."); return; }
+            Services.Ads.ShowRewarded(RewardedKind.JeepUnlock, j.Id, (earned, nonce) =>
+            {
+                if (!earned) { Toast("Ad not finished – hindi nabilang."); return; }
+                var d = Services.Save.Data;
+                // the ad network confirmed the full view: count it on this phone right away
+                bool unlocked = JeepneyPass.AddLocal(d, j);
+                if (unlocked) d.selectedJeepney = j.Id;
+                Services.Save.Save();
+                if (unlocked)
+                {
+                    Toast($"{j.DisplayName.ToUpperInvariant()} UNLOCKED!");
+                    Services.Audio.Play(Logic.Audio.Sfx.Purchase);
+                    Services.Audio.Play(Logic.Audio.Sfx.Horn);
+                    Achievements.Evaluate(d);
+                }
+                else
+                {
+                    int left = JeepneyPass.AdsLeft(d, j);
+                    Toast($"{left} ad{(left == 1 ? "" : "s")} pa para ma-unlock ang {j.DisplayName}.");
+                }
+                if (_garage != null && _garage.style.display != DisplayStyle.None) RefreshGarage();
+                // and keep it on the account (survives reinstalls / new phones); the server's count only
+                // ever raises the local one, so a slow or failed claim never undoes it
+                if (UseServer()) Services.Online.ClaimAdReward(nonce, (ok, msg, _) =>
+                {
+                    if (!ok) Debug.Log("[JeepneyPass] server did not record the jeepney ad (kept on this phone): " + msg);
+                    JeepneyPass.Sync(Services.Save.Data);
+                    Services.Save.Save();
+                    if (_garage != null && _garage.style.display != DisplayStyle.None) RefreshGarage();
+                });
+            });
         }
 
         private void GarageTrial()

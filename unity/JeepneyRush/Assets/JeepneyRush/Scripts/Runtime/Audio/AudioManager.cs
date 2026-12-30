@@ -333,7 +333,7 @@ namespace JeepneyRush
         {
             if (!Driving) return;
             var clip = _engineAudio != null ? _engineAudio.RecordedStart : null;
-            if (clip == null || !_sfxOn || !_engineAudio.UsingRecording) { Rev(); return; } // modern: the synth revs by itself; electric: silent
+            if (clip == null || !_sfxOn || !_engineAudio.UsingRecording) { Rev(); return; } // modern: the synth revs by itself; electric: the motor surges
             if (_pullSrc == null) _pullSrc = NewSource("PullAway", false);
             if (_pullFade != null) { StopCoroutine(_pullFade); _pullFade = null; }
             _pullSrc.clip = clip;
@@ -381,6 +381,7 @@ namespace JeepneyRush
         public void Rev()
         {
             if (!Driving) return;
+            if (_engineAudio != null && _engineAudio.Mode == EngineSound.Electric) { _engineAudio.Surge(); return; } // e-jeepneys: the motor whine surges
             if (_engineAudio != null && _engineAudio.UsingRecording && _engineAudio.RecordedRev != null && _sfxOn)
             {
                 if (_revSrc == null) _revSrc = NewSource("Rev", false);
@@ -434,7 +435,7 @@ namespace JeepneyRush
         public void Play(Sfx s, float volume = 1f, float pitch = 1f)
         {
             if (!_sfxOn || !_clips.TryGetValue(s, out var clip)) return;
-            if (s == Sfx.Sputter && _engineAudio != null && _engineAudio.Mode == EngineSound.Silent) return; // an electric motor doesn't cough
+            if (s == Sfx.Sputter && _engineAudio != null && (_engineAudio.Mode == EngineSound.Silent || _engineAudio.Mode == EngineSound.Electric)) return; // an electric motor doesn't cough
             if (_engineAudio != null && _engineAudio.UsingRecording && _recClips.TryGetValue(s, out var rec)) clip = rec;
             var v = _voices[_nextVoice];
             _nextVoice = (_nextVoice + 1) % _voices.Count;

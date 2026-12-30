@@ -189,11 +189,16 @@ namespace JeepneyRush
                 _garageStats.Add(p);
             }
             bool owned = d.Owns(j.Id), selected = d.selectedJeepney == j.Id;
-            _garageStatus.text = selected ? "DRIVING THIS ONE" : owned ? "OWNED" : j.EventOnly ? "PASKONG PASADA REWARD" : $"PRICE: {j.Price:N0} COINS";
+            _garageStatus.text = selected ? "DRIVING THIS ONE" : owned ? "OWNED"
+                : j.EventOnly ? "PASKONG PASADA REWARD"
+                : j.Premium ? $"PREMIUM E-JEEPNEY · Watch {JeepneyPass.AdsNeeded} short ads ({JeepneyPass.Watched(d, j.Id)}/{JeepneyPass.AdsNeeded}) or get No Ads to unlock for good"
+                : $"PRICE: {j.Price:N0} COINS";
+            _garageStatus.style.whiteSpace = WhiteSpace.Normal;
             _garageStatus.style.color = selected || owned ? UiKit.Green : UiKit.Ink;
             if (selected) { _garageAction.text = "SELECTED"; _garageAction.SetEnabled(false); }
             else if (owned) { _garageAction.text = "SELECT"; _garageAction.SetEnabled(true); }
             else if (j.EventOnly) { _garageAction.text = "CHRISTMAS EVENT ONLY"; _garageAction.SetEnabled(false); }
+            else if (j.Premium) { _garageAction.text = $"WATCH AD {JeepneyPass.Watched(d, j.Id)}/{JeepneyPass.AdsNeeded}"; _garageAction.SetEnabled(Services.Ads.RewardedReady); }
             else { _garageAction.text = $"BUY · {j.Price:N0}"; _garageAction.SetEnabled(d.coins >= j.Price); }
             _garageAction.style.opacity = _garageAction.enabledSelf ? 1f : 0.55f;
             RefreshGarageMonetization(j);
@@ -204,6 +209,7 @@ namespace JeepneyRush
         {
             var d = Services.Save.Data;
             var j = JeepneyCatalog.All[_garageIndex];
+            if (!d.Owns(j.Id) && j.Premium) { WatchJeepneyAd(j); return; } // premium e-jeepneys: ads or No Ads, never coins
             if (!d.Owns(j.Id))
             {
                 if (UseServer())

@@ -17,7 +17,7 @@ namespace JeepneyRush.EditorTools
         private static readonly string[] Tiled = { "road", "sidewalk", "curb", "facade", "grass", "sand", "road_dirt", "dirt", "curb_dirt", "road_concrete", "road_baguio", "curb_concrete", "road_cobble", "road_highway", "road_nayon", "river_flow", "spillway_flow" };
 
         /// <summary>Bump when the rules change: Unity then re-imports every texture with the new rules.</summary>
-        public override uint GetVersion() => 8;
+        public override uint GetVersion() => 9;
 
         private void OnPreprocessTexture()
         {
@@ -63,7 +63,7 @@ namespace JeepneyRush.EditorTools
             imp.npotScale = TextureImporterNPOTScale.None;
             bool bigLogo = name == "logo" || name == "ninjatech_logo";
             // UI icons are drawn near their real size; the logos are drawn smaller on lower-res phones, so they get mipmaps
-            imp.mipmapEnabled = !ui || bigLogo;
+            imp.mipmapEnabled = (!ui || bigLogo) && !name.StartsWith("dash_"); // dashboard atlases: seen up close, and mips would bleed neighbouring frames
             imp.wrapMode = Tiled.Contains(name) ? UnityEngine.TextureWrapMode.Repeat : UnityEngine.TextureWrapMode.Clamp;
             // road paint is seen at a grazing angle: trilinear + strong anisotropic filtering keeps it from blurring away
             bool roadPaint = IsRoadPaint(name);

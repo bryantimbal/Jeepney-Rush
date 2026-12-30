@@ -461,15 +461,41 @@ namespace JeepneyRush.Logic.Geometry
             foreach (float sx in new[] { -1f, 1f })
             {
                 // the white lamp and the amber signal side by side (never overlapping), proud of the nose
-                b.Box("glow", "#F4FBFF", 0.42f, 0.085f, 0.05f, sx * 0.62f, 0.985f, front + 0.06f);
+                if (!L.ShuttleFace) b.Box("glow", "#F4FBFF", 0.42f, 0.085f, 0.05f, sx * 0.62f, 0.985f, front + 0.06f); // (the shuttle has round lamps)
                 b.Box("glow", "#FFB000", 0.13f, 0.085f, 0.05f, sx * 0.915f, 0.985f, front + 0.06f);
-                b.Cylinder("chrome", L.Chrome, 0.015f, 0.015f, 0.45f, 6, sx * 1.12f, 1.78f, front - 0.25f, new Rot(0, 0, -sx * 0.9f));
-                b.Box("paint", "#111111", 0.08f, 0.3f, 0.2f, sx * 1.3f, 1.92f, front - 0.25f);
+                if (!L.TallMirrors) // (bus mirrors hang from the roof instead)
+                {
+                    b.Cylinder("chrome", L.Chrome, 0.015f, 0.015f, 0.45f, 6, sx * 1.12f, 1.78f, front - 0.25f, new Rot(0, 0, -sx * 0.9f));
+                    b.Box("paint", "#111111", 0.08f, 0.3f, 0.2f, sx * 1.3f, 1.92f, front - 0.25f);
+                }
                 // wheel arches
                 b.Box("paint", "#1A1A1A", 0.08f, 0.2f, 1.1f, sx * 1.03f, 0.95f, FrontAxleZ);
             }
             b.Box("paint", "#2A2A2E", 1.2f, 0.2f, 0.05f, 0, 0.78f, front + 0.04f);
             b.Box("paint", "#1A1A1A", 2.14f, 0.27f, 0.3f, 0, 0.5f, front + 0.12f); // taller than the chassis rail it meets
+            if (L.ShuttleFace)
+            {
+                // E-Loop shuttle: a coloured face panel with three grille slots and round headlamps in chrome rings
+                b.Box("paint", L.Hood, 1.5f, 0.28f, 0.04f, 0, 0.83f, front + 0.085f); // proud of the dark grille slot behind it, under the amber signals
+                for (int i = 0; i < 3; i++) b.Box("paint", "#1A2A3A", 0.9f, 0.035f, 0.02f, 0, 0.76f + i * 0.07f, front + 0.114f);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    b.Cylinder("chrome", L.Chrome, 0.15f, 0.15f, 0.04f, 16, sx * 0.6f, 1.16f, front + 0.087f, new Rot((float)(Math.PI / 2), 0, 0));
+                    b.Cylinder("glow", "#F4FBFF", 0.115f, 0.115f, 0.04f, 16, sx * 0.6f, 1.16f, front + 0.117f, new Rot((float)(Math.PI / 2), 0, 0));
+                }
+            }
+            if (L.TallMirrors)
+            {
+                // bus mirrors: curved stalks from the roof corners, mirrors hanging ahead of the windshield
+                float my = RoofY + (L.BusNose ? 0.3f : 0.05f);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    b.Box("paint", "#111111", 0.05f, 0.05f, 0.42f, sx * 1.02f, my, front + 0.17f);
+                    b.Box("paint", "#111111", 0.05f, 0.55f, 0.05f, sx * 1.02f, my - 0.27f, front + 0.37f);
+                    b.Box("paint", "#111111", 0.1f, 0.42f, 0.24f, sx * 1.08f, my - 0.7f, front + 0.37f);
+                    b.Box("glass", "#6E8FB5", 0.02f, 0.36f, 0.18f, sx * 1.14f, my - 0.7f, front + 0.34f);
+                }
+            }
             if (L.BusNose)
             {
                 // minibus: tall flat front with a big windshield and a folding door by the driver (curb side)

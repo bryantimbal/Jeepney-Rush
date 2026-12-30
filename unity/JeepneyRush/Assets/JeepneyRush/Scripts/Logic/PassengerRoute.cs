@@ -109,6 +109,8 @@ namespace JeepneyRush.Logic
         public float FareMultiplier = 1f;
         /// <summary>Jeepney perks: tips multiplier (Retro-Modern Sarao) and balikbayan boarding boost (Airport Express).</summary>
         public float TipMultiplier = 1f, BalikbayanBoost = 1f;
+        /// <summary>Extra riders at busy stops (Dilaw Retro E-Jeep, see JeepneyPerks.BusyStopBonus).</summary>
+        public int BusyStopBonus;
         public int PickedUp { get; private set; }
         public int Delivered { get; private set; }
         public int Missed { get; private set; }
@@ -136,6 +138,7 @@ namespace JeepneyRush.Logic
             do idx = _names[_rng.Int(0, _names.Count - 1)];
             while ((idx == _lastName || Stops.Exists(s => !s.Resolved && s.NameIndex == idx)) && guard++ < 30);
             _lastName = idx;
+            if (BusyStopBonus > 0 && waiting >= JeepneyPerks.BusyStopFrom) waiting += BusyStopBonus;
             var stop = new PassengerStop { Id = _nextId++, NameIndex = idx, Name = StopNames.All[idx], Side = side, Lane = lane, At = at, Waiting = waiting };
             Stops.Add(stop);
             return stop;

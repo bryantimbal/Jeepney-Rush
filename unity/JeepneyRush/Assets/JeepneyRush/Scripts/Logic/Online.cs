@@ -191,6 +191,8 @@ namespace JeepneyRush.Logic
         public bool ad_free;
         /// <summary>Verified rewarded ads per route (premium routes); null from older servers.</summary>
         public int[] route_ads;
+        /// <summary>Verified rewarded ads per premium e-jeepney ("id:count"); null from older servers.</summary>
+        public string[] jeep_ads;
         public string[] owned_products = new string[0];
         public string[] owned = new string[0];
         public int[] upgrades = new int[0];
@@ -291,6 +293,7 @@ namespace JeepneyRush.Logic
             d.gems = s.gems;
             d.adFree = s.ad_free;
             RoutePass.Merge(d, s.route_ads);
+            JeepneyPass.Merge(d, s.jeep_ads); // also re-adds unlocked premium jeepneys an older server's inventory doesn't list yet
             d.ownedProducts = new List<string>(s.owned_products ?? new string[0]);
             // an older server (without cosmetics) keeps the local list; the server never forgets an item
             if (s.cosmetics != null && s.cosmetics.Length > 0) d.ownedCosmetics = new List<string>(s.cosmetics);

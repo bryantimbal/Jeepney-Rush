@@ -18,7 +18,8 @@ namespace JeepneyRush.Tests
             Assert.AreEqual(JeepneyPerk.Airport, J("airport").Perk);
             Assert.AreEqual(JeepneyPerk.NightOwl, J("nightowl").Perk);
             Assert.AreEqual(8, J("minibus").CapacityBonus, "the minibus has the most seats");
-            Assert.IsTrue(JeepneyCatalog.All.Where(j => j.Perk != JeepneyPerk.None).All(j => j.ClosedBody), "all new PUVs are closed aircon bodies");
+            Assert.IsTrue(JeepneyCatalog.All.Where(j => j.Perk != JeepneyPerk.None && !j.Premium).All(j => j.ClosedBody), "all new PUVs are closed aircon bodies");
+            Assert.IsFalse(J("eloop").ClosedBody, "the campus shuttle is open-sided");
             Assert.IsTrue(JeepneyCatalog.All.All(j => j.Price > 0 || j.Id == "pilipinas" || j.Id == "sanjuan"), "price 0 would make it free");
         }
 

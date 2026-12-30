@@ -7,15 +7,18 @@ namespace JeepneyRush.Tests
     public class EnergyTests
     {
         [Test]
-        public void OnlyTheEJeepneyRunsOnABattery()
+        public void OnlyTheElectricJeepneysRunOnABattery()
         {
             foreach (var j in JeepneyCatalog.All)
             {
-                bool battery = j.Perk == JeepneyPerk.Electric;
+                bool battery = j.Perk == JeepneyPerk.Electric || j.ElectricDrive;
                 Assert.AreEqual(battery, JeepneyPerks.UsesBattery(j), j.Id);
                 Assert.AreEqual(battery, EnergyWords.For(j).Battery, j.Id);
             }
             Assert.IsTrue(JeepneyPerks.UsesBattery(JeepneyCatalog.Get("ejeep")));
+            foreach (var id in new[] { "eloop", "edilaw", "ekalikasan", "ebus", "ebarangay", "eheritage" })
+                Assert.IsTrue(JeepneyPerks.UsesBattery(JeepneyCatalog.Get(id)), id + " charges, never fuels");
+            Assert.IsFalse(JeepneyPerks.UsesBattery(JeepneyCatalog.Get("modern")), "the diesel modern PUV fuels up");
         }
 
         [Test]

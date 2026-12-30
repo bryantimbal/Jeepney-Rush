@@ -163,6 +163,8 @@ namespace JeepneyRush.Logic
         public bool albumSetsV2;
         /// <summary>Rewarded ads watched per route (premium routes, see RoutePass); capped at RoutePass.AdsNeeded.</summary>
         public int[] routeAds = new int[0];
+        /// <summary>Rewarded ads watched per premium e-jeepney as "id:count" (see JeepneyPass).</summary>
+        public List<string> jeepAds = new List<string>();
         public long passClaimedFree, passClaimedPremium;
         // ---- Phase B (career)
         /// <summary>Stars per career shift (Career.Shifts order; bits 1 finish, 2 boundary, 4 goal).</summary>
@@ -287,6 +289,7 @@ namespace JeepneyRush.Logic
             d.ownedJeepneys.RemoveAll(id => !JeepneyCatalog.Exists(id));
             foreach (var j in JeepneyCatalog.All)
                 if (j.Price == 0 && !d.ownedJeepneys.Contains(j.Id)) d.ownedJeepneys.Add(j.Id);
+            JeepneyPass.Normalize(d); // premium e-jeepneys: No Ads or enough ads watched
             if (!JeepneyCatalog.Exists(d.selectedJeepney) || !d.ownedJeepneys.Contains(d.selectedJeepney)) d.selectedJeepney = JeepneyCatalog.DefaultId;
 
             d.upgradeLevels = Sized(d.upgradeLevels, Upgrades.All.Length);
@@ -400,7 +403,7 @@ namespace JeepneyRush.Logic
         public static bool BuyJeepneyWithGems(SaveData d, string id)
         {
             var j = JeepneyCatalog.Get(id);
-            if (j.Id != id || j.GemPrice <= 0 || d.Owns(id) || d.gems < j.GemPrice) return false;
+            if (j.Id != id || j.Premium || j.GemPrice <= 0 || d.Owns(id) || d.gems < j.GemPrice) return false;
             d.gems -= j.GemPrice;
             d.ownedJeepneys.Add(id);
             return true;
@@ -417,14 +420,14 @@ namespace JeepneyRush.Logic
             d.coins += p.Coins;
             d.gems += p.Gems;
             foreach (var j in p.Jeepneys) if (JeepneyCatalog.Exists(j) && !d.Owns(j)) d.ownedJeepneys.Add(j);
-            if (p.AdFree) d.adFree = true;
+            if (p.AdFree) { d.adFree = true; JeepneyPass.Sync(d); } // No Ads unlocks the premium e-jeepneys
             if (p.Kind == ProductKind.NonConsumable) d.ownedProducts.Add(p.Id);
         }
 
         public static bool BuyJeepney(SaveData d, string id)
         {
             var j = JeepneyCatalog.Get(id);
-            if (j.Id != id || j.EventOnly || d.Owns(id) || d.coins < j.Price) return false; // event jeepneys are never sold
+            if (j.Id != id || j.EventOnly || j.Premium || d.Owns(id) || d.coins < j.Price) return false; // event and premium jeepneys are never sold
             d.coins -= j.Price;
             d.ownedJeepneys.Add(id);
             return true;

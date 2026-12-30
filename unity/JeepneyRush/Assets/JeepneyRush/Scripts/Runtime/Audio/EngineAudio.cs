@@ -21,6 +21,9 @@ namespace JeepneyRush
         public const float RecordedRpm = 1515f;
         private AudioSource _src;
         private DieselEngineSynth _synth;
+        /// <summary>E-jeepneys: electric motor whine instead of the diesel.</summary>
+        private ElectricMotorSynth _motor;
+        private volatile bool _electric;
         private readonly JeepneyDrivetrain _drive = new JeepneyDrivetrain();
         private float[] _mono = new float[16384];
         private AudioClip _recorded;
@@ -55,13 +58,14 @@ namespace JeepneyRush
             RecordedStart = Resources.Load<AudioClip>("Audio/jeepney_start");
             int rate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000;
             _synth = new DieselEngineSynth(rate);
+            _motor = new ElectricMotorSynth(rate);
             // a silent looping clip keeps the source (and OnAudioFilterRead) running for the synthesiser
             _carrier = AudioClip.Create("EngineCarrier", rate, 1, rate, false);
             SetMode(_recorded != null ? EngineSound.Recorded : EngineSound.Synth);
         }
 
         /// <summary>
-        /// Classic jeepneys: the recording; modern PUVs: the synthesised diesel; E-Jeepney: silent.
+        /// Classic jeepneys: the recording; modern PUVs: the synthesised diesel; e-jeepneys: the electric motor.
         /// Without the recording in Resources the classic ones fall back to the synthesiser.
         /// </summary>
         public void SetMode(EngineSound mode)
@@ -69,7 +73,8 @@ namespace JeepneyRush
             if (mode == EngineSound.Recorded && _recorded == null) mode = EngineSound.Synth;
             bool wasPlaying = _src.isPlaying;
             Mode = mode;
-            _synthOn = mode == EngineSound.Synth;
+            _electric = mode == EngineSound.Electric;
+            _synthOn = mode == EngineSound.Synth || mode == EngineSound.Electric;
             var clip = mode == EngineSound.Recorded ? _recorded : _carrier;
             if (_src.clip != clip)
             {
@@ -78,7 +83,7 @@ namespace JeepneyRush
                 if (wasPlaying && _running) _src.Play();
             }
             _src.pitch = 1f;
-            _src.volume = mode == EngineSound.Synth ? 1f : 0f;
+            _src.volume = _synthOn ? 1f : 0f;
         }
 
         /// <summary>The recorded pull-away / rev / brake belong to the recorded (classic) engine only.</summary>
@@ -93,6 +98,7 @@ namespace JeepneyRush
             if (on)
             {
                 _drive.Reset();
+                _motor?.Reset();
                 if (!_src.isPlaying) _src.Play();
             }
             else if (Mode == EngineSound.Recorded) _src.Stop();
@@ -108,6 +114,7 @@ namespace JeepneyRush
             {
                 _src.Pause();
                 _duckT = 0f;
+                _motor?.CancelSurge(); // no surge left to finish when the game comes back
             }
             else
             {
@@ -117,6 +124,12 @@ namespace JeepneyRush
             }
         }
         public void Mute(bool mute) => _src.mute = mute;
+
+        /// <summary>E-jeepney GAS tap: a short rise of the motor whine (the electric "rev").</summary>
+        public void Surge()
+        {
+            if (_electric && _running && !_paused) _motor.Surge();
+        }
 
         /// <summary>Called every frame with the jeepney's state.</summary>
         /// <summary>0..1: how hard the engine is working up a hill (Baguio climbs).</summary>
@@ -136,6 +149,15 @@ namespace JeepneyRush
                 _rpm *= 1f - 0.14f * Load;
             }
             _volume = Mode == EngineSound.Silent ? 0f : Volume * (0.7f + 0.3f * _drive.Throttle);
+            if (_electric)
+            {
+                // no gears: the whine follows road speed; GAS pulls harder, BRAKE while moving regenerates
+                float v = Mathf.Abs(speed);
+                _motor.TargetSpeed = ElectricMotorSynth.SpeedFraction(speed);
+                _motor.TargetLoad = Mathf.Clamp01((gas ? (accelerating ? 1f : 0.55f) : 0.08f) + 0.5f * Load);
+                _motor.TargetRegen = brake && v > 1f ? 1f : 0f;
+                _volume = Volume * (0.8f + 0.2f * _motor.TargetLoad);
+            }
             if (Mode == EngineSound.Recorded)
             {
                 _src.pitch = SoundBank.RecordedEnginePitch(_drive.Rpm);
@@ -152,9 +174,13 @@ namespace JeepneyRush
             if (_paused) { System.Array.Clear(data, 0, data.Length); _gain = 0f; return; } // fades back in on resume
             int frames = data.Length / channels;
             if (frames > _mono.Length) return; // never allocate on the audio thread
-            _synth.TargetRpm = _rpm;
-            _synth.TargetThrottle = _throttle;
-            _synth.Render(_mono, 0, frames);
+            if (_electric) _motor.Render(_mono, 0, frames);
+            else
+            {
+                _synth.TargetRpm = _rpm;
+                _synth.TargetThrottle = _throttle;
+                _synth.Render(_mono, 0, frames);
+            }
             float target = _running ? _volume : 0f;
             for (int i = 0; i < frames; i++)
             {

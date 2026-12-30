@@ -104,7 +104,8 @@ namespace JeepneyRush.Tests
             Assert.AreEqual(JeepneyRush.Logic.EngineSound.Recorded, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get("cogeo")), "patok: the recordings");
             foreach (var id in new[] { "modern", "aircon", "minibus", "airport", "nightowl", "sarao" })
                 Assert.AreEqual(JeepneyRush.Logic.EngineSound.Synth, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get(id)), id + ": the original sounds");
-            Assert.AreEqual(JeepneyRush.Logic.EngineSound.Silent, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get("ejeep")), "electric: silent");
+            foreach (var id in new[] { "ejeep", "eloop", "edilaw", "ekalikasan", "ebus", "ebarangay", "eheritage" })
+                Assert.AreEqual(JeepneyRush.Logic.EngineSound.Electric, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get(id)), id + ": the electric motor");
         }
     }
 }

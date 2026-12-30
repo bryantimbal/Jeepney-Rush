@@ -44,6 +44,13 @@ namespace JeepneyRush
         private Transform _wheelT, _needleT, _rosaryT;
         private readonly System.Collections.Generic.List<(Renderer r, Material[] mats)> _glassSwap = new System.Collections.Generic.List<(Renderer, Material[])>();
         private float _gaugeKmh, _gaugeShown;
+        // digital dashboards (e-jeepneys, modern PUVs): what each slot material shows now
+        private DashKind _dashKind = DashKind.Needle;
+        private DashReadout _dash;
+        private readonly System.Collections.Generic.List<DashCluster.Cell> _dashCells = new System.Collections.Generic.List<DashCluster.Cell>();
+        private readonly System.Collections.Generic.Dictionary<string, (float u, float v, string tint)> _dashShown = new System.Collections.Generic.Dictionary<string, (float, float, string)>();
+        private readonly Logic.Audio.JeepneyDrivetrain _dashDrive = new Logic.Audio.JeepneyDrivetrain();
+        private float _dashT, _dashKw, _dashLastSpeed;
         // rain on the windshield + wipers (driver view)
         private Transform _wiperL, _wiperR;
         private float _wet, _wipePhase, _dropSlide, _lastAngle;
@@ -153,6 +160,24 @@ namespace JeepneyRush
             gauge.localPosition = new Vector3(gp.X, gp.Y, gp.Z);
             gauge.localRotation = Quaternion.Euler(CockpitBuilder.GaugeTiltDeg, 0, 0);
             _needleT = ModelLibrary.Instantiate(ModelLibrary.Get("dash_needle", CockpitBuilder.GaugeNeedle), "Needle", gauge, castShadows: false).transform;
+            // e-jeepneys and modern PUVs: a digital cluster and an info screen instead of the round gauge
+            var dashKind = _dashKind = DashCluster.For(livery);
+            _dashShown.Clear();
+            _dashDrive.Reset();
+            _dashKw = 0f;
+            if (dashKind != DashKind.Needle)
+            {
+                gauge.gameObject.SetActive(false);
+                var cp = _layout.ClusterPos;
+                var cluster = ModelLibrary.Instantiate(ModelLibrary.Get("dash_cluster_" + dashKind, () => CockpitBuilder.DigitalCluster(dashKind)), "DashCluster", _cockpit.transform, castShadows: false).transform;
+                cluster.localPosition = new Vector3(cp.X, cp.Y, cp.Z);
+                cluster.localRotation = Quaternion.Euler(CockpitBuilder.ClusterTiltDeg, 0, 0);
+                var sp = _layout.ScreenPos;
+                var screen = ModelLibrary.Instantiate(ModelLibrary.Get("dash_screen_" + dashKind, () => CockpitBuilder.CentreScreen(dashKind)), "DashScreen", _cockpit.transform, castShadows: false).transform;
+                screen.localPosition = new Vector3(sp.X, sp.Y, sp.Z);
+                screen.localRotation = Quaternion.Euler(CockpitBuilder.ScreenTiltDeg, CockpitBuilder.ScreenYawDeg, 0);
+                _dashT = 0f;
+            }
             _rainGlass = ModelLibrary.Instantiate(ModelLibrary.Get("windshield_drops_" + (_layout.Modern ? "modern" : "classic"), () => CockpitBuilder.WindshieldDrops(livery)), "WindshieldRain", _cockpit.transform, castShadows: false);
             _wiperL = AddWiper(true);
             _wiperR = AddWiper(false);
@@ -265,6 +290,35 @@ namespace JeepneyRush
         /// <summary>Speed for the dashboard speedometer (km/h).</summary>
         public void SetGauge(float kmh) => _gaugeKmh = kmh;
 
+        /// <summary>Digital dashboards: everything the cluster and the info screen show (set every frame).</summary>
+        public void SetDash(DashReadout r) => _dash = r;
+
+        /// <summary>Digital cluster: power / rpm follow the pedals; the digits refresh ten times a second.</summary>
+        private void UpdateDash(float dt)
+        {
+            float speed = Mathf.Abs(_dash.Speed);
+            bool accelerating = speed > _dashLastSpeed + 0.02f;
+            _dashLastSpeed = speed;
+            _dashDrive.Tick(dt, speed, GasHeld, Braking, accelerating);
+            float kw = DashCluster.PowerKw(speed, GasHeld, Braking, accelerating);
+            _dashKw = Mathf.Lerp(_dashKw, kw, 1f - Mathf.Exp(-dt * 6f));
+            if ((_dashT -= dt) > 0f) return;
+            _dashT = 0.1f;
+            var r = _dash;
+            r.PowerKw = _dashKw;
+            r.Rpm = _dashDrive.Rpm;
+            r.Gear = _dashDrive.Gear;
+            r.Parked = speed < 0.05f && !GasHeld;
+            DashCluster.Compute(_dashKind, r, _dashCells);
+            foreach (var c in _dashCells)
+            {
+                if (_dashShown.TryGetValue(c.Key, out var was) && was.u == c.U && was.v == c.V && was.tint == c.Tint) continue;
+                if (!_dashShown.TryGetValue(c.Key, out was) || was.u != c.U || was.v != c.V) MaterialLibrary.SetOffset(c.Key, new Vector2(c.U, c.V));
+                if ((was.tint != c.Tint || !_dashShown.ContainsKey(c.Key)) && ColorUtility.TryParseHtmlString(c.Tint, out var col)) MaterialLibrary.SetTint(c.Key, col);
+                _dashShown[c.Key] = (c.U, c.V, c.Tint);
+            }
+        }
+
         private void UpdateCockpit(float dt)
         {
             if (!DriverView || _cockpit == null) return;
@@ -278,6 +332,7 @@ namespace JeepneyRush
             float wobble = _gaugeShown > 2f ? Mathf.Sin(_time * 23f) * 0.9f + Mathf.Sin(_time * 7.3f) * 0.6f : 0f;
             // NeedleAngle is clockwise-positive (as on the HUD); the 3D needle needs the opposite sign
             _needleT.localRotation = Quaternion.Euler(0, 0, -Logic.Speedometer.NeedleAngle(_gaugeShown + wobble));
+            if (_dashKind != DashKind.Needle) UpdateDash(dt);
             // rosary swings with turns, braking and bumps
             float swayZ = Mathf.Clamp(Lanes.VelocityX * 3.5f, -25f, 25f) + Mathf.Sin(_time * 2.1f) * 3f;
             float swayX = Mathf.Clamp(_pitch * 4f + _bumpV * 20f, -30f, 30f);
