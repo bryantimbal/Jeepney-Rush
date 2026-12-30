@@ -63,7 +63,7 @@ namespace JeepneyRush
             scroll.Add(_shopList);
             card.Add(scroll);
             card.Add(UiKit.Button("RESTORE PURCHASES", () => Services.Store.Restore(ok => { Toast(ok ? "Purchases restored from your account." : "Sign in to the account you bought with (ACCOUNT)."); RefreshShop(); }), Color.white, UiKit.Ink, 34, 96));
-            card.Add(UiKit.Button("BACK", CloseModal, Color.white, UiKit.Ink, 46, 120));
+            card.Add(UiKit.Button("BACK", CloseModal, Color.white, UiKit.Ink, 46, 120)); // (CloseModal refreshes the garage underneath)
         }
 
         private bool _shopHooked;
@@ -162,7 +162,8 @@ namespace JeepneyRush
             _garageTrial = UiKit.Button("TRY 1 RUN · AD", GarageTrial, Color.white, UiKit.Ink, 32, 100);
             _garageTrial.style.flexGrow = 1;
             // premium e-jeepneys: No Ads unlocks every one of them (the ads count on the main button)
-            _garageNoAds = UiKit.Button("NO ADS · UNLOCK ALL", () => { CloseModal(); Services.Game.Menu?.SetGarageMode(false); OpenShop(); }, UiKit.Hex("#C8102E"), Color.white, 30, 100);
+            // the shop opens on top of the garage: BACK (or a purchase) returns to the same jeepney
+            _garageNoAds = UiKit.Button("NO ADS · UNLOCK ALL", OpenShop, UiKit.Hex("#C8102E"), Color.white, 30, 100);
             _garageNoAds.style.flexGrow = 1;
             _garageNoAds.style.marginRight = 10;
             row.Add(_garageGems);

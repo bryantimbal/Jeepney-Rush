@@ -579,7 +579,18 @@ namespace JeepneyRush
         private void CloseModal()
         {
             if (_modals.Count == 0) return;
-            Show(_modals.Pop(), false);
+            var closed = _modals.Pop();
+            Show(closed, false);
+            // back to the garage (e.g. from the shop): show what a purchase changed (No Ads unlocks the e-jeepneys)
+            if (_modals.Count > 0 && _modals.Peek() == _garage) RefreshGarage();
+            // never leave the home screen empty: the last modal closed with the menu hidden brings the menu back
+            // (closing the garage itself is handled by its BACK / Android back, which do the same)
+            else if (_modals.Count == 0 && closed != _garage && Services.Game != null && Services.Game.State == GameState.MainMenu && _menu.style.display == DisplayStyle.None)
+            {
+                Services.Game.Menu?.SetGarageMode(false);
+                Services.Game.Menu?.ShowLivery(Services.Save.Data.selectedJeepney);
+                ShowMainMenu();
+            }
         }
 
         /// <summary>Android back: close the top modal. Returns true if handled.</summary>

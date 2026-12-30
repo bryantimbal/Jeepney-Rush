@@ -155,6 +155,7 @@ namespace JeepneyRush
                     pip.style.height = 26;
                     pip.style.marginRight = 6;
                     pip.style.backgroundColor = i < value ? UiKit.Yellow : UiKit.Hex("#E2DBC6");
+                    if (i < value) pip.AddToClassList(KeepColours); // the dark theme would turn the filled (yellow) pips dark too; empty ones may go dark
                     UiKit.Border(pip.style, 3, UiKit.Ink, 9);
                     row.Add(pip);
                 }

@@ -115,6 +115,7 @@ namespace JeepneyRush
         public void ShowLivery(string id, JeepneyLook look = null)
         {
             look ??= Customization.Effective(Services.Save.Data, id);
+            if (_fx != null) _fx.SmokeFactor = Logic.JeepneyPerks.Smoke(Logic.JeepneyCatalog.Get(id)); // e-jeepneys leave no smoke here either
             string key = id + "#" + look.ModelKey;
             if (_livery == key) return;
             bool sameJeepney = _livery != null && _livery.StartsWith(id + "#");
