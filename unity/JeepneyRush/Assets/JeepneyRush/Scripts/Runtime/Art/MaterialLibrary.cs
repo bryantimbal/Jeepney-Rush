@@ -242,7 +242,20 @@ namespace JeepneyRush
         public static void SetTexture(string key, string texture)
         {
             var m = ForKey(key);
-            if (m != null) SetTex(m, LoadTexture(texture));
+            if (m == null) return;
+            SetTex(m, LoadTexture(texture));
+            m.mainTextureScale = Vector2.one; // (a live mirror picture may have flipped it)
+            m.mainTextureOffset = Vector2.zero;
+        }
+
+        /// <summary>Puts a live picture (render texture) on a cached material, optionally flipped left-right (a mirror).</summary>
+        public static void SetTexture(string key, Texture texture, bool flipX)
+        {
+            var m = ForKey(key);
+            if (m == null) return;
+            SetTex(m, texture);
+            m.mainTextureScale = new Vector2(flipX ? -1f : 1f, 1f);
+            m.mainTextureOffset = new Vector2(flipX ? 1f : 0f, 0f);
         }
 
         private static void SetAlpha(string key, Color c)

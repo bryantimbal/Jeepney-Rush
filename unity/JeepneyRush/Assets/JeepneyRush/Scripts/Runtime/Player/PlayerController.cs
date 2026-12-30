@@ -61,6 +61,9 @@ namespace JeepneyRush
         public bool DriverView { get; private set; }
         private CockpitLayout _layout;
         private int _mirrorRiders = -1;
+        // live rear-view mirror (Medium/High graphics): the full body is drawn for its camera only
+        private RearMirror _mirror;
+        private int _bodyLayer = -1;
         /// <summary>The driver's eye for this jeepney (body coordinates) – the camera sits here in driver view.</summary>
         public Vector3 DriverEye => new Vector3(_layout.Eye.X, _layout.Eye.Y, _layout.Eye.Z);
         private Light _headlight;
@@ -186,7 +189,35 @@ namespace JeepneyRush
             _rosaryT.localPosition = new Vector3(mp.X - 0.05f, mp.Y - 0.035f, mp.Z - 0.01f);
             // remember the windshield materials so the glass can turn see-through from inside
             foreach (var r in _bodyModel.GetComponentsInChildren<Renderer>()) _glassSwap.Add((r, r.sharedMaterials));
+            // live mirror: a camera at the mirror glass (it lives in the cockpit, so it is off outside driver view)
+            var mirrorGo = new GameObject("RearMirrorCamera");
+            mirrorGo.transform.SetParent(_cockpit.transform, false);
+            _mirror = mirrorGo.AddComponent<RearMirror>();
+            _mirror.Place(new Vector3(mp.X, mp.Y, mp.Z));
+            // the cockpit (cab shell, dash, the mirror glass itself) is for the driver's eyes only
+            SetLayer(_cockpit, MirrorView.CockpitLayer);
+            _bodyLayer = -1;
             ApplyDriverView();
+        }
+
+        private static void SetLayer(GameObject go, int layer)
+        {
+            go.layer = layer;
+            foreach (Transform t in go.transform) SetLayer(t.gameObject, layer);
+        }
+
+        /// <summary>
+        /// The full body: shown outside driver view; in driver view it is drawn only by the live mirror's
+        /// camera (the riders' cabin and the rear doorway), or hidden when the mirror is the painted one.
+        /// </summary>
+        private void SyncBody()
+        {
+            if (_bodyModel == null) return;
+            bool forMirror = DriverView && _mirror != null && _mirror.Live;
+            bool visible = !DriverView || forMirror;
+            if (_bodyModel.activeSelf != visible) _bodyModel.SetActive(visible);
+            int layer = forMirror ? MirrorView.MirrorOnlyLayer : 0;
+            if (visible && layer != _bodyLayer) { SetLayer(_bodyModel, layer); _bodyLayer = layer; }
         }
 
         private Transform AddWiper(bool left)
@@ -266,7 +297,7 @@ namespace JeepneyRush
         private void ApplyDriverView()
         {
             if (_cockpit != null && _cockpit.activeSelf != DriverView) _cockpit.SetActive(DriverView);
-            if (_bodyModel != null && _bodyModel.activeSelf == DriverView) _bodyModel.SetActive(!DriverView); // the full body would crowd the view
+            SyncBody(); // the full body would crowd the driver's view: only the live mirror sees it
             var clear = MaterialLibrary.ForKey("glass_clear");
             foreach (var (r, mats) in _glassSwap)
             {
@@ -282,6 +313,7 @@ namespace JeepneyRush
         public void SetMirrorRiders(int n)
         {
             n = Mathf.Clamp(n, 0, 10);
+            if (_mirror != null && _mirror.Live) { _mirrorRiders = -1; return; } // the live mirror shows the real riders
             if (n == _mirrorRiders || !DriverView) return;
             _mirrorRiders = n;
             MaterialLibrary.SetTexture("utex:mirror_view_0", "mirror_view_" + n);
@@ -639,8 +671,7 @@ namespace JeepneyRush
                 bool front = wp[i].Z > 0f;
                 w.localRotation = turn * Quaternion.Euler(0, front ? steerDeg : 0f, 0) * Quaternion.Euler(_wheelSpin, 0, 0);
             }
-            bool visible = !DriverView; // in the driver's seat the body is replaced by the cab shell
-            if (_bodyModel.activeSelf != visible) _bodyModel.SetActive(visible);
+            SyncBody(); // in the driver's seat the body is replaced by the cab shell (the live mirror still sees it)
             // invulnerability blink: mostly visible, short off-beats at 5 Hz (no strobe look). The WHOLE
             // jeepney blinks (body, wheels, driver, riders, lamps); hiding only the body left the
             // wheels and the driver floating on the road during each off-beat.

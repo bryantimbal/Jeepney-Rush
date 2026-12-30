@@ -30,6 +30,8 @@ namespace JeepneyRush.Logic.Geometry
         public const float BeltY = 1.45f;   // top of the painted lower body
         public const float SillY = 0.58f;   // bottom of the body
         public const float RoofY = 2.18f;
+        /// <summary>Top of the seat-back partition behind the driver (open above it, up to a header strip).</summary>
+        public const float PartitionTopY = 1.42f;
 
         /// <summary>Seat positions (local) for visible passengers, in boarding order.</summary>
         public static readonly V3[] Seats =
@@ -190,7 +192,11 @@ namespace JeepneyRush.Logic.Geometry
             foreach (float sx in new[] { -1f, 1f })
                 b.Box("paint", Interior, 0.04f, BeltY - SillY, bodyLen - 0.05f, sx * 0.955f, (BeltY + SillY) / 2, bodyMidZ);
             b.Box("paint", "#E8E1D0", 1.9f, 0.04f, bodyLen - 0.05f, 0, RoofY - 0.02f, bodyMidZ);
-            b.Box("paint", Interior, 1.9f, RoofY - SillY, 0.05f, 0, (RoofY + SillY) / 2, BodyFrontZ - 0.03f);
+            // partition behind the driver: the seat back below, a header strip above, OPEN in between so
+            // the rear-view mirror really shows the riders and the road through the rear doorway
+            b.Box("paint", Interior, 1.9f, PartitionTopY - SillY, 0.05f, 0, (PartitionTopY + SillY) / 2, BodyFrontZ - 0.03f);
+            b.Box("paint", Interior, 1.9f, 0.1f, 0.05f, 0, RoofY - 0.05f, BodyFrontZ - 0.03f);
+            b.Box("chrome", C, 1.9f, 0.03f, 0.06f, 0, PartitionTopY, BodyFrontZ - 0.03f); // grab bar along its top
             for (int i = 0; i < 3; i++) b.Box("glow", "#FFF1C1", 0.5f, 0.03f, 0.12f, 0, RoofY - 0.05f, BodyFrontZ - 0.6f - i * 1.2f);
             // overhead grab rails over each bench
             foreach (float sx in new[] { -1f, 1f }) b.CylinderZ("chrome", C, 0.02f, bodyLen - 0.3f, 6, sx * 0.55f, RoofY - 0.18f, bodyMidZ);
@@ -221,6 +227,14 @@ namespace JeepneyRush.Logic.Geometry
             RearQuad(-1.0f, -dx, SillY, RoofY);
             RearQuad(dx, 1.0f, SillY, RoofY);
             RearQuad(-dx, dx, dy, RoofY);
+            // the same panels seen from inside (the art faces outward only, so from the cabin they were see-through)
+            void InnerRear(float x0, float x1, float y0, float y1)
+            {
+                b.QuadColor("paint", Interior, new V3(x0, y0, BodyRearZ + 0.015f), new V3(x1, y0, BodyRearZ + 0.015f), new V3(x1, y1, BodyRearZ + 0.015f), new V3(x0, y1, BodyRearZ + 0.015f), new V3(0, 0, 1));
+            }
+            InnerRear(-1.0f, -dx, SillY, RoofY);
+            InnerRear(dx, 1.0f, SillY, RoofY);
+            InnerRear(-dx, dx, dy, RoofY);
             if (L.RearStickerTexture != null)
             {
                 // sticker on the left rear panel (see-through corners; seen from behind: u grows with x)
@@ -637,12 +651,16 @@ namespace JeepneyRush.Logic.Geometry
             foreach (float cx in new[] { -0.5f, 0.5f })
                 b.Box("paint", "#E9E4D4", 0.025f, 0.025f, BodyFrontZ - BodyRearZ - 0.3f, cx, RoofY - 0.16f, (BodyFrontZ + BodyRearZ) / 2);
             b.Box("paint", "#E9E4D4", 1.0f, 0.025f, 0.025f, 0, RoofY - 0.16f, BodyFrontZ - 0.15f);
-            b.Sphere("gold", "#FFC93C", 0.09f, -0.35f, RoofY - 0.24f, BodyFrontZ - 0.1f, 8);   // the bell by the driver
-            b.Box("gold", "#FFC93C", 0.03f, 0.08f, 0.03f, -0.35f, RoofY - 0.12f, BodyFrontZ - 0.1f);
+            b.Sphere("gold", "#FFC93C", 0.09f, -0.8f, RoofY - 0.24f, BodyFrontZ - 0.1f, 8);   // the bell above the driver's window (the rear-view mirror looks past it)
+            b.Box("gold", "#FFC93C", 0.03f, 0.08f, 0.03f, -0.8f, RoofY - 0.12f, BodyFrontZ - 0.1f);
             // "HILA KUNG BABABA" sign hanging from the ceiling, facing the rear doorway (riders and the chase camera)
             float sz = -1.6f, sy = RoofY - 0.36f, hw = 0.7f, hh = 0.175f;
             b.Box("paint", "#111114", hw * 2 + 0.06f, hh * 2 + 0.06f, 0.03f, 0, sy, sz + 0.03f);
             b.Quad("utex:hila_sign", new V3(-hw, sy - hh, sz), new V3(hw, sy - hh, sz), new V3(hw, sy + hh, sz), new V3(-hw, sy + hh, sz), new V3(0, 0, -1),
+                new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
+            // printed on both sides: the driver sees it in the rear-view mirror too
+            float bz = sz + 0.06f;
+            b.Quad("utex:hila_sign", new V3(hw, sy - hh, bz), new V3(-hw, sy - hh, bz), new V3(-hw, sy + hh, bz), new V3(hw, sy + hh, bz), new V3(0, 0, 1),
                 new V2(0, 0), new V2(1, 0), new V2(1, 1), new V2(0, 1));
             foreach (float hx in new[] { -0.6f, 0.6f }) b.Box("paint", "#333333", 0.015f, RoofY - (sy + hh), 0.015f, hx, (RoofY + sy + hh) / 2, sz + 0.03f);
             // and over the top of the rear doorway, under the rear slogan, where boarding riders see it
