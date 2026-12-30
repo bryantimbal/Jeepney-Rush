@@ -92,7 +92,7 @@ namespace JeepneyRush
                 case OnlineState.Connecting: _onlineChip.text = "CONNECTING…"; _onlineChip.style.color = UiKit.Yellow; break;
                 case OnlineState.Online: _onlineChip.text = $"ONLINE · {name}{(o.IsGuest ? " (guest)" : "")}"; _onlineChip.style.color = UiKit.Hex("#3EE07A"); break;
                 case OnlineState.Offline: _onlineChip.text = o.QueuedRuns > 0 ? $"OFFLINE · {o.QueuedRuns} run(s) waiting to upload" : "OFFLINE · will reconnect"; _onlineChip.style.color = UiKit.Hex("#FF9F43"); break;
-                default: _onlineChip.text = "SIGNED OUT · tap ACCOUNT"; _onlineChip.style.color = UiKit.Hex("#FF9F43"); break;
+                default: _onlineChip.text = o.QueuedRuns > 0 ? $"SIGNED OUT · sign in to upload {o.QueuedRuns} run(s)" : "SIGNED OUT · tap ACCOUNT"; _onlineChip.style.color = UiKit.Hex("#FF9F43"); break;
             }
         }
 

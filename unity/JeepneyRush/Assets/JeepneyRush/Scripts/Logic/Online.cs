@@ -334,23 +334,92 @@ namespace JeepneyRush.Logic
         public const int MaxCoins = 20000, MaxXp = 200000, MaxScore = 2000000;
     }
 
-    /// <summary>Runs waiting to be uploaded (played offline or while the server was unreachable).</summary>
+    /// <summary>
+    /// Runs waiting to be uploaded (played offline, while the server was unreachable, or while the
+    /// account's login had expired). Saved on disk after every change, so a closed app keeps them.
+    /// The server credits each run id once, so sending a run twice never pays twice.
+    /// </summary>
     [Serializable]
     public class OfflineQueue
     {
-        public const int Limit = 50;
+        /// <summary>A week of heavy offline play (≈ 25 runs a day) still fits.</summary>
+        public const int Limit = 200;
+        /// <summary>A run the server keeps refusing with an error (not a network problem) is given up after this many tries.</summary>
+        public const int MaxErrors = 8;
         public List<RunReport> runs = new List<RunReport>();
+        /// <summary>The account these runs belong to ("" = not known yet: a queue from an older version, or no account).</summary>
+        public string owner = "";
+        /// <summary>One entry per failed try (run ids), so a bad run can't block the ones behind it.</summary>
+        public List<string> errors = new List<string>();
 
         public void Add(RunReport r)
         {
-            if (r == null) return;
+            if (r == null || string.IsNullOrEmpty(r.run_id)) return;
             runs.RemoveAll(x => x.run_id == r.run_id);
             runs.Add(r);
-            while (runs.Count > Limit) runs.RemoveAt(0); // oldest first
+            while (runs.Count > Limit) Remove(runs[0].run_id); // oldest first
         }
 
-        public void Remove(string runId) => runs.RemoveAll(x => x.run_id == runId);
+        public void Remove(string runId)
+        {
+            runs.RemoveAll(x => x.run_id == runId);
+            errors?.RemoveAll(x => x == runId);
+        }
+
         public int Count => runs.Count;
+
+        /// <summary>Whether these runs may be sent for this account.</summary>
+        public bool BelongsTo(string userId) => !string.IsNullOrEmpty(userId) && (string.IsNullOrEmpty(owner) || owner == userId);
+
+        /// <summary>
+        /// The server answered a run with an error (not "offline"): the run moves to the back so the
+        /// others still upload. Returns true when it has failed <see cref="MaxErrors"/> times and was dropped.
+        /// </summary>
+        public bool Failed(string runId)
+        {
+            errors ??= new List<string>();
+            errors.Add(runId);
+            int n = 0; foreach (var e in errors) if (e == runId) n++;
+            int i = runs.FindIndex(x => x.run_id == runId);
+            if (i < 0) return false;
+            var r = runs[i];
+            runs.RemoveAt(i);
+            if (n >= MaxErrors) { errors.RemoveAll(x => x == runId); return true; }
+            runs.Add(r);
+            return false;
+        }
+
+        /// <summary>Cleans a queue read from disk (older files have no owner / error list).</summary>
+        public static OfflineQueue Clean(OfflineQueue q)
+        {
+            q ??= new OfflineQueue();
+            q.runs ??= new List<RunReport>();
+            q.runs.RemoveAll(r => r == null || string.IsNullOrEmpty(r.run_id));
+            q.owner ??= "";
+            q.errors ??= new List<string>();
+            q.errors.RemoveAll(e => !q.runs.Exists(r => r.run_id == e));
+            while (q.runs.Count > Limit) q.runs.RemoveAt(0);
+            return q;
+        }
+
+        /// <summary>
+        /// Network trouble (try again later, keep everything) vs. an answer from the server about this
+        /// run. "offline", timeouts, rate limits, server errors and an expired login are temporary.
+        /// </summary>
+        public static bool Temporary(string err)
+        {
+            if (string.IsNullOrEmpty(err)) return false;
+            string e = err.ToLowerInvariant();
+            if (e == "offline" || e.Contains("timeout") || e.Contains("timed out") || e.Contains("jwt") || e.Contains("token")
+                || e.Contains("unauthorized") || e.Contains("rate limit") || e.Contains("too many") || e.Contains("unavailable")
+                || e.Contains("connection") || e.Contains("statement timeout") || e.Contains("could not") || e.Contains("bad_snapshot")) return true;
+            if (e.StartsWith("http "))
+            {
+                int.TryParse(e.Substring(5), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int code);
+                return code == 0 || code == 401 || code == 403 || code == 408 || code == 429 || code >= 500;
+            }
+            return false;
+        }
     }
 
     /// <summary>Player-facing validation of names and friend codes (the server re-checks).</summary>

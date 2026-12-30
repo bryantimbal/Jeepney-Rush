@@ -2460,7 +2460,7 @@ namespace JeepneyRush
             TrialJeepney = null; // trials last one run
             Services.Ads?.RunEnded();
             // Phase 3: upload the run (queued on disk if offline; the server re-checks and credits it)
-            if (Services.Online != null && Services.Online.SignedIn)
+            if (Services.Online != null && Services.Online.CanQueueRuns)
                 Services.Online.SubmitRun(report);
             var d = Services.Save.Data;
             var result = new RunResult

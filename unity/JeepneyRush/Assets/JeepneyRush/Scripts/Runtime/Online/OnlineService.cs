@@ -46,14 +46,24 @@ namespace JeepneyRush
             _cfg = OnlineConfig.Active;
             if (!_cfg.Configured) { State = OnlineState.Disabled; return; }
             _client = new SupabaseClient(_cfg);
-            try { if (File.Exists(QueuePath)) _queue = JsonUtility.FromJson<OfflineQueue>(File.ReadAllText(QueuePath)) ?? new OfflineQueue(); }
+            try { if (File.Exists(QueuePath)) _queue = OfflineQueue.Clean(JsonUtility.FromJson<OfflineQueue>(File.ReadAllText(QueuePath))); }
             catch (Exception e) { Debug.LogWarning("[Online] queue unreadable: " + e.Message); _queue = new OfflineQueue(); }
             State = _client.HasSession ? OnlineState.Offline : OnlineState.SignedOut;
         }
 
         private void SaveQueue()
         {
-            try { File.WriteAllText(QueuePath, JsonUtility.ToJson(_queue)); }
+            string json = JsonUtility.ToJson(_queue);
+            // write a temp file and swap it in: a phone switched off mid-write must not lose the queue
+            try
+            {
+                string tmp = QueuePath + ".tmp";
+                File.WriteAllText(tmp, json);
+                if (File.Exists(QueuePath)) File.Replace(tmp, QueuePath, null); else File.Move(tmp, QueuePath);
+                return;
+            }
+            catch (Exception e) { Debug.LogWarning("[Online] queue swap failed, writing directly: " + e.Message); }
+            try { File.WriteAllText(QueuePath, json); }
             catch (Exception e) { Debug.LogWarning("[Online] could not save queue: " + e.Message); }
         }
 
@@ -89,7 +99,7 @@ namespace JeepneyRush
         {
             string err = null;
             yield return _client.CheckPendingEmail(e => err = e);
-            if (err == null) yield return Pull(false);
+            if (err == null) yield return Sync(false);
             done?.Invoke(err == null, Friendly(err));
             Changed?.Invoke();
         }
@@ -147,9 +157,38 @@ namespace JeepneyRush
                 yield return _client.SignInAnonymously(e => err = e);
                 if (err != null) { _connecting = false; SetState(OnlineState.SignedOut, err); yield break; }
             }
-            yield return Pull(true);
+            yield return Sync(true);
             _connecting = false;
-            if (State == OnlineState.Online) StartCoroutine(Flush());
+        }
+
+        /// <summary>
+        /// Uploads the runs played offline FIRST, then downloads the account: the phone's offline coins,
+        /// XP and records stay on screen (they are in the queued runs) instead of dropping back to the
+        /// server's older numbers. A phone that was never linked uploads its progress once (Pull) before
+        /// any run, so nothing is counted twice.
+        /// </summary>
+        private IEnumerator Sync(bool allowImport)
+        {
+            if (!_queue.BelongsTo(_client.UserId) && _queue.Count > 0)
+            {
+                Debug.LogWarning("[Online] queued runs belong to another account: dropped");
+                _queue = new OfflineQueue();
+                SaveQueue();
+            }
+            bool linked = Services.Save.Data.onlineLinked;
+            if (linked && _queue.Count > 0)
+            {
+                yield return FlushNow();
+                if (_queue.Count > 0 && State == OnlineState.Offline) yield break; // still offline: keep the phone's numbers
+            }
+            yield return Pull(allowImport);
+            if (State == OnlineState.Online && _queue.Count > 0) yield return FlushNow();
+        }
+
+        private IEnumerator FlushNow()
+        {
+            while (_flushing) yield return null;
+            yield return Flush();
         }
 
         /// <summary>Downloads the server state; on the first link of this device, uploads its progress once.</summary>
@@ -188,6 +227,7 @@ namespace JeepneyRush
             // switching to a different account while this phone holds progress: keep a backup file
             if (localProgress && !string.IsNullOrEmpty(snap.user_id) && snap.user_id != save.lastUserId) Services.Save.Backup("before-" + snap.user_id.Substring(0, 8));
             Apply(snap);
+            if (_queue.owner != snap.user_id) { _queue.owner = snap.user_id; SaveQueue(); }
             save.onlineLinked = true;
             save.signedOut = false;
             save.lastUserId = snap.user_id;
@@ -212,7 +252,7 @@ namespace JeepneyRush
             string err = null;
             if (_client.HasSession && _client.IsAnonymous) yield return _client.LinkEmail(email, password, e => err = e);
             else yield return _client.SignUp(email, password, e => err = e);
-            if (err == null) yield return Pull(false);
+            if (err == null) yield return Sync(false);
             done?.Invoke(err == null, Friendly(err));
             Changed?.Invoke();
         }
@@ -222,13 +262,12 @@ namespace JeepneyRush
 
         private IEnumerator SignInRoutine(string email, string password, Action<bool, string> done)
         {
-            string previous = _client.UserId;
             string err = null;
             yield return _client.SignIn(email, password, e => err = e);
             if (err == null)
             {
-                if (previous != _client.UserId) { _queue = new OfflineQueue(); SaveQueue(); } // runs belonged to the old account
-                yield return Pull(false);
+                // runs played after the login expired upload to the same account; another account's runs are dropped (in Sync)
+                yield return Sync(false);
             }
             done?.Invoke(err == null, Friendly(err));
             Changed?.Invoke();
@@ -300,37 +339,59 @@ namespace JeepneyRush
         }
 
         // ================================================================== runs
+        /// <summary>
+        /// A finished run can be kept for upload: signed in (online or not), or the account's login
+        /// expired and the player will sign in again (the queue still knows the account).
+        /// </summary>
+        public bool CanQueueRuns => Configured && (SignedIn || !string.IsNullOrEmpty(_queue.owner));
+
         /// <summary>Queues a finished run for upload (kept on disk until the server answers).</summary>
         public void SubmitRun(RunReport report)
         {
-            if (!SignedIn || report == null) return;
+            if (!CanQueueRuns || report == null) return;
             _queue.Add(report);
             SaveQueue();
-            if (!_flushing) StartCoroutine(Flush());
+            Changed?.Invoke();
+            if (SignedIn && !_flushing && !_connecting) StartCoroutine(Flush());
         }
 
         private IEnumerator Flush()
         {
-            if (_flushing || !SignedIn) yield break;
+            if (_flushing || !SignedIn || !_queue.BelongsTo(_client.UserId)) yield break;
             _flushing = true;
-            while (_queue.Count > 0)
+            int tries = _queue.Count; // each run gets one try per flush (a failing one moves to the back)
+            while (_queue.Count > 0 && tries-- > 0)
             {
                 var r = _queue.runs[0];
                 string json = null, err = null;
                 yield return _client.Rpc("jr_submit_run", "{\"p_report\":" + JsonUtility.ToJson(r) + "}", (j, e) => { json = j; err = e; });
-                if (err != null)
+                if (err != null && OfflineQueue.Temporary(err))
                 {
                     // network/server trouble: keep the run and try again later
                     SetState(OnlineState.Offline, err);
                     break;
                 }
+                if (err != null)
+                {
+                    // the server answered with an error for this run: let the others through, retry it later
+                    if (_queue.Failed(r.run_id)) Debug.LogWarning($"[Online] run {r.run_id} gave up after {OfflineQueue.MaxErrors} errors: {err}");
+                    else Debug.LogWarning($"[Online] run {r.run_id} upload error (will retry): {err}");
+                    SaveQueue();
+                    continue;
+                }
+                var res = JsonUtility.FromJson<SubmitResult>(json);
+                if (res == null) { _queue.Failed(r.run_id); SaveQueue(); continue; } // unreadable answer: try again later
                 _queue.Remove(r.run_id);
                 SaveQueue();
-                var res = JsonUtility.FromJson<SubmitResult>(json);
-                if (res != null)
                 {
                     if (!res.accepted && !res.duplicate) Debug.LogWarning($"[Online] run {r.run_id} rejected: {res.reason}");
-                    if (res.snapshot != null) Apply(res.snapshot);
+                    // while more offline runs wait, the phone's own numbers (which already include them) stay;
+                    // the last upload brings the server's totals
+                    if (res.snapshot != null)
+                    {
+                        if (_queue.Count == 0) Apply(res.snapshot);
+                        else if (ServerSync.IsReal(res.snapshot, _client?.UserId)) Snapshot = res.snapshot;
+                    }
                     if (State != OnlineState.Online) SetState(OnlineState.Online);
                     RunSubmitted?.Invoke(res);
                     // the run is on the server now: its ghost can follow
@@ -564,7 +625,7 @@ namespace JeepneyRush
         private IEnumerator RefreshRoutine(Action<bool> done)
         {
             if (!SignedIn) { done?.Invoke(false); yield break; }
-            yield return Pull(false);
+            yield return Sync(false);
             done?.Invoke(State == OnlineState.Online);
         }
 

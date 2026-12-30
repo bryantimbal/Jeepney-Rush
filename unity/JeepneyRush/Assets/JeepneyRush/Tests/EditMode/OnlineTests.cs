@@ -134,6 +134,61 @@ namespace JeepneyRush.Tests
         }
 
         [Test]
+        public void OfflineQueueKeepsRunsForTheirAccountOnly()
+        {
+            var q = new OfflineQueue();
+            Assert.IsTrue(q.BelongsTo("u1"), "a queue from an older version (no owner) is the signed-in account's");
+            Assert.IsFalse(q.BelongsTo(null));
+            q.owner = "u1";
+            Assert.IsTrue(q.BelongsTo("u1"), "login expired, same account signs in again: the runs upload");
+            Assert.IsFalse(q.BelongsTo("u2"), "another account never gets them");
+        }
+
+        [Test]
+        public void ABadRunNeverBlocksTheOthers()
+        {
+            var q = new OfflineQueue();
+            var bad = Legit(500); var good = Legit(600);
+            q.Add(bad); q.Add(good);
+            Assert.IsFalse(q.Failed(bad.run_id), "first error: try again later");
+            Assert.AreEqual(good.run_id, q.runs[0].run_id, "the next run goes first");
+            Assert.AreEqual(2, q.Count);
+            for (int i = 2; i < OfflineQueue.MaxErrors; i++) Assert.IsFalse(q.Failed(bad.run_id));
+            Assert.IsTrue(q.Failed(bad.run_id), "given up after MaxErrors");
+            Assert.AreEqual(1, q.Count);
+            Assert.AreEqual(0, q.errors.Count);
+            q.Remove(good.run_id);
+            Assert.AreEqual(0, q.Count);
+        }
+
+        [Test]
+        public void NetworkTroubleKeepsTheRun()
+        {
+            foreach (var e in new[] { "offline", "http 500", "http 502", "http 503", "http 0", "http 401", "http 429", "JWT expired", "Request timeout", "rate limit reached", "canceling statement due to statement timeout" })
+                Assert.IsTrue(OfflineQueue.Temporary(e), e);
+            foreach (var e in new[] { "http 400", "http 404", "invalid input syntax for type integer", null, "" })
+                Assert.IsFalse(OfflineQueue.Temporary(e), e ?? "null");
+        }
+
+        [Test]
+        public void QueueFromDiskIsCleaned()
+        {
+            // a file from an older version: no owner, no error list, a broken entry
+            var old = new OfflineQueue { owner = null, errors = null };
+            old.runs.Add(Legit(500)); old.runs.Add(new RunReport { run_id = "" }); old.runs.Add(null);
+            var q = OfflineQueue.Clean(old);
+            Assert.AreEqual(1, q.Count);
+            Assert.AreEqual("", q.owner);
+            Assert.IsNotNull(q.errors);
+            Assert.AreEqual(0, OfflineQueue.Clean(null).Count);
+            var r = Legit(500); var full = new OfflineQueue { owner = "u1" }; full.Add(r);
+            full.errors.Add(r.run_id); full.errors.Add("gone");
+            var back = OfflineQueue.Clean(full);
+            Assert.AreEqual("u1", back.owner);
+            CollectionAssert.AreEqual(new[] { r.run_id }, back.errors, "stale error entries dropped");
+        }
+
+        [Test]
         public void NamesAndFriendCodes()
         {
             Assert.AreEqual("Kuya Jun", OnlineText.CleanName("  Kuya Jun!! "));
