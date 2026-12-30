@@ -107,5 +107,21 @@ namespace JeepneyRush.Tests
             foreach (var id in new[] { "ejeep", "eloop", "edilaw", "ekalikasan", "ebus", "ebarangay", "eheritage" })
                 Assert.AreEqual(JeepneyRush.Logic.EngineSound.Electric, JeepneyRush.Logic.JeepneyPerks.EngineSoundFor(JeepneyRush.Logic.JeepneyCatalog.Get(id)), id + ": the electric motor");
         }
+
+        [Test]
+        public void TurnSignalIsTheClassicRelayForEveryJeepney()
+        {
+            var tik = JeepneyRush.Logic.Audio.SoundBank.Make(JeepneyRush.Logic.Audio.Sfx.Blinker);
+            var tak = JeepneyRush.Logic.Audio.SoundBank.Make(JeepneyRush.Logic.Audio.Sfx.BlinkerOff);
+            float Peak(float[] b) { float p = 0; foreach (var x in b) { Assert.IsFalse(float.IsNaN(x)); p = System.Math.Max(p, System.Math.Abs(x)); } return p; }
+            Assert.That(tik.Length, Is.InRange(1000, 4000), "a short click");
+            Assert.Greater(Peak(tik), Peak(tak), "the tik is a little louder than the tak");
+            Assert.LessOrEqual(Peak(tik), 1f);
+            Assert.AreEqual(60f / 85f, JeepneyRush.Logic.Audio.TurnSignal.Period, 1e-4f, "85 blinks a minute");
+            Assert.IsTrue(JeepneyRush.Logic.Audio.TurnSignal.LampOn(0f), "lights at once when the lane change starts");
+            Assert.IsFalse(JeepneyRush.Logic.Audio.TurnSignal.LampOn(JeepneyRush.Logic.Audio.TurnSignal.Period * 0.6f));
+            Assert.IsTrue(JeepneyRush.Logic.Audio.TurnSignal.LampOn(JeepneyRush.Logic.Audio.TurnSignal.Period * 1.1f));
+            Assert.GreaterOrEqual(JeepneyRush.Logic.Audio.TurnSignal.Hold, JeepneyRush.Logic.Audio.TurnSignal.Period / 2f, "at least one full tik-tak per lane change");
+        }
     }
 }

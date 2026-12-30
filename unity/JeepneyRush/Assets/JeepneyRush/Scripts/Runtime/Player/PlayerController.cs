@@ -522,14 +522,14 @@ namespace JeepneyRush
             foreach (var bl in _brakeLights) if (bl != null) bl.SetActive(on);
         }
 
-        /// <summary>Left/right turn signal while changing lanes (and briefly after), ~2.5 blinks per second.</summary>
+        /// <summary>Left/right turn signal while changing lanes (and briefly after): the classic relay, ~85 blinks a minute.</summary>
         private void UpdateSignals(float dt)
         {
             int dir = Lanes.TurnDirection;
             if (dir != 0)
             {
                 if (dir != _signalDir) { _signalDir = dir; _signalT = 0; }
-                _signalHold = 0.45f;
+                _signalHold = Logic.Audio.TurnSignal.Hold;
             }
             else if (_signalHold > 0) _signalHold -= dt;
             else _signalDir = 0;
@@ -537,12 +537,13 @@ namespace JeepneyRush
             if (_signalDir != 0)
             {
                 _signalT += dt;
-                on = (_signalT % 0.4f) < 0.22f;
+                on = Logic.Audio.TurnSignal.LampOn(_signalT);
             }
             if (on != _signalOn)
             {
                 _signalOn = on;
-                if (SignalSound && Services.Audio != null) Services.Audio.Play(Logic.Audio.Sfx.Blinker, on ? 0.35f : 0.25f, on ? 1f : 0.85f);
+                // relay "tik" as the lamp lights, "tak" as it goes out
+                if (SignalSound && Services.Audio != null) Services.Audio.Play(on ? Logic.Audio.Sfx.Blinker : Logic.Audio.Sfx.BlinkerOff, 0.4f); // the tak is mixed 80% of the tik
             }
             for (int i = 0; i < 4; i++)
             {

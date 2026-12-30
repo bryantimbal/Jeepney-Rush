@@ -7,7 +7,9 @@ namespace JeepneyRush.Logic.Audio
         // talyer horns (customization)
         HornToot, HornMusical, HornAir, HornCucaracha, HornJingle,
         // E-Jeepney plugged in at the EV charger
-        Charge }
+        Charge,
+        // turn-signal relay opening ("tak", after the "tik" of Blinker)
+        BlinkerOff }
 
     /// <summary>Recipes for every sound effect plus the looping diesel engine.</summary>
     public static class SoundBank
@@ -167,11 +169,9 @@ namespace JeepneyRush.Logic.Audio
                 case Sfx.Rev:
                     return Rev();
                 case Sfx.Blinker:
-                    // relay "tik" of the turn signal
-                    b = Synth.Buffer(0.05f);
-                    Synth.Noise(b, 0, 0.012f, 0.9f, 3200, 1800, 2f);
-                    Synth.Tone(b, Synth.Wave.Square, 0, 0.02f, 700, 500, 0.4f, 0.001f, 3000);
-                    return Synth.Normalize(b, 0.4f);
+                    return RelayClick(true);
+                case Sfx.BlinkerOff:
+                    return RelayClick(false);
                 case Sfx.Fare:
                     // coins clinking into the driver's hand
                     b = Synth.Buffer(0.4f);
@@ -459,6 +459,31 @@ namespace JeepneyRush.Logic.Audio
         /// from idle to high revs ("brrRRRAAAM") with a throaty exhaust and loose-panel rattle.
         /// Built from individual cylinder firings so it sounds like an engine, not a tone.
         /// </summary>
+        /// <summary>
+        /// Classic turn-signal relay: "tik" when it closes (lamp on), a slightly lower, softer "tak"
+        /// when it opens (lamp off). A sharp contact snap, a short plastic-housing thump and the faint
+        /// ring of the relay spring. Same for every jeepney.
+        /// </summary>
+        public static float[] RelayClick(bool close)
+        {
+            const float dur = 0.06f;
+            var b = Synth.Buffer(dur);
+            float tone = close ? 2600f : 2100f, body = close ? 900f : 700f, bright = close ? 1f : 0.8f, bodyGain = close ? 0.5f : 0.45f, ring = close ? 0.25f : 0.2f;
+            var rng = new Random(close ? 31 : 37);
+            float lp = 0f;
+            for (int i = 0; i < b.Length; i++)
+            {
+                double t = (double)i / Synth.Rate;
+                float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += 0.5f * (n - lp);
+                float snap = (n - lp) * (float)Math.Exp(-t / 0.0015) * bright;                                   // contact snap (high-passed noise)
+                float thump = (float)(Math.Sin(2 * Math.PI * body * t) * Math.Exp(-t / 0.006)) * bodyGain;     // housing
+                float spring = (float)(Math.Sin(2 * Math.PI * tone * t) * Math.Exp(-t / 0.008)) * ring;       // relay spring
+                b[i] = snap + thump + spring;
+            }
+            return Synth.Normalize(b, close ? 0.5f : 0.4f);
+        }
+
         public static float[] Rev()
         {
             const float dur = 1.4f;
@@ -557,5 +582,18 @@ namespace JeepneyRush.Logic.Audio
                 }
             return Synth.Normalize(b, 0.5f);
         }
+    }
+}
+
+namespace JeepneyRush.Logic.Audio
+{
+    /// <summary>Turn-signal timing (lamps and the relay clicks share it).</summary>
+    public static class TurnSignal
+    {
+        /// <summary>One blink: lamp on for half, off for half (85 a minute, like an old jeepney's relay).</summary>
+        public const float Period = 60f / 85f;
+        /// <summary>After a lane change the signal keeps going this long, so at least one full "tik-tak" plays.</summary>
+        public const float Hold = Period;
+        public static bool LampOn(float t) => t >= 0f && (t % Period) < Period / 2f;
     }
 }
