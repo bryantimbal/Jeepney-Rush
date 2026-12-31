@@ -61,6 +61,10 @@ namespace JeepneyRush
         public bool DriverView { get; private set; }
         private CockpitLayout _layout;
         private int _mirrorRiders = -1;
+        // classic jeepneys: the long gear stick (follows the manual gear, or the automatic's shifts)
+        private Transform _stickT;
+        private int _stickGear = int.MinValue;
+        private Vector2 _stickTilt;
         // live rear-view mirror (Medium/High graphics): the full body is drawn for its camera only
         private RearMirror _mirror;
         private int _bodyLayer = -1;
@@ -185,6 +189,14 @@ namespace JeepneyRush
             _wiperL = AddWiper(true);
             _wiperR = AddWiper(false);
             var mp = _layout.MirrorPos;
+            _stickT = null;
+            if (ManualRules.Available(livery))
+            {
+                var sb = CockpitBuilder.StickBase(_layout);
+                _stickT = ModelLibrary.Instantiate(ModelLibrary.Get("gear_stick", CockpitBuilder.GearStick), "GearStick", _cockpit.transform, castShadows: false).transform;
+                _stickT.localPosition = new Vector3(sb.X, sb.Y, sb.Z);
+                _stickTilt = Vector2.zero;
+            }
             _rosaryT = ModelLibrary.Instantiate(ModelLibrary.Get("rosary", CockpitBuilder.Rosary), "Rosary", _cockpit.transform, castShadows: false).transform;
             _rosaryT.localPosition = new Vector3(mp.X - 0.05f, mp.Y - 0.035f, mp.Z - 0.01f);
             // remember the windshield materials so the glass can turn see-through from inside
@@ -319,6 +331,28 @@ namespace JeepneyRush
             MaterialLibrary.SetTexture("utex:mirror_view_0", "mirror_view_" + n);
         }
 
+        /// <summary>
+        /// Manual transmission: the gear the stick shows (1..5, 0 neutral, -1 R). int.MinValue: the
+        /// automatic (the stick follows the gearbox's own shifts, R while reversing).
+        /// </summary>
+        public void SetStickGear(int gear) => _stickGear = gear;
+
+        private void UpdateStick(float dt)
+        {
+            if (_stickT == null) return;
+            int g = _stickGear;
+            if (g == int.MinValue)
+            {
+                // automatic: the stick moves with the gearbox the engine sound uses
+                var d = Services.Audio != null ? Services.Audio.Drivetrain : null;
+                g = d != null ? d.Gear : 1;
+            }
+            var t = CockpitBuilder.StickTilt(g);
+            // a quick hand on the stick: fast through neutral, settles into the slot
+            _stickTilt = Vector2.Lerp(_stickTilt, new Vector2(t.x, t.z), 1f - Mathf.Exp(-dt * 14f));
+            _stickT.localRotation = Quaternion.Euler(CockpitBuilder.StickLeanX + _stickTilt.x, 0f, CockpitBuilder.StickLeanZ + _stickTilt.y);
+        }
+
         /// <summary>Speed for the dashboard speedometer (km/h).</summary>
         public void SetGauge(float kmh) => _gaugeKmh = kmh;
 
@@ -365,6 +399,7 @@ namespace JeepneyRush
             // NeedleAngle is clockwise-positive (as on the HUD); the 3D needle needs the opposite sign
             _needleT.localRotation = Quaternion.Euler(0, 0, -Logic.Speedometer.NeedleAngle(_gaugeShown + wobble));
             if (_dashKind != DashKind.Needle) UpdateDash(dt);
+            UpdateStick(dt);
             // rosary swings with turns, braking and bumps
             float swayZ = Mathf.Clamp(Lanes.VelocityX * 3.5f, -25f, 25f) + Mathf.Sin(_time * 2.1f) * 3f;
             float swayX = Mathf.Clamp(_pitch * 4f + _bumpV * 20f, -30f, 30f);

@@ -27,7 +27,17 @@ namespace JeepneyRush.Logic.Audio
 
         public static float RpmAt(float speed, int gear) => Math.Abs(speed) / (2f * (float)Math.PI * WheelRadius) * 60f * Ratios[Math.Max(1, Math.Min(5, gear)) - 1];
 
-        public void Reset() { Rpm = IdleRpm; Throttle = 0; Gear = 1; _shiftT = 0; }
+        public void Reset() { Rpm = IdleRpm; Throttle = 0; Gear = 1; _shiftT = 0; _manualWas = -1; }
+
+        /// <summary>
+        /// Manual transmission: the driver's gear (0 = neutral, 1..5) instead of the automatic
+        /// shifting; -1 = automatic. A change dips the revs like a clutch and counts as a shift.
+        /// </summary>
+        public int ManualGear = -1;
+        private int _manualWas = -1;
+        /// <summary>Rev limiter bounce at the red line (manual, foot down in too low a gear).</summary>
+        public bool Limiting { get; private set; }
+        private float _limiterT;
 
         /// <param name="speed">road speed (m/s, negative = reversing)</param>
         /// <param name="gas">GAS held</param>
@@ -42,6 +52,8 @@ namespace JeepneyRush.Logic.Audio
             if (_shiftT > 0) targetThrottle = 0.05f; // foot off while the clutch is in
             Throttle += (targetThrottle - Throttle) * (1f - (float)Math.Exp(-dt * (targetThrottle > Throttle ? 9f : 6f)));
 
+            if (ManualGear >= 0) { ManualTick(dt, v, gas); return; }
+            Limiting = false;
             if (_shiftT > 0)
             {
                 // clutch in: revs fall toward what the next gear needs
@@ -68,6 +80,42 @@ namespace JeepneyRush.Logic.Audio
             // clutch slipping in first gear at walking pace keeps the engine above idle
             float wheelRpm = Math.Max(RpmAt(v, Gear), IdleRpm + (Gear == 1 ? Throttle * 900f : 0f));
             Rpm += (Math.Min(RedLine, wheelRpm) - Rpm) * (1f - (float)Math.Exp(-dt * 30f)); // clutch engaged: engine follows the wheels
+        }
+
+        private void ManualTick(float dt, float v, bool gas)
+        {
+            int g = ManualGear;
+            if (_manualWas >= 0 && g != _manualWas) { ShiftCount++; _shiftT = ShiftTime * 0.6f; }
+            _manualWas = g;
+            Gear = Math.Max(1, g);
+            if (_shiftT > 0)
+            {
+                // clutch in for the shift: the revs swing toward the new gear
+                _shiftT -= dt;
+                Throttle += (0.05f - Throttle) * (1f - (float)Math.Exp(-dt * 9f));
+                float next = g == 0 ? IdleRpm : Math.Max(IdleRpm, RpmAt(v, g));
+                Rpm += (Math.Min(RedLine, next) - Rpm) * (1f - (float)Math.Exp(-dt * 16f));
+                Limiting = false;
+                return;
+            }
+            if (g == 0 || v < 0.6f)
+            {
+                // neutral, or standing with the clutch in: free revving
+                float target = IdleRpm + (gas ? (RedLine - IdleRpm) * 0.85f : 0f);
+                Rpm += (target - Rpm) * (1f - (float)Math.Exp(-dt * (target > Rpm ? 6.5f : 2.6f)));
+                Limiting = false;
+                return;
+            }
+            // in gear: the engine follows the wheels (1st and 2nd slip the clutch at a crawl)
+            float wheel = Math.Max(RpmAt(v, g), IdleRpm + (g <= 2 ? Throttle * 700f : 0f));
+            Limiting = gas && wheel >= RedLine - 60f;
+            if (Limiting)
+            {
+                // fuel cut at the red line: the revs bounce off the limiter
+                _limiterT += dt;
+                wheel = RedLine - ((_limiterT % 0.12f) < 0.06f ? 0f : 220f);
+            }
+            Rpm += (Math.Min(RedLine, wheel) - Rpm) * (1f - (float)Math.Exp(-dt * 30f));
         }
     }
 

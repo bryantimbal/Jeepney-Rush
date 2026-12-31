@@ -494,6 +494,7 @@ namespace JeepneyRush
             _dwell = _loadT = _beepT = 0;
             _reverseGear = false;
             Services.UI.SetGear(false);
+            ResetManual(); // classic jeepneys with Manual chosen: start in 1st
             _fuel = new FuelTank(_cfg) { Efficiency = JeepneyPerks.Efficiency(JeepneyCatalog.Get(RunJeepney)) }; // Metro E-Bus: bigger battery
             if (_walkOn) _fuel.SetFraction(Walkthrough.StartFuel); // half a tank, so the refuel step can happen
             _stationZone = null;
@@ -624,6 +625,12 @@ namespace JeepneyRush
             }
             _reverseGear = !_reverseGear;
             Services.UI.SetGear(_reverseGear);
+            if (_manual)
+            {
+                // manual: out of R the stick goes to 1st (2nd is fine too)
+                if (!_reverseGear && _gearbox.Gear != 1 && _gearbox.Gear != 2) _gearbox.Select(1, 0f);
+                SyncManualAudio();
+            }
             Services.Audio.Play(Logic.Audio.Sfx.Click, 1f, 0.6f); // gearbox "clunk"
             Services.Audio.Play(Logic.Audio.Sfx.Land, 0.5f, 1.4f);
             _player.Bump(0.04f);
@@ -848,11 +855,11 @@ namespace JeepneyRush
             _player.BrakeHeld = brakeHeld;
             _revCooldown -= dt;
             _hornCooldown -= dt;
-            if (_player.GasHeld && !_gasWas && _revCooldown <= 0 && !_fuel.Empty)
+            if (_player.GasHeld && !_gasWas && _revCooldown <= 0 && !_fuel.Empty && !(_manual && _gearbox.Stalled)) // a stalled engine can't rev
             {
                 _revCooldown = 1.2f; // the rev recording is ~3 s: tapping GAS should not stack many of them
                 // stepping on the accelerator: diesel rev (pulling away from a stop has its own sound) + a black cough of smoke
-                if (Mathf.Abs(_speed) < Logic.Audio.SoundBank.PullAwaySpeed) { Services.Audio.PullAway(); _revCooldown = 4f; } // not again on every tap at a stop (BRAKE cuts it short)
+                if (Mathf.Abs(_speed) < Logic.Audio.SoundBank.PullAwaySpeed && !(_manual && _gearbox.Gear == 0)) { Services.Audio.PullAway(); _revCooldown = 4f; } // not again on every tap at a stop (BRAKE cuts it short)
                 else Services.Audio.Rev();
                 _fx.GasPuff(_player.transform.position, _speed);
             }
@@ -891,14 +898,28 @@ namespace JeepneyRush
                 float target = gasHeld && room ? -_cfg.reverseSpeed : 0f;
                 _speed = Mathf.MoveTowards(_speed, target, (room ? 3f : 12f) * dt);
             }
+            else if (_manual && !_gearbox.Driving)
+            {
+                // manual: neutral or a stalled engine – no drive, the jeepney rolls to a stop
+                if (_speed < 0) _speed = Mathf.MoveTowards(_speed, 0f, _cfg.brakeDecel * dt);
+                else _speed = Mathf.MoveTowards(_speed, 0f, 2.2f * dt);
+            }
             else
             {
                 if (_speed < 0) _speed = Mathf.MoveTowards(_speed, 0f, _cfg.brakeDecel * dt); // stop reversing first
                 float target = _difficulty.BaseSpeed * _jamCap * _hill * _player.SpeedMultiplier * pu.SpeedMultiplier * (0.35f + 0.65f * intro)
                     * _routeSpeed; // wind (Bangui tailwind / headwind, typhoon gusts): speed only, never steering
                 float accel = _player.Braking ? 5f : gasHeld || pu.IsActive(PowerUpKind.Turbo) ? 3f : 2f;
+                if (_manual)
+                {
+                    // manual: the gear caps the speed (red line) and sets the pull; slowing down (engine braking) is never weaker
+                    target = Mathf.Min(target, _gearbox.SpeedCap);
+                    if (target >= _speed) accel *= _gearbox.Pull(_speed);
+                    else accel = Mathf.Max(accel, 1.5f);
+                }
                 _speed = Mathf.Lerp(_speed, target, 1f - Mathf.Exp(-dt * accel));
             }
+            TickManual(dt, gasHeld, brakeHeld);
 
             BrakeSounds(brakeHeld);
             UpdateParaHint();
@@ -1064,6 +1085,7 @@ namespace JeepneyRush
             // speedometer: HUD gauge (behind view) and the dashboard gauge (driver view)
             float kmh = Logic.Speedometer.Kmh(_speed);
             _player.SetGauge(kmh);
+            _player.SetStickGear(_reverseGear ? -1 : _manual ? _gearbox.Gear : int.MinValue); // the cockpit gear stick
             if (_player.DriverView) _player.SetDash(DashNow(kmh));
             _player.SetMirrorRiders(_passengers.Route.Inside);
             Services.UI.SetSpeedo(kmh, Services.Save.Data.totalDistance + _score.MaxDistance);
@@ -2443,6 +2465,7 @@ namespace JeepneyRush
             report.parols = _runParols;
             report.carolers = _runCarolers;
             report.ash_survived = _ashSurvived;
+            report.perfect_shifts = _manual ? _gearbox.PerfectShifts : 0;
             report.postcard = _runPostcard;
             if (_runPostcard >= 0 && (Services.Online == null || !Services.Online.Configured)) AlbumProgress.AddLocal(_runPostcard); // online: the server checks it
             int eventTokens = _eventOn ? ChristmasEvent.RunTokens(_runParols, _runCarolers, summary.Distance) : 0;

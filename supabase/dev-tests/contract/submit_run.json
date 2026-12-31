@@ -12,7 +12,7 @@
         "xp": 1430,
         "gems": 0,
         "runs": 4,
-        "coins": 5965,
+        "coins": 6032,
         "level": 4,
         "owned": [
             "pilipinas",
@@ -49,7 +49,7 @@
             0
         ],
         "ad_free": false,
-        "day_key": 20261230,
+        "day_key": 20270101,
         "user_id": "11111111-1111-1111-1111-111111111111",
         "jeep_ads": [
             "ebarangay:0",
@@ -62,26 +62,26 @@
         "missions": [
             {
                 "slot": 0,
-                "text": "Get 3 riders in a hurry there on time",
-                "type": "TotalOnTime",
+                "text": "Drive 1,200 m without crashing",
+                "type": "CleanDistanceInRun",
                 "period": "daily",
-                "reward": 133,
-                "target": 3
+                "reward": 200,
+                "target": 1200
             },
             {
                 "slot": 1,
-                "text": "Cross 9 speed humps slowly",
-                "type": "TotalSmoothHumps",
+                "text": "Use 3 power-ups",
+                "type": "TotalPowerUps",
                 "period": "daily",
-                "reward": 140,
-                "target": 9
+                "reward": 100,
+                "target": 3
             },
             {
                 "slot": 2,
-                "text": "Deliver 11 passengers in one run",
-                "type": "DeliveriesInRun",
+                "text": "Pick up 11 passengers in one run",
+                "type": "PassengersInRun",
                 "period": "daily",
-                "reward": 187,
+                "reward": 150,
                 "target": 11
             },
             {
@@ -132,9 +132,9 @@
         "best_clean": 2500,
         "best_score": 20419,
         "career_rank": 0,
-        "friend_code": "LRBER5L7",
+        "friend_code": "QW7JU4ZK",
         "total_coins": 4632,
-        "display_name": "Driver-LRBE",
+        "display_name": "Driver-QW7J",
         "is_anonymous": true,
         "best_distance": 5000,
         "daily_claimed": [
@@ -144,9 +144,9 @@
         ],
         "total_refuels": 4,
         "daily_progress": [
+            1200,
             3,
-            9,
-            6
+            10
         ],
         "owned_products": [
         ],

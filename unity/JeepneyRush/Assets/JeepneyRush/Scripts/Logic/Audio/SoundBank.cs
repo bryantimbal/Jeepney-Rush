@@ -9,7 +9,9 @@ namespace JeepneyRush.Logic.Audio
         // E-Jeepney plugged in at the EV charger
         Charge,
         // turn-signal relay opening ("tak", after the "tik" of Blinker)
-        BlinkerOff }
+        BlinkerOff,
+        // manual transmission: gears grinding (too low a gear for the speed)
+        GearGrind }
 
     /// <summary>Recipes for every sound effect plus the looping diesel engine.</summary>
     public static class SoundBank
@@ -172,6 +174,8 @@ namespace JeepneyRush.Logic.Audio
                     return RelayClick(true);
                 case Sfx.BlinkerOff:
                     return RelayClick(false);
+                case Sfx.GearGrind:
+                    return GearGrind();
                 case Sfx.Fare:
                     // coins clinking into the driver's hand
                     b = Synth.Buffer(0.4f);
@@ -482,6 +486,29 @@ namespace JeepneyRush.Logic.Audio
                 b[i] = snap + thump + spring;
             }
             return Synth.Normalize(b, close ? 0.5f : 0.4f);
+        }
+
+        /// <summary>Gear teeth grinding: a rough metallic buzz that stutters and dies away (the stick is pushed back).</summary>
+        public static float[] GearGrind()
+        {
+            const float dur = 0.42f;
+            var b = Synth.Buffer(dur);
+            var rng = new Random(91);
+            double ph1 = 0, ph2 = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                double t = (double)i / Synth.Rate;
+                double env = Math.Min(1.0, t / 0.01) * Math.Exp(-t / 0.16);
+                double stutter = 0.55 + 0.45 * Math.Sign(Math.Sin(2 * Math.PI * 38 * t)); // teeth skipping
+                ph1 += 2 * Math.PI * (520 - 180 * t) / Synth.Rate;
+                ph2 += 2 * Math.PI * (1370 - 300 * t) / Synth.Rate;
+                double saw = (ph1 / Math.PI % 2) - 1;
+                double metal = Math.Sin(ph2) * 0.5;
+                double noise = rng.NextDouble() * 2 - 1;
+                b[i] = (float)(env * stutter * (0.5 * saw + metal + 0.45 * noise));
+            }
+            Synth.Drive(b, 2.5f);
+            return Synth.Normalize(b, 0.55f);
         }
 
         public static float[] Rev()

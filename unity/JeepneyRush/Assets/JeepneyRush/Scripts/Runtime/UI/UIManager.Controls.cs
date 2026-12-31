@@ -15,7 +15,7 @@ namespace JeepneyRush
     {
         private VisualElement _ctlBottom, _ctlLeft, _ctlRight, _ctlTopRow, _hornCentre, _speedBox;
         private VisualElement _brakeBtn, _gasBtn, _hornBtn, _steerLeftBtn, _steerRightBtn, _steerRow;
-        private VisualElement _wheelEl, _wheelImg, _controls;
+        private VisualElement _wheelEl, _wheelImg, _controls, _pedalCol;
         private readonly VirtualWheel _vwheel = new VirtualWheel();
         private readonly List<System.Action> _holdReleases = new List<System.Action>();
         private float _ctlOpacity = 1f;
@@ -140,7 +140,7 @@ namespace JeepneyRush
                 _gearBtn.style.marginLeft = _gearBtn.style.marginRight = 0;
                 _ctlRight.Add(_gearBtn);
                 _ctlRight.Add(_hornBtn);
-                _ctlRight.Add(_gasBtn);
+                _ctlRight.Add(WithShifter(_gasBtn, k, lefty, 245 * k)); // manual: shifter beside GAS
             }
             else
             {
@@ -182,8 +182,12 @@ namespace JeepneyRush
                 Shape(_gasBtn, w, h, 44 * k, 16);
                 Shape(_brakeBtn, w, h, 44 * k, 16);
                 _brakeBtn.style.marginTop = gap;
-                _ctlRight.Add(_gasBtn);
-                _ctlRight.Add(_brakeBtn);
+                _pedalCol ??= UiKit.Box("pedalCol");
+                _pedalCol.Clear();
+                _pedalCol.style.alignItems = lefty ? Align.FlexStart : Align.FlexEnd;
+                _pedalCol.Add(_gasBtn);
+                _pedalCol.Add(_brakeBtn);
+                _ctlRight.Add(WithShifter(_pedalCol, k, lefty, h * 2 + gap)); // manual: shifter beside GAS and BRAKE
             }
             ApplyControlOpacity();
         }
@@ -198,7 +202,7 @@ namespace JeepneyRush
         private void UpdateGearVisibility(int kmh, bool reverse)
         {
             if (_gearBtn == null) return;
-            bool show = reverse || kmh <= 2;
+            bool show = (reverse || kmh <= 2) && !(_manualOn && ShifterStyle == 1); // H-pattern: R is in the gate
             if ((_gearBtn.resolvedStyle.display == DisplayStyle.Flex) != show) Show(_gearBtn, show);
         }
 
@@ -238,6 +242,22 @@ namespace JeepneyRush
                 () => d().steerReturn < 0.8f ? 0 : d().steerReturn > 1.2f ? 2 : 1,
                 i => { d().steerReturn = i == 0 ? 0.6f : i == 1 ? 1f : 1.6f; Apply(); }));
             c.Add(Toggle("Lane assist", () => d().laneAssist, v => { d().laneAssist = v; Apply(); }));
+
+            c.Add(Heading("TRANSMISSION"));
+            c.Add(Note("Classic jeepneys only. Modern PUVs stay automatic, e-jeepneys are single-speed.", 26));
+            c.Add(Segmented("Transmission", new[] { "Automatic", "Manual" }, () => d().manualTransmission ? 1 : 0, i =>
+            {
+                bool was = d().manualTransmission;
+                d().manualTransmission = i == 1;
+                Apply();
+                var st = Services.Game != null ? Services.Game.State : GameState.MainMenu;
+                bool midRide = st == GameState.Playing || st == GameState.Starting || st == GameState.Paused || st == GameState.Intro;
+                if (was != d().manualTransmission && midRide)
+                    Toast("Mag-a-apply sa susunod na biyahe."); // the gearbox is chosen at the start of a ride
+                else if (i == 1) Toast("Ikaw ang magkakambyo: 5 gears + R. SAKTONG KAMBYO = +50!");
+            }));
+            c.Add(Segmented("Shifter", new[] { "Up/Down buttons", "H-pattern" }, () => d().shifterStyle, i => { d().shifterStyle = i; Apply(); }));
+            c.Add(Toggle("Shift hints", () => d().shiftHints, v => { d().shiftHints = v; Apply(); }));
 
             c.Add(Heading("TILT"));
             c.Add(Note("Hold the phone the way you like to drive, then calibrate.", 28));

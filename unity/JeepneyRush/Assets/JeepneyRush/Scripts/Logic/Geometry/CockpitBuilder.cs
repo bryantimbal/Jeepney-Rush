@@ -208,6 +208,46 @@ namespace JeepneyRush.Logic.Geometry
         }
 
         /// <summary>Big thin steering wheel, axis along +Z, centred at the origin (rotate around Z to steer).</summary>
+        /// <summary>Classic jeepney gear stick: floor pivot to the knob along +Y.</summary>
+        public const float StickLength = 0.965f;
+        /// <summary>Where the long stick rises from the floor between the seats (classic cockpit, body coordinates).</summary>
+        public static V3 StickBase(CockpitLayout l) => new V3(l.WheelPos.X + 0.28f, 0.78f, l.WheelPos.Z + 0.15f);
+        /// <summary>Resting lean (degrees about X then Z): the knob just above and right of the speedometer, inside even a narrow portrait view (±32°).</summary>
+        public const float StickLeanX = 5.4f, StickLeanZ = 1.8f;
+
+        /// <summary>
+        /// The long gear stick of a classic jeepney, pivot at the floor: chrome rod, rubber boot, and a
+        /// red knob with a gold ring (a favourite jeepney accessory).
+        /// </summary>
+        public static MeshData GearStick()
+        {
+            var b = new MeshBuilder();
+            b.Cylinder("paint", "#1C1C22", 0.02f, 0.075f, 0.16f, 14, 0, 0.08f, 0);                  // rubber boot
+            b.Cylinder("chrome", "#D9DDE3", 0.008f, 0.012f, StickLength - 0.06f, 12, 0, (StickLength + 0.06f) / 2f, 0, default, true);
+            b.Cylinder("gold", "#F4C430", 0.024f, 0.024f, 0.012f, 16, 0, StickLength - 0.02f, 0);       // ring under the knob
+            b.Sphere("paint", "#E63946", 0.032f, 0, StickLength + 0.012f, 0, 14);                         // the knob
+            return b.Data;
+        }
+
+        /// <summary>
+        /// Stick angle for a gear (degrees about X and Z, added to the resting lean): 1-3-5 forward,
+        /// 2-4-R back; 1|2 left, 3|4 centre, 5|R right. 0 = neutral (upright in the middle).
+        /// </summary>
+        public static (float x, float z) StickTilt(int gear)
+        {
+            const float fwd = 5f, side = 3f; // small throws keep every gear in view
+            switch (gear)
+            {
+                case 1: return (fwd, side);
+                case 2: return (-fwd, side);
+                case 3: return (fwd, 0f);
+                case 4: return (-fwd, 0f);
+                case 5: return (fwd, -side);
+                case -1: return (-fwd, -side); // R
+                default: return (0f, 0f);
+            }
+        }
+
         public static MeshData SteeringWheel()
         {
             var b = new MeshBuilder();

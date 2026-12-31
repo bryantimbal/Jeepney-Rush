@@ -1055,6 +1055,7 @@ namespace JeepneyRush
             _pedalButtons.Add(_gasBtn);
             BuildGearButton();
             _pedalButtons.Add(_gearBtn);
+            BuildManual(); // manual transmission: shifter, rev gauge, START
             // steering buttons (Buttons mode): left thumb steers, right thumb drives
             _steerLeftBtn = HoldButton("LEFT", "ui_steer_left", UiKit.Hex("#4A5568"), v => { var s = Services.Game.Session; if (s != null) s.Input.SteerLeftButton = v; });
             _steerRightBtn = HoldButton("RIGHT", "ui_steer_right", UiKit.Hex("#4A5568"), v => { var s = Services.Game.Session; if (s != null) s.Input.SteerRightButton = v; });
@@ -1137,6 +1138,7 @@ namespace JeepneyRush
             int kmh = Mathf.RoundToInt(Mathf.Abs(s.Speed) * 3.6f);
             if (kmh != _lastSpeed) { _lastSpeed = kmh; _speed.text = kmh.ToString(); if (_speedPillText != null) _speedPillText.text = kmh.ToString(); }
             UpdateGearVisibility(kmh, s.ReverseGear);
+            UpdateManualHud(s);
             var c = s.Player.Collisions;
             if (c.Health != _lastHealth)
             {

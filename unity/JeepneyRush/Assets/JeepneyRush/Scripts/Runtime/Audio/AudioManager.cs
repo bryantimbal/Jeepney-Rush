@@ -318,6 +318,12 @@ namespace JeepneyRush
         /// <summary>0..1: the engine labours up a steep climb (lower revs, heavier throttle).</summary>
         public void SetEngineLoad(float load) { if (_engineAudio != null) _engineAudio.Load = Mathf.Clamp01(load); }
 
+        /// <summary>Manual transmission: the gear the engine sound uses (-1 automatic, 0 neutral, 1..5).</summary>
+        /// <summary>The gearbox the engine sound runs (the cockpit gear stick follows its shifts with the automatic).</summary>
+        public Logic.Audio.JeepneyDrivetrain Drivetrain => _engineAudio != null ? _engineAudio.Drivetrain : null;
+
+        public void SetManualGear(int gear) { if (_engineAudio != null) _engineAudio.Drivetrain.ManualGear = gear; }
+
         public void UpdateEngine(float speed, bool gas, bool braking)
         {
             _speed = speed;
