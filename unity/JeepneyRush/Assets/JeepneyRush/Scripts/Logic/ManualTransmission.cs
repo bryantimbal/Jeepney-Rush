@@ -40,6 +40,13 @@ namespace JeepneyRush.Logic
             return 5;
         }
 
+        /// <summary>
+        /// The driver is pulling away (what can stall a high gear): GAS held, not braking, not reversing and
+        /// nothing holding the jeepney (riders boarding, refuelling, the terminal intro, an empty tank).
+        /// Standing in a high gear without GAS never stalls.
+        /// </summary>
+        public static bool PullingAway(bool gas, bool brake, bool reverse, bool held) => gas && !brake && !reverse && !held;
+
         /// <summary>Cluster label: "1st".."5th", "N" or "R".</summary>
         public static string GearName(int gear) => gear == ReverseGear ? "R" : gear <= 0 ? "N"
             : gear + (gear == 1 ? "st" : gear == 2 ? "nd" : gear == 3 ? "rd" : "th");
@@ -144,8 +151,9 @@ namespace JeepneyRush.Logic
         }
 
         /// <summary>
-        /// Every frame. <paramref name="drive"/>: the engine is trying to move the jeepney (not braking,
-        /// not loading riders, not reversing). Pulling away in 3rd or higher stalls the engine.
+        /// Every frame. <paramref name="drive"/>: the driver is pulling away (GAS held; not braking,
+        /// not loading riders, not reversing). Pulling away in 3rd or higher stalls the engine;
+        /// just standing in a high gear does not.
         /// </summary>
         public GearShift Tick(float speed, bool drive)
         {

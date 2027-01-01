@@ -210,7 +210,9 @@ namespace JeepneyRush
             if (_gearbox.Stalled) _tach.Reset(); // the needle drops to idle (engine off)
             else _tach.Tick(dt, _speed, gasHeld, brakeHeld, accelerating);
             if (_dying || Services.Game.State != GameState.Playing) return;
-            bool drive = !brakeHeld && !_reverseGear && _loadT <= 0 && !_refuelling && !_fuel.Empty && _intro == null;
+            // the engine only dies when the driver actually pulls away (GAS) in too high a gear: standing in
+            // 3rd at a PARA stop is fine, there is time to shift down to 1st (no clutch needed in Assisted)
+            bool drive = ManualRules.PullingAway(gasHeld, brakeHeld, _reverseGear, _loadT > 0 || _refuelling || _fuel.Empty || _intro != null);
             if (_gearbox.Tick(_speed, drive) == GearShift.Stalled)
             {
                 // pulling away in too high a gear: the engine dies with a jolt

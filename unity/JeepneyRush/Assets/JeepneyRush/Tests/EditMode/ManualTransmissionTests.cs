@@ -210,5 +210,33 @@ namespace JeepneyRush.Tests
             Assert.AreEqual("N", ManualRules.GearName(0));
             Assert.AreEqual("R", ManualRules.GearName(ManualRules.ReverseGear));
         }
+
+        [Test]
+        public void StoppingAtAParaInThirdDoesNotStallUntilGasIsPressed()
+        {
+            var g = new ManualGearbox();
+            g.Select(3, 12f);
+            // stopped at the PARA, riders boarding, then waiting with no pedal: the engine keeps idling
+            Assert.IsFalse(ManualRules.PullingAway(false, false, false, true));
+            Assert.IsFalse(ManualRules.PullingAway(false, false, false, false));
+            for (int i = 0; i < 120; i++) Assert.AreEqual(GearShift.None, g.Tick(0f, ManualRules.PullingAway(false, false, false, false)));
+            Assert.IsFalse(g.Stalled);
+            // Assisted: tap 1st, no clutch needed, and pull away
+            Assert.AreNotEqual(GearShift.NoClutch, g.Select(1, 0f, expert: false));
+            Assert.AreEqual(1, g.Gear);
+            Assert.AreEqual(GearShift.None, g.Tick(0f, ManualRules.PullingAway(true, false, false, false)));
+            Assert.IsFalse(g.Stalled);
+        }
+
+        [Test]
+        public void PressingGasInThirdFromAStandstillStillStalls()
+        {
+            var g = new ManualGearbox();
+            g.Select(3, 12f);
+            Assert.AreEqual(GearShift.Stalled, g.Tick(0f, ManualRules.PullingAway(true, false, false, false)));
+            Assert.IsFalse(ManualRules.PullingAway(true, true, false, false), "GAS with BRAKE held is not pulling away");
+            Assert.IsFalse(ManualRules.PullingAway(true, false, true, false), "reversing");
+            Assert.IsFalse(ManualRules.PullingAway(true, false, false, true), "riders boarding");
+        }
     }
 }
