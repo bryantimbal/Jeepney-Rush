@@ -314,7 +314,7 @@ namespace JeepneyRush
             {
                 Rate(RatingEvent.Smooth);
                 Services.UI.Float("MAINGAT NA TAWID!", UIManager.FloatKind.Good);
-                if (HasRiders && _rng.Chance(0.5)) Services.UI.Say("GALING, KUYA! HINDI KAMI NABASA.", _passengers.RiderHead());
+                if (HasRiders && _rng.Chance(0.5)) Services.UI.Say(Logic.RiderDialects.Phrase("GALING, KUYA! HINDI KAMI NABASA."), _passengers.RiderHead());
             }
             _onSpill = on;
             TickBridge(dt, w, v, baseV, wet, playing);
@@ -372,7 +372,7 @@ namespace JeepneyRush
                     Services.UI.Float("ISA-ISA LANG! MAY KASALUBONG PA SA TULAY", UIManager.FloatKind.Bad);
                     var t = taken.transform;
                     Services.UI.Say(_rng.Chance(0.5) ? "HOY! HINTAY KA MUNA!" : "ISA-ISA LANG, PARE!", () => t.position + Vector3.up * 2.2f, true);
-                    if (HasRiders) Services.UI.Say("KUYA, DELIKADO 'YAN!", _passengers.RiderHead(), true);
+                    if (HasRiders) Services.UI.Say(Logic.RiderDialects.Phrase("KUYA, DELIKADO 'YAN!"), _passengers.RiderHead(), true);
                 }
                 else if (playing && _bridgeWaited)
                 {
@@ -417,7 +417,7 @@ namespace JeepneyRush
                 _score.AddScore(RouteRules.BridgeCleanScore);
                 Rate(RatingEvent.Smooth);
                 Services.UI.Float($"MAINGAT NA TAWID SA TULAY! +{RouteRules.BridgeCleanScore}", UIManager.FloatKind.Good);
-                if (HasRiders && _rng.Chance(0.5)) Services.UI.Say("SALAMAT, KUYA! AKALA KO BIBIGAY ANG TULAY.", _passengers.RiderHead());
+                if (HasRiders && _rng.Chance(0.5)) Services.UI.Say(Logic.RiderDialects.Phrase("SALAMAT, KUYA! AKALA KO BIBIGAY ANG TULAY."), _passengers.RiderHead());
             }
             _onBridge = onDeck;
         }
@@ -559,7 +559,7 @@ namespace JeepneyRush
             Services.UI.Float("NASAGASAAN ANG PALAY! GALIT ANG MAGSASAKA", UIManager.FloatKind.Bad);
             var t = h.transform;
             Services.UI.Say(_rng.Chance(0.5) ? "HOY! ANG PALAY KO!" : "ANO BA 'YAN! BINIBILAD NAMIN 'YAN!", () => t.position + new Vector3(3.5f, 2.2f, 0f), true);
-            if (HasRiders && _rng.Chance(0.5)) Services.UI.Say("KAWAWA NAMAN ANG MAGSASAKA, KUYA!", _passengers.RiderHead());
+            if (HasRiders && _rng.Chance(0.5)) Services.UI.Say(Logic.RiderDialects.Phrase("KAWAWA NAMAN ANG MAGSASAKA, KUYA!"), _passengers.RiderHead());
         }
 
         // ---------------------------------------------------------------- Mayon ashfall
@@ -584,7 +584,7 @@ namespace JeepneyRush
                 {
                     Services.UI.Float("PHIVOLCS ALERT LEVEL 3 · MAYON ERUPTING!", UIManager.FloatKind.Big);
                     Services.UI.Float("ASHFALL! MADULAS AT MALABO · BUKSAN ANG ILAW", UIManager.FloatKind.Info);
-                    if (HasRiders) Services.UI.Say("TAKPAN ANG ILONG, KUYA! ABO NG MAYON!", _passengers.RiderHead());
+                    if (HasRiders) Services.UI.Say(Logic.RiderDialects.Phrase("TAKPAN ANG ILONG, KUYA! ABO NG MAYON!"), _passengers.RiderHead());
                     if (_mayon != null) _mayon.Erupt();
                     _camera.AddShake(0.18f);
                     Haptics.Pulse(30);
@@ -601,7 +601,7 @@ namespace JeepneyRush
                     _score.AddScore(AshfallBanks.SurvivorScore);
                     Services.UI.Float($"ABO SURVIVOR! +{AshfallBanks.SurvivorScore}", UIManager.FloatKind.Big);
                     Services.Audio.PlayCoin(1.2f);
-                    if (HasRiders) Services.UI.Say("SALAMAT, KUYA! NAKALABAS TAYO!", _passengers.RiderHead());
+                    if (HasRiders) Services.UI.Say(Logic.RiderDialects.Phrase("SALAMAT, KUYA! NAKALABAS TAYO!"), _passengers.RiderHead());
                 }
                 else if (playing) Services.UI.Float("LUMABAS NA SA ABO", UIManager.FloatKind.Info);
             }
@@ -622,7 +622,7 @@ namespace JeepneyRush
             Haptics.Pulse(16);
             Services.Audio.Play(Logic.Audio.Sfx.Bump, 0.7f, 0.7f);
             Services.UI.Float("POOF! ASH DRIFT · BAGAL", UIManager.FloatKind.Bad);
-            if (HasRiders && _rng.Chance(0.4)) Services.UI.Say("*UBO* *UBO* ANG KAPAL NG ABO!", _passengers.RiderHead(), true);
+            if (HasRiders && _rng.Chance(0.4)) Services.UI.Say(Logic.RiderDialects.Phrase("*UBO* *UBO* ANG KAPAL NG ABO!"), _passengers.RiderHead(), true);
         }
 
         // ---------------------------------------------------------------- people on the road
@@ -733,7 +733,7 @@ namespace JeepneyRush
                 case HazardKind.BallKid:
                     _score.AddScore(rule.ThanksScore);
                     Services.UI.Float($"NAKUHA ANG BOLA! +{rule.ThanksScore}", UIManager.FloatKind.Good);
-                    Services.UI.Say("SALAMAT PO, KUYA!", () => t.position + Vector3.up * 1.4f);
+                    Services.UI.Say(Logic.RiderDialects.Phrase("SALAMAT PO, KUYA!"), () => t.position + Vector3.up * 1.4f);
                     break;
                 default:
                     _score.AddScore(rule.ThanksScore);
@@ -920,7 +920,7 @@ namespace JeepneyRush
                     _camera.AddShake(0.15f);
                     Services.Audio.Play(Logic.Audio.Sfx.BrakeSqueal, 0.8f, 0.8f);
                     Services.UI.Float("DUMULAS SA BUHANGIN! HUWAG MAG-PRENO", UIManager.FloatKind.Bad);
-                    if (HasRiders && _rng.Chance(0.6)) Services.UI.Say("WAAAH! DUMUDULAS!", _passengers.RiderHead(), true);
+                    if (HasRiders && _rng.Chance(0.6)) Services.UI.Say(Logic.RiderDialects.Phrase("WAAAH! DUMUDULAS!"), _passengers.RiderHead(), true);
                 }
                 else
                 {

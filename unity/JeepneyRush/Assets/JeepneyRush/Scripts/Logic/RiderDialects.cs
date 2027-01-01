@@ -4,15 +4,17 @@ using System.Collections.Generic;
 namespace JeepneyRush.Logic
 {
     /// <summary>The language the riders, barkers and traffic enforcers speak on a route.</summary>
-    public enum RiderDialect { Tagalog, Cebuano, DavaoBisaya, Waray }
+    public enum RiderDialect { Tagalog, Cebuano, DavaoBisaya, Waray, Ilocano, Bicolano }
 
     /// <summary>
-    /// Local speech bubbles on the Visayas and Mindanao routes: Cebuano in Cebu City, Davao Bisaya
-    /// (Cebuano with Tagalog words, the way Davao talks) in Davao City and Waray-Waray on the
-    /// Samar-Leyte route (with a few Cebuano lines for riders from Ormoc).
+    /// Local speech bubbles, each only on its own route: Cebuano in Cebu City, Davao Bisaya (Cebuano
+    /// with Tagalog words, the way Davao talks) in Davao City, Waray-Waray on the Samar-Leyte route
+    /// (with a few Cebuano lines for riders from Ormoc), Ilocano on the Ilocos Road Trip and Bicolano
+    /// (Central Bikol, as spoken around Albay) on the Bicol Mayon Loop.
     /// <list type="bullet">
     /// <item>Only polite, everyday lines: no swearing, no insults (tests check every line).</item>
-    /// <item>About <see cref="LocalShare"/> of the bubbles are local, the rest stay in Tagalog (riders
+    /// <item>About <see cref="LocalShare"/> of the bubbles are local (pooled lines, the stop call and the
+    /// one-off <see cref="Phrase"/> bubbles), the rest stay in Tagalog (riders
     /// are mixed, and every player can read Tagalog). A pool without a local version stays Tagalog.</item>
     /// <item>The choice uses its own random stream: the game's random streams (traffic, ghosts, daily
     /// challenges) draw exactly as before, on every route.</item>
@@ -21,8 +23,8 @@ namespace JeepneyRush.Logic
     /// </summary>
     public static class RiderDialects
     {
-        /// <summary>Share of bubbles spoken in the local language on a Bisaya route.</summary>
-        public const float LocalShare = 0.7f;
+        /// <summary>Share of bubbles spoken in the local language on a local-language route.</summary>
+        public const float LocalShare = 0.85f;
         /// <summary>Samar-Leyte: share of the local lines in Cebuano (riders from Ormoc and western Leyte).</summary>
         public const float WarayCebuanoShare = 0.15f;
 
@@ -31,7 +33,8 @@ namespace JeepneyRush.Logic
 
         public static RiderDialect For(EnvironmentKind env) =>
             env == EnvironmentKind.Cebu ? RiderDialect.Cebuano : env == EnvironmentKind.Davao ? RiderDialect.DavaoBisaya
-            : env == EnvironmentKind.SamarLeyte ? RiderDialect.Waray : RiderDialect.Tagalog;
+            : env == EnvironmentKind.SamarLeyte ? RiderDialect.Waray : env == EnvironmentKind.Ilocos ? RiderDialect.Ilocano
+            : env == EnvironmentKind.Bicol ? RiderDialect.Bicolano : RiderDialect.Tagalog;
 
         private static readonly Random Rng = new Random();
         private static readonly Dictionary<string[], int> Last = new Dictionary<string[], int>();
@@ -59,9 +62,26 @@ namespace JeepneyRush.Logic
                 case RiderDialect.Cebuano: return $"{stop} LANG, PALIHUG!";
                 case RiderDialect.DavaoBisaya: return $"{stop} LANG, KUYA! PALIHUG!";
                 case RiderDialect.Waray: return $"{stop} LA, ALAYON!";
+                case RiderDialect.Ilocano: return $"MAYSA NGA {stop}, MANONG!";
+                case RiderDialect.Bicolano: return $"SARO SA {stop}, MANOY!";
                 default: return tagalog;
             }
         }
+
+        /// <summary>
+        /// A one-off bubble (the enforcer, a red light, a late fare, the Mayon ash …) in the local
+        /// language: <paramref name="tagalog"/> itself off the local routes, for some of the bubbles,
+        /// and when the route's language has no version of that line.
+        /// </summary>
+        public static string Phrase(string tagalog)
+        {
+            if (Current == RiderDialect.Tagalog || string.IsNullOrEmpty(tagalog) || Rng.NextDouble() >= LocalShare) return tagalog;
+            return PhraseIn(Current, tagalog) ?? tagalog;
+        }
+
+        /// <summary>The local version of a one-off bubble (null: none, it stays in Tagalog).</summary>
+        public static string PhraseIn(RiderDialect d, string tagalog) =>
+            Phrases.TryGetValue(d, out var map) && map.TryGetValue(tagalog, out var l) ? l : null;
 
         private static string PickNoRepeat(string[] lines)
         {
@@ -76,7 +96,8 @@ namespace JeepneyRush.Logic
         /// <summary>The local lines for a Tagalog pool (null: that pool stays in Tagalog).</summary>
         public static string[] Lines(RiderDialect d, string[] pool)
         {
-            var map = d == RiderDialect.Cebuano ? Cebuano : d == RiderDialect.DavaoBisaya ? Davao : d == RiderDialect.Waray ? Waray : null;
+            var map = d == RiderDialect.Cebuano ? Cebuano : d == RiderDialect.DavaoBisaya ? Davao : d == RiderDialect.Waray ? Waray
+                    : d == RiderDialect.Ilocano ? Ilocano : d == RiderDialect.Bicolano ? Bicolano : null;
             return map != null && map.TryGetValue(pool, out var l) ? l : null;
         }
 
@@ -86,6 +107,14 @@ namespace JeepneyRush.Logic
             foreach (var kv in Cebuano) yield return (RiderDialect.Cebuano, kv.Key, kv.Value);
             foreach (var kv in Davao) yield return (RiderDialect.DavaoBisaya, kv.Key, kv.Value);
             foreach (var kv in Waray) yield return (RiderDialect.Waray, kv.Key, kv.Value);
+            foreach (var kv in Ilocano) yield return (RiderDialect.Ilocano, kv.Key, kv.Value);
+            foreach (var kv in Bicolano) yield return (RiderDialect.Bicolano, kv.Key, kv.Value);
+        }
+
+        /// <summary>Every one-off phrase (for tests).</summary>
+        public static IEnumerable<(RiderDialect dialect, string tagalog, string local)> AllPhrases()
+        {
+            foreach (var d in Phrases) foreach (var kv in d.Value) yield return (d.Key, kv.Key, kv.Value);
         }
 
         // ------------------------------------------------------------------ Cebuano (Cebu City)
@@ -135,6 +164,8 @@ namespace JeepneyRush.Logic
             [Logic.Lines.BendFast] = new[] { "HINAY SA LIKO, KUYA!", "NALIPONG JUD KO!", "DILI NI KARERA, KUYA!" },
             [Logic.Lines.BendSmooth] = new[] { "NINDOT JUD ANG LIKO!", "SMOOTH KAAYO, KUYA!" },
             [Logic.Lines.LateBrake] = new[] { "AGAY, KALIT NGA PRENO!", "KUYA, ANG PRENO!", "HINAY SA PRENO, KUYA!" },
+            [Logic.Lines.Climb] = new[] { "KAYA PA, KUYA?", "SAKA NA PUD!", "SIGE, KAYA NA!" },
+            [Logic.Lines.Downhill] = new[] { "KUSOG KAAYO!", "KUYA, PRENO!", "AMPING SA LUSONG!" },
             [Logic.Lines.Fever] = new[] { "WOOO! LINGAW KAAYO!", "KUSOG ANG SOUNDS, KUYA!" },
             [Logic.Lines.Smooth] = new[] { "LAMI KAAYO ANG BIYAHE!", "NINDOT JUD KA MO-DRIVE, KUYA!", "SAKTO LANG ANG KUSOG, KUYA!", "SALAMAT KAAYO, KUYA!", "DISIPLINADO JUD SI KUYA!" },
             [Logic.Lines.Flood] = new[] { "BAHA! BAHA!", "NABASA AKONG SAPATOS!", "ISAKA ANG TIIL!" },
@@ -171,6 +202,8 @@ namespace JeepneyRush.Logic
             [Logic.Lines.BendFast] = new[] { "HINAY LA HA LIKO, MANOY!", "NALIPONG AK!", "PAG-AYAD HA LIKO!" },
             [Logic.Lines.BendSmooth] = new[] { "MAUPAY AN LIKO!", "SALAMAT, MANOY!" },
             [Logic.Lines.LateBrake] = new[] { "AGUY, AN PRENO!", "MANOY, AN PRENO!", "HINAY LA HA PRENO!" },
+            [Logic.Lines.Climb] = new[] { "KAYA PA, MANOY?", "SAKA NA LIWAT!", "SIGE, MANOY, KAYA!" },
+            [Logic.Lines.Downhill] = new[] { "KUSOG HIN DURO!", "MANOY, PRENO!", "PAG-AYAD HA PAUBOS!" },
             [Logic.Lines.Fever] = new[] { "WOOO! MALIPAYON!", "KUSOG AN SOUNDS, MANOY!" },
             [Logic.Lines.Smooth] = new[] { "MAUPAY NGA BIYAHE!", "MAUPAY KA MAG-DRIVE, MANOY!", "DAMU NGA SALAMAT, MANOY!", "SMOOTH GUD, MANOY!" },
             [Logic.Lines.Flood] = new[] { "BAHA! BAHA!", "NABASA AN AKON SAPATOS!", "TAAS NA AN TUBIG!" },
@@ -196,6 +229,172 @@ namespace JeepneyRush.Logic
             [Logic.Lines.BarkerSkipped] = new[] { "MANOY, MAYDA PA SASAKAY!", "SIGE, HA SUNOD NA LA!" },
             [Logic.Lines.BridgeOvertake] = new[] { "MANOY, BAWAL MAG-OVERTAKE DIRI!", "BALIK HA IMO LANE, MANOY!", "PAG-AYAD HA TULAY, MANOY!" },
             [Logic.Lines.BridgeDone] = new[] { "MAANYAG AN SAN JUANICO!", "SALAMAT, MANOY! NAKATABOK NA KITA!", "MAUPAY NGA PAGTABOK!" },
+        };
+
+        // ------------------------------------------------------------------ Ilocano (Ilocos Road Trip)
+        private static readonly Dictionary<string[], string[]> Ilocano = new Dictionary<string[], string[]>
+        {
+            [Logic.Lines.Bump] = new[] { "ADDAY!", "INNAYAD LATTA, MANONG!", "AGANNAD, MANONG!", "NAKIGTOTAK!", "NAIBUKBOK TI KAPEK!", "INNAYAD, APO!" },
+            [Logic.Lines.Leave] = new[] { "AGBABAAK LATTAN!", "AGPAGNAAK LATTAN!", "SABALI NGA JEEP LATTAN!", "AG-TRICYCLE AK LATTAN!" },
+            [Logic.Lines.Landing] = new[] { "APO!", "NAGTAYAB TAYO!", "WAAA!" },
+            [Logic.Lines.Hump] = new[] { "ADDAY, TI HUMP!", "MANONG, ADDA HUMP!", "INNAYAD ITI HUMP, MANONG!" },
+            [Logic.Lines.BendFast] = new[] { "INNAYAD ITI LIKO, MANONG!", "NAULAWAK!", "SAAN NGA KARERA DAYTOY!", "AGANNAD ITI LIKO!" },
+            [Logic.Lines.BendSmooth] = new[] { "NAPINTAS TI LIKO!", "AGYAMANAK, MANONG!", "SMOOTH UNAY, MANONG!" },
+            [Logic.Lines.LateBrake] = new[] { "ADDAY, TI PRENO!", "MANONG, TI PRENO!", "INNAYAD TI PRENO, MANONG!" },
+            [Logic.Lines.Climb] = new[] { "KABAEL PAY, MANONG?", "AGSANG-AT MANEN!", "SIGE, KABAEL DAYTA!" },
+            [Logic.Lines.Downhill] = new[] { "NAPARDAS UNAY!", "MANONG, PRENO!", "AGANNAD ITI PABABA!" },
+            [Logic.Lines.Fever] = new[] { "WOOO! NARAGSAK!", "PASADA PAY, MANONG!", "NARAGSAK UNAY TI SOUNDS!" },
+            [Logic.Lines.Smooth] = new[] { "NAPINTAS TI PANAGMANEHOM!", "SMOOTH UNAY!", "NAIMAS TI BIAHE!", "AGYAMANAK UNAY, MANONG!", "NASAYAAT KA UNAY, MANONG!" },
+            [Logic.Lines.Flood] = new[] { "LAYUS! LAYUS!", "NABASA TI SAPATOSKO!", "ITAG-AY TI SAKA!", "NANGATO TI DANUM!" },
+            [Logic.Lines.Board] = new[] { "BAYAD, MANONG!", "PAKIPASA TI BAYAD, APO!", "AGLUGANAK, MANONG!", "MAYSA NGA ESTUDYANTE, MANONG!", "DUA NGA BAYAD, MANONG!", "ADDA PAY SUKLIK, MANONG!" },
+            [Logic.Lines.Alight] = new[] { "PARA, MANONG!", "DITOY LATTA, MANONG!", "DITOY LATTA AK, AGYAMANAK!", "ITI KANTO LATTA, MANONG!", "MANONG, TI SUKLIK!", "PARA PO, MANONG!" },
+            [Logic.Lines.Ticket] = new[] { "MANONG, TI LISENSYAM!", "OVERSPEEDING, MANONG!", "KITAEM TI KARATULA!" },
+            [Logic.Lines.Polite] = new[] { "AGANNAD, MANONG!", "AGYAMANAK, DRIVER!", "NASAYAAT, MANONG!" },
+            [Logic.Lines.LateForWork] = new[] { "MA-LATE AKON ITI TRABAHO!", "ADDA MEETING-KO, MANONG!", "ADDA PAY EXAM-KO!", "LATE AK MANEN!", "DARASEM BASSIT, MANONG!" },
+            [Logic.Lines.GoingHome] = new[] { "NABANNOGAK UNAY!", "MABISINAK, MANONG!", "AGAWIDAK NAKON!", "AGUR-URAY DAGITI ANAKKO!" },
+            [Logic.Lines.Traffic] = new[] { "GRABE TI TRAFFIC!", "SAAN A GUMARGARAW!", "NABAYAG TAYON DITOY!" },
+            [Logic.Lines.JamClear] = new[] { "KAMAUDIANANNA!", "DIOS TI AGNGINA!", "SIGE, MANONG, DARASEM!" },
+            [Logic.Lines.PullCord] = new[] { "*HILA* DING-DING!", "DING! DITOY LATTA!" },
+            [Logic.Lines.Panic] = new[] { "MANONG, NALABSANKON!", "PARA! PARA! PARA!", "MANONG, AGBABA KAMIN!" },
+            [Logic.Lines.JumpOff] = new[] { "AGBABA KAMIN DITOY!", "AGYAMANAK LATTAN, MANONG!" },
+            [Logic.Lines.Police] = new[] { "AGSARDENGKA PAY, MANONG!", "IGIDAM, MANONG!", "LISENSYA, MANONG!" },
+            [Logic.Lines.HornTricycle] = new[] { "WEN, WEN!", "INNAYAD LATTA, BOSS!", "PASENSIAN, MANONG!" },
+            [Logic.Lines.HornBus] = new[] { "URAYEM PAY, BOSS!", "UMUNA KAN!" },
+            [Logic.Lines.HornCallRider] = new[] { "AGLUGANAK! LUGAN!", "MANONG, URAYEM!", "MANONG! AGLUGANAK!" },
+            [Logic.Lines.HornEnforcer] = new[] { "MAIPARIT TI BUSINA DITOY!", "INNAYAD LATTA, DRIVER!" },
+            [Logic.Lines.BarkerFill] = new[] { "MAYSA LATTAN, LARGA!", "ADDA PAY BAKANTE!", "LUMUGAN KAYON, AGLARGA TAYON!", "ADDA PAY LUGAR ITI KANNAWAN!" },
+            [Logic.Lines.BarkerThanks] = new[] { "SIGE, LARGA!", "AGYAMANAK, BOSS!", "AGANNAD, MANONG!" },
+            [Logic.Lines.BarkerFull] = new[] { "NAPNOEN!", "NAPNOEN, ITI SUMARUNO LATTAN!" },
+            [Logic.Lines.BarkerSkipped] = new[] { "MANONG, ADDA PAY LUMUGAN!", "SIGE, ITI SUMARUNO LATTAN!" },
+        };
+
+        // ------------------------------------------------------------------ Bicolano (Bicol Mayon Loop)
+        private static readonly Dictionary<string[], string[]> Bicolano = new Dictionary<string[], string[]>
+        {
+            [Logic.Lines.Bump] = new[] { "ARAY KO!", "HINAY-HINAY SANA, MANOY!", "MAG-INGAT KA, MANOY!", "NABUBO AN KAPE KO!", "ARAY, HINAY SANA PO!" },
+            [Logic.Lines.Leave] = new[] { "MABABA NA SANA AKO!", "MAGLAKAW NA SANA AKO!", "IBANG JEEP NA SANA!", "MAG-TRICYCLE NA SANA AKO!" },
+            [Logic.Lines.Landing] = new[] { "HALA!", "NAGLUPAD KITA!", "WAAA!" },
+            [Logic.Lines.Hump] = new[] { "ARAY, AN HUMP!", "MANOY, MAY HUMP!", "HINAY SANA SA HUMP, MANOY!" },
+            [Logic.Lines.BendFast] = new[] { "HINAY SANA SA LIKO, MANOY!", "NALIPONG AKO!", "BAKO INI KARERA, MANOY!" },
+            [Logic.Lines.BendSmooth] = new[] { "MAGAYON AN LIKO!", "DIOS MABALOS, MANOY!" },
+            [Logic.Lines.LateBrake] = new[] { "ARAY, AN PRENO!", "MANOY, AN PRENO!", "HINAY SANA SA PRENO!" },
+            [Logic.Lines.Climb] = new[] { "KAYA PA, MANOY?", "PASAKAT NA MAN!", "SIGE, KAYA IYAN!" },
+            [Logic.Lines.Downhill] = new[] { "KAPASPAS!", "MANOY, PRENO!", "MAG-INGAT SA PABABA!" },
+            [Logic.Lines.Fever] = new[] { "WOOO! MAOGMA KITA!", "PASADA PA, MANOY!" },
+            [Logic.Lines.Smooth] = new[] { "MAGAYON KA MAG-DRIVE, MANOY!", "SMOOTH MAN!", "MAGAYON AN BIYAHE!", "DIOS MABALOS, MANOY!", "MARAY KA, MANOY!" },
+            [Logic.Lines.Flood] = new[] { "BAHA! BAHA!", "NABASA AN SAPATOS KO!", "ITAAS AN BITIS!", "HALANGKAW NA AN TUBIG!" },
+            [Logic.Lines.Board] = new[] { "BAYAD, MANOY!", "PAKIPASA AN BAYAD, PO!", "SAKAY, MANOY!", "SARO KAN ESTUDYANTE, MANOY!", "DUWA AN BAYAD, MANOY!", "MAY SUKLI AKO, MANOY!" },
+            [Logic.Lines.Alight] = new[] { "PARA, MANOY!", "DIGDI SANA, MANOY!", "DIGDI SANA AKO, DIOS MABALOS!", "SA KANTO SANA, MANOY!", "MANOY, AN SUKLI KO!", "PARA PO!" },
+            [Logic.Lines.Ticket] = new[] { "MANOY, AN LISENSYA MO!", "OVERSPEEDING KA, MANOY!", "HILINGA AN KARATULA!" },
+            [Logic.Lines.Polite] = new[] { "MAG-INGAT, MANOY!", "DIOS MABALOS SA PAGSUNOD!", "MARAY, DRIVER!" },
+            [Logic.Lines.LateForWork] = new[] { "MA-LATE NA AKO SA TRABAHO!", "MAY MEETING AKO, MANOY!", "MAY EXAM PA AKO!", "LATE NA MAN AKO!", "DALI-DALI SANA, MANOY!" },
+            [Logic.Lines.GoingHome] = new[] { "PAGAL NA AKO!", "GUTOM NA AKO, MANOY!", "MAULI NA AKO!", "NAGHAHALAT AN MGA AKI KO!" },
+            [Logic.Lines.Traffic] = new[] { "GRABE AN TRAFFIC!", "DAI NAGGAGALAW!", "HALOY NA KITA DIGDI!" },
+            [Logic.Lines.JamClear] = new[] { "SA WAKAS!", "DIOS MABALOS!", "SIGE NA, MANOY!" },
+            [Logic.Lines.PullCord] = new[] { "*HILA* DING-DING!", "DING! DIGDI SANA!" },
+            [Logic.Lines.Panic] = new[] { "MANOY, NALAGPASAN NA AKO!", "PARA! PARA! PARA!", "MANOY, MABABA NA KAMI!" },
+            [Logic.Lines.JumpOff] = new[] { "MABABA NA KAMI DIGDI!", "DIOS MABALOS NA SANA, MANOY!" },
+            [Logic.Lines.Police] = new[] { "TABI MUNA, MANOY!", "PUNDO MUNA!", "LISENSYA, MANOY!" },
+            [Logic.Lines.HornTricycle] = new[] { "SIGE, MATABI AKO!", "HINAY SANA, BOSS!", "PASENSYA NA, MANOY!" },
+            [Logic.Lines.HornBus] = new[] { "HALAT MUNA, BOSS!", "MAUNA KA NA!" },
+            [Logic.Lines.HornCallRider] = new[] { "MASAKAY AKO! SAKAY!", "MANOY, HALAT MUNA!", "MANOY! MASAKAY AKO!" },
+            [Logic.Lines.HornEnforcer] = new[] { "BAWAL AN BUSINA DIGDI!", "HINAY SANA, DRIVER!" },
+            [Logic.Lines.BarkerFill] = new[] { "SARO NA SANA, LARGA NA!", "KASYA PA SA WALA!", "SAKAY NA, MALARGA NA!", "MAY BAKANTE PA!" },
+            [Logic.Lines.BarkerThanks] = new[] { "SIGE, LARGA!", "DIOS MABALOS, BOSS!", "MAG-INGAT, MANOY!" },
+            [Logic.Lines.BarkerFull] = new[] { "PUNO NA!", "PUNO NA, SA SUNOD NA SANA!" },
+            [Logic.Lines.BarkerSkipped] = new[] { "MANOY, MAY MASAKAY PA!", "SIGE, SA SUNOD NA SANA!" },
+        };
+
+        // ------------------------------------------------------------------ one-off bubbles (Phrase)
+        private static Dictionary<string, string> P(params string[] kv)
+        {
+            var d = new Dictionary<string, string>();
+            for (int i = 0; i + 1 < kv.Length; i += 2) d[kv[i]] = kv[i + 1];
+            return d;
+        }
+
+        private static readonly Dictionary<RiderDialect, Dictionary<string, string>> Phrases = new Dictionary<RiderDialect, Dictionary<string, string>>
+        {
+            [RiderDialect.Cebuano] = P(
+                "PRRRT! TABI, KUYA!", "PRRRT! TABI SA, NONG!",
+                "KUYA NAMAN!", "NONG, AYAW NA OY!",
+                "KUYA, PULA NA!", "NONG, PULA NA!",
+                "NAKU, NAUBUSAN!", "AGAY, NAHUTDAN!",
+                "O, SAAN KA PUPUNTA? BAYAD MUNA!", "OY, ASA KA PADULONG? BAYAD SA!",
+                "LATE NA 'KO DAHIL SA'YO, KUYA!", "NA-LATE KO TUNGOD NIMO, NONG!",
+                "ABOT AKO! SALAMAT, KUYA!", "NAKAABOT KO! SALAMAT, NONG!",
+                "SORRY PO, ETO NA BAYAD!", "SORRY, NONG, ANI ANG BAYAD!",
+                "KUYA, HUMINTO KA NAMAN!", "NONG, HUNONG SA, PALIHUG!",
+                "SIGE, WARNING MUNA. AYUSIN MO!", "SIGE, WARNING SA. AYUHA NA!",
+                "HULI KA!", "NA-TICKET KA, NONG!",
+                "SALAMAT SA PASAHERO, BOSS!", "SALAMAT SA PASAHERO, BAI!",
+                "SALAMAT PO, KUYA!", "SALAMAT, NONG!",
+                "WAAAH! DUMUDULAS!", "WAAAH! NADAHILIG!",
+                "KAWAWA NAMAN ANG MAGSASAKA, KUYA!", "KALOOY SA MAG-UUMA, NONG!"),
+            [RiderDialect.DavaoBisaya] = P(
+                "PRRRT! TABI, KUYA!", "PRRRT! TABI SA, KUYA!",
+                "KUYA NAMAN!", "KUYA, AYAW NA BA!",
+                "KUYA, PULA NA!", "KUYA, PULA NA BA!",
+                "NAKU, NAUBUSAN!", "HALA, NAHUTDAN TA!",
+                "O, SAAN KA PUPUNTA? BAYAD MUNA!", "OY, ASA KA? BAYAD SA, BA!",
+                "LATE NA 'KO DAHIL SA'YO, KUYA!", "NA-LATE KO TUNGOD NIMO, KUYA!",
+                "ABOT AKO! SALAMAT, KUYA!", "NAKAABOT KO! SALAMAT, KUYA!",
+                "SORRY PO, ETO NA BAYAD!", "SORRY, KUYA, MAO NI ANG BAYAD!",
+                "KUYA, HUMINTO KA NAMAN!", "KUYA, HUNONG SA BA!",
+                "SIGE, WARNING MUNA. AYUSIN MO!", "SIGE, WARNING SA. AYUHA, HA!",
+                "HULI KA!", "NA-TICKET KA, KUYA!",
+                "SALAMAT SA PASAHERO, BOSS!", "SALAMAT SA PASAHERO, BAI!",
+                "SALAMAT PO, KUYA!", "SALAMAT KAAYO, KUYA!",
+                "WAAAH! DUMUDULAS!", "WAAAH! NADAHILIG!"),
+            [RiderDialect.Waray] = P(
+                "PRRRT! TABI, KUYA!", "PRRRT! TABI ANAY, MANOY!",
+                "KUYA NAMAN!", "MANOY, AYAW LA!",
+                "KUYA, PULA NA!", "MANOY, PULA NA!",
+                "NAKU, NAUBUSAN!", "AGUY, WARA NA GAS!",
+                "O, SAAN KA PUPUNTA? BAYAD MUNA!", "OY, DIIN KA MAKADTO? BAYAD ANAY!",
+                "LATE NA 'KO DAHIL SA'YO, KUYA!", "NA-LATE AK TUNGOD HA IM, MANOY!",
+                "ABOT AKO! SALAMAT, KUYA!", "NAKAABOT AK! SALAMAT, MANOY!",
+                "SORRY PO, ETO NA BAYAD!", "SORRY, MANOY, INI AN BAYAD!",
+                "KUYA, HUMINTO KA NAMAN!", "MANOY, HUNONG ANAY, ALAYON!",
+                "SIGE, WARNING MUNA. AYUSIN MO!", "SIGE, WARNING ANAY. PAG-AYAD!",
+                "HULI KA!", "NA-TICKET KA, MANOY!",
+                "SALAMAT SA PASAHERO, BOSS!", "SALAMAT HA PASAHERO, BOSS!",
+                "SALAMAT PO, KUYA!", "DAMU NGA SALAMAT, MANOY!"),
+            [RiderDialect.Ilocano] = P(
+                "PRRRT! TABI, KUYA!", "PRRRT! AGIGIDKA, MANONG!",
+                "KUYA NAMAN!", "MANONG, ANIA DAYTA!",
+                "PRRRT! PULA NA, BOSS!", "PRRRT! NALABAGA NAN, BOSS!",
+                "KUYA, PULA NA!", "MANONG, NALABAGA NAN!",
+                "NAKU, NAUBUSAN!", "AY, NAIBUS TI GAS!",
+                "O, SAAN KA PUPUNTA? BAYAD MUNA!", "SADINO TI PAPANAM? BAYAD PAY!",
+                "LATE NA 'KO DAHIL SA'YO, KUYA!", "NA-LATE AK GAPU KENKA, MANONG!",
+                "ABOT AKO! SALAMAT, KUYA!", "NAKADANONAK! AGYAMANAK, MANONG!",
+                "SORRY PO, ETO NA BAYAD!", "PASENSIA, MANONG, DAYTOY TI BAYAD!",
+                "KUYA, HUMINTO KA NAMAN!", "MANONG, AGSARDENGKA KADI!",
+                "SIGE, WARNING MUNA. AYUSIN MO!", "SIGE, WARNING PAY. SAYAATEM!",
+                "HULI KA!", "NA-TICKET KA, MANONG!",
+                "SALAMAT SA PASAHERO, BOSS!", "AGYAMANAK ITI PASAHERO, BOSS!",
+                "SALAMAT PO, KUYA!", "AGYAMANAK, MANONG!",
+                "WAAAH! DUMUDULAS!", "WAAAH! AGGALIS!",
+                "KAWAWA NAMAN ANG MAGSASAKA, KUYA!", "KAASI MET TI MANNALON, MANONG!"),
+            [RiderDialect.Bicolano] = P(
+                "PRRRT! TABI, KUYA!", "PRRRT! TABI MUNA, MANOY!",
+                "KUYA NAMAN!", "MANOY, ANO MAN IYAN!",
+                "KUYA, PULA NA!", "MANOY, PULA NA!",
+                "NAKU, NAUBUSAN!", "NAKU, NAUBOS AN GAS!",
+                "O, SAAN KA PUPUNTA? BAYAD MUNA!", "SAIN KA MADUMAN? BAYAD MUNA!",
+                "LATE NA 'KO DAHIL SA'YO, KUYA!", "NA-LATE AKO HULI SA SAIMO, MANOY!",
+                "ABOT AKO! SALAMAT, KUYA!", "NAKAABOT AKO! DIOS MABALOS!",
+                "SORRY PO, ETO NA BAYAD!", "PASENSYA, MANOY, INI AN BAYAD!",
+                "KUYA, HUMINTO KA NAMAN!", "MANOY, PUNDO MUNA TABI!",
+                "SIGE, WARNING MUNA. AYUSIN MO!", "SIGE, WARNING MUNA. AYUSON MO!",
+                "HULI KA!", "NA-TICKET KA, MANOY!",
+                "SALAMAT SA PASAHERO, BOSS!", "DIOS MABALOS SA PASAHERO, BOSS!",
+                "SALAMAT PO, KUYA!", "DIOS MABALOS, MANOY!",
+                "KAWAWA NAMAN ANG MAGSASAKA, KUYA!", "KAHEREHERAK AN PARAUMA, MANOY!",
+                "TAKPAN ANG ILONG, KUYA! ABO NG MAYON!", "TAHOBI AN DUNGO, MANOY! ABO KAN MAYON!",
+                "SALAMAT, KUYA! NAKALABAS TAYO!", "DIOS MABALOS! NAKALUWAS KITA!",
+                "*UBO* *UBO* ANG KAPAL NG ABO!", "*UBO* *UBO* KADAKOL NA ABO!"),
         };
     }
 }

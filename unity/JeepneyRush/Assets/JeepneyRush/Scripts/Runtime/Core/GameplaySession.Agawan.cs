@@ -97,7 +97,7 @@ namespace JeepneyRush
             if (n > 0)
             {
                 Services.UI.Float($"INAGAW! NAUNA SI {name}", UIManager.FloatKind.Bad);
-                Services.UI.Say("SALAMAT SA PASAHERO, BOSS!", RivalHead, false, 2f);
+                Services.UI.Say(Logic.RiderDialects.Phrase("SALAMAT SA PASAHERO, BOSS!"), RivalHead, false, 2f);
                 _passengers.ShoutAt(view, Lines.Pick(RivalRules.Barker, _rng), true);
                 Services.Audio.Play(Logic.Audio.Sfx.HornAir, 0.8f, 1.1f);
                 Haptics.Pulse(25);

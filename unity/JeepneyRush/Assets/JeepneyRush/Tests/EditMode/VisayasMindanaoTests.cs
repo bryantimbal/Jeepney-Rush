@@ -405,13 +405,93 @@ namespace JeepneyRush.Tests
             Assert.AreEqual(RiderDialect.Cebuano, RiderDialects.For(EnvironmentKind.Cebu));
             Assert.AreEqual(RiderDialect.DavaoBisaya, RiderDialects.For(Dv));
             Assert.AreEqual(RiderDialect.Waray, RiderDialects.For(Sl));
+            Assert.AreEqual(RiderDialect.Ilocano, RiderDialects.For(EnvironmentKind.Ilocos));
+            Assert.AreEqual(RiderDialect.Bicolano, RiderDialects.For(EnvironmentKind.Bicol));
             foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
-                if (env != EnvironmentKind.Cebu && env != Dv && env != Sl) Assert.AreEqual(RiderDialect.Tagalog, RiderDialects.For(env), env.ToString());
+                if (env != EnvironmentKind.Cebu && env != Dv && env != Sl && env != EnvironmentKind.Ilocos && env != EnvironmentKind.Bicol)
+                    Assert.AreEqual(RiderDialect.Tagalog, RiderDialects.For(env), env.ToString());
             CollectionAssert.Contains(RiderDialects.Lines(RiderDialect.Cebuano, Lines.Alight), "LUGAR LANG, NONG!");
             CollectionAssert.Contains(RiderDialects.Lines(RiderDialect.Waray, Lines.Alight), "DIRI LA, MANOY!");
             CollectionAssert.Contains(RiderDialects.Lines(RiderDialect.Waray, Lines.Board), "BAYAD, ALAYON!");
             CollectionAssert.Contains(RiderDialects.Lines(RiderDialect.Cebuano, Lines.Board), "BAYAD, PALIHUG!");
             Assert.IsNull(RiderDialects.Lines(RiderDialect.Tagalog, Lines.Board));
+        }
+
+        [Test]
+        public void EveryOneOffPhraseIsPoliteShortAndLocal()
+        {
+            int n = 0;
+            foreach (var (dialect, tagalog, local) in RiderDialects.AllPhrases())
+            {
+                n++;
+                Assert.AreNotEqual(RiderDialect.Tagalog, dialect);
+                Assert.AreNotEqual(tagalog, local, "a real translation: " + local);
+                Assert.AreEqual(local.ToUpperInvariant(), local, local);
+                Assert.LessOrEqual(local.Length, 40, "fits a bubble: " + local);
+                foreach (var w in local.Split(new[] { ' ', ',', '!', '?', '.', '*', '-' }, StringSplitOptions.RemoveEmptyEntries))
+                    CollectionAssert.DoesNotContain(Rude, w, dialect + ": polite lines only: " + local);
+            }
+            Assert.Greater(n, 60);
+        }
+
+        [Test]
+        public void IlocanoAndBicolanoStayOnTheirOwnRoutes()
+        {
+            var keep = RiderDialects.Current;
+            try
+            {
+                var ilo = new System.Collections.Generic.HashSet<string>(RiderDialects.Lines(RiderDialect.Ilocano, Lines.Alight));
+                var bik = new System.Collections.Generic.HashSet<string>(RiderDialects.Lines(RiderDialect.Bicolano, Lines.Alight));
+                Assert.IsTrue(ilo.Contains("PARA, MANONG!"));
+                Assert.IsTrue(bik.Contains("DIGDI SANA, MANOY!"));
+
+                // Ilocos: Ilocano or Tagalog, never another local language
+                RiderDialects.Current = RiderDialects.For(EnvironmentKind.Ilocos);
+                int local = 0;
+                for (int i = 0; i < 400; i++)
+                {
+                    string l = RiderDialects.Localize(Lines.Alight, Lines.Alight[0]);
+                    Assert.IsTrue(ilo.Contains(l) || l == Lines.Alight[0], l);
+                    if (ilo.Contains(l)) local++;
+                }
+                Assert.Greater(local, 280, "riders talk mostly in Ilocano (about 85%)");
+                Assert.AreEqual("MAYSA NGA VIGAN, MANONG!", Enumerable.Range(0, 50).Select(_ => RiderDialects.Board("VIGAN", "ISANG VIGAN PO!")).First(x => x != "ISANG VIGAN PO!"));
+
+                // Bicol: the Mayon ash bubble in Bicolano
+                RiderDialects.Current = RiderDialects.For(EnvironmentKind.Bicol);
+                const string ash = "TAKPAN ANG ILONG, KUYA! ABO NG MAYON!";
+                Assert.IsTrue(Enumerable.Range(0, 50).Select(_ => RiderDialects.Phrase(ash)).Contains("TAHOBI AN DUNGO, MANOY! ABO KAN MAYON!"));
+
+                // every other route (Manila, Baguio, Nayon …): Tagalog only
+                foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
+                {
+                    var d = RiderDialects.For(env);
+                    if (d != RiderDialect.Tagalog) continue;
+                    RiderDialects.Current = d;
+                    for (int i = 0; i < 20; i++)
+                    {
+                        Assert.AreEqual(Lines.Alight[0], RiderDialects.Localize(Lines.Alight, Lines.Alight[0]), env.ToString());
+                        Assert.AreEqual(ash, RiderDialects.Phrase(ash), env.ToString());
+                        Assert.AreEqual("ISANG VIGAN PO!", RiderDialects.Board("VIGAN", "ISANG VIGAN PO!"), env.ToString());
+                    }
+                }
+            }
+            finally { RiderDialects.Current = keep; }
+        }
+
+        [Test]
+        public void EveryOneOffPhraseHasATagalogBubbleInTheGame()
+        {
+            // the keys must match the Tagalog bubbles exactly, or the translation would never show
+            var known = new System.Collections.Generic.HashSet<string>
+            {
+                "PRRRT! TABI, KUYA!", "KUYA NAMAN!", "PRRRT! PULA NA, BOSS!", "KUYA, PULA NA!", "NAKU, NAUBUSAN!",
+                "O, SAAN KA PUPUNTA? BAYAD MUNA!", "LATE NA 'KO DAHIL SA'YO, KUYA!", "ABOT AKO! SALAMAT, KUYA!",
+                "SORRY PO, ETO NA BAYAD!", "KUYA, HUMINTO KA NAMAN!", "SIGE, WARNING MUNA. AYUSIN MO!", "HULI KA!",
+                "SALAMAT SA PASAHERO, BOSS!", "SALAMAT PO, KUYA!", "WAAAH! DUMUDULAS!", "KAWAWA NAMAN ANG MAGSASAKA, KUYA!",
+                "TAKPAN ANG ILONG, KUYA! ABO NG MAYON!", "SALAMAT, KUYA! NAKALABAS TAYO!", "*UBO* *UBO* ANG KAPAL NG ABO!",
+            };
+            foreach (var (dialect, tagalog, _) in RiderDialects.AllPhrases()) Assert.IsTrue(known.Contains(tagalog), dialect + ": " + tagalog);
         }
 
         private static void ClearPickHistory() =>

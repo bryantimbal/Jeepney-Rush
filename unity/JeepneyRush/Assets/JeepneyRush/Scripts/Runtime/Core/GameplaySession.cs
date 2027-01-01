@@ -1428,7 +1428,7 @@ namespace JeepneyRush
                 int side = _player.Lanes.Lane <= (_cfg.laneCount - 1) / 2 ? -1 : 1;
                 _enforcer.Spawn(side, EnforcerRules.SpawnAhead);
                 Services.Audio.Play(Logic.Audio.Sfx.Whistle);
-                Services.UI.Say("PRRRT! TABI, KUYA!", () => _enforcer.HeadPosition, true, 2.5f);
+                Services.UI.Say(Logic.RiderDialects.Phrase("PRRRT! TABI, KUYA!"), () => _enforcer.HeadPosition, true, 2.5f);
             }
         }
 
@@ -1450,7 +1450,7 @@ namespace JeepneyRush
                 Services.UI.Say(Lines.Pick(Lines.Ticket, _rng), () => _enforcer.HeadPosition, true, 2.2f);
                 Services.UI.Float(fine > 0 ? $"TICKET! -{fine} COINS" : "WARNING!", UIManager.FloatKind.Bad);
                 Rate(RatingEvent.Ticket);
-                if (_passengers.Route.Count > 0) Services.UI.Say("KUYA NAMAN!", _passengers.RiderHead(), true);
+                if (_passengers.Route.Count > 0) Services.UI.Say(Logic.RiderDialects.Phrase("KUYA NAMAN!"), _passengers.RiderHead(), true);
             }
         }
 
@@ -1811,8 +1811,8 @@ namespace JeepneyRush
             Services.UI.Float(fine > 0 ? $"BEATING THE RED LIGHT! -{fine} COINS" : "BEATING THE RED LIGHT!", UIManager.FloatKind.Bad);
             Rate(RatingEvent.RedLight);
             var head = v.transform;
-            Services.UI.Say("PRRRT! PULA NA, BOSS!", () => head.position + new Vector3(SceneryBuilderRoadEdge(), 2.4f, -6.5f), true, 2.2f);
-            if (_passengers.Route.Count > 0) Services.UI.Say("KUYA, PULA NA!", _passengers.RiderHead(), true);
+            Services.UI.Say(Logic.RiderDialects.Phrase("PRRRT! PULA NA, BOSS!"), () => head.position + new Vector3(SceneryBuilderRoadEdge(), 2.4f, -6.5f), true, 2.2f);
+            if (_passengers.Route.Count > 0) Services.UI.Say(Logic.RiderDialects.Phrase("KUYA, PULA NA!"), _passengers.RiderHead(), true);
         }
 
         private static float SceneryBuilderRoadEdge() => Logic.Geometry.SceneryBuilder.RoadHalfWidth + 0.5f;
@@ -1886,7 +1886,7 @@ namespace JeepneyRush
                 Services.Audio.Play(Logic.Audio.Sfx.Sputter, 1f);
                 Services.Audio.StopEngine();
                 Services.UI.Float(_energy.Empty, UIManager.FloatKind.Big);
-                if (_passengers.Route.Count > 0) Services.UI.Say("NAKU, NAUBUSAN!", _passengers.RiderHead(), true);
+                if (_passengers.Route.Count > 0) Services.UI.Say(Logic.RiderDialects.Phrase("NAKU, NAUBUSAN!"), _passengers.RiderHead(), true);
             }
             if (_fuel.Empty && Mathf.Abs(_speed) < 0.1f && _stationZone == null)
             {
@@ -2093,7 +2093,7 @@ namespace JeepneyRush
                 // the konduktor catches them at the door
                 _dodgerFare += r.DodgerFare;
                 _dodgerCount += r.Dodgers;
-                Services.UI.Say("O, SAAN KA PUPUNTA? BAYAD MUNA!", back, true, 1.8f);
+                Services.UI.Say(Logic.RiderDialects.Phrase("O, SAAN KA PUPUNTA? BAYAD MUNA!"), back, true, 1.8f);
                 CatchDodger();
                 Services.UI.Float("HULI NI KONDUKTOR!", UIManager.FloatKind.Good);
             }
@@ -2108,10 +2108,10 @@ namespace JeepneyRush
             }
             if (r.Late > 0)
             {
-                Services.UI.Say("LATE NA 'KO DAHIL SA'YO, KUYA!", back, true, 2f);
+                Services.UI.Say(Logic.RiderDialects.Phrase("LATE NA 'KO DAHIL SA'YO, KUYA!"), back, true, 2f);
                 Rate(RatingEvent.LateRider);
             }
-            else if (r.OnTime > 0) Services.UI.Say("ABOT AKO! SALAMAT, KUYA!", back, false, 2f);
+            else if (r.OnTime > 0) Services.UI.Say(Logic.RiderDialects.Phrase("ABOT AKO! SALAMAT, KUYA!"), back, false, 2f);
             if (r.Tips > 0)
             {
                 string who = r.Leaver == RiderKind.Lola ? "SALAMAT, IHO. PAGPALAIN KA!" : r.Leaver == RiderKind.Balikbayan ? "SALAMAT! ETO, PASALUBONG KO SA'YO!"
@@ -2127,7 +2127,7 @@ namespace JeepneyRush
             _score.AddFare(_dodgerFare);
             _passengers.Route.CaughtDodger(_dodgerCount);
             Services.UI.Float($"HULI KA! NAGBAYAD DIN · +{_dodgerFare}", UIManager.FloatKind.Good);
-            Services.UI.Say("SORRY PO, ETO NA BAYAD!", () => _player.transform.position + new Vector3(0, 2.4f, -3.4f), false, 2f);
+            Services.UI.Say(Logic.RiderDialects.Phrase("SORRY PO, ETO NA BAYAD!"), () => _player.transform.position + new Vector3(0, 2.4f, -3.4f), false, 2f);
             Services.Audio.Play(Logic.Audio.Sfx.Coin);
             _dodgerT = 0; _dodgerFare = _dodgerCount = 0;
         }
@@ -2225,7 +2225,7 @@ namespace JeepneyRush
             if (_dying) return;
             Rate(RatingEvent.SkippedStop);
             if (_rating.SkippedInARow == DriverRating.PanicAfterSkips - 1 && _passengers.Route.Count > 0)
-                Services.UI.Say("KUYA, HUMINTO KA NAMAN!", _passengers.RiderHead(), true);
+                Services.UI.Say(Logic.RiderDialects.Phrase("KUYA, HUMINTO KA NAMAN!"), _passengers.RiderHead(), true);
         }
 
         /// <summary>3+ skipped stops in a row: riders panic, shout and bang on the roof until you serve a stop.</summary>
@@ -2270,14 +2270,14 @@ namespace JeepneyRush
                     Services.UI.SetRating(_rating.Display, _rating.Value, false);
                     _police.PullUp(3.5f);
                     Services.Audio.Play(Logic.Audio.Sfx.Whistle);
-                    Services.UI.Say("SIGE, WARNING MUNA. AYUSIN MO!", () => _police.HeadPosition, true, 2.6f);
+                    Services.UI.Say(Logic.RiderDialects.Phrase("SIGE, WARNING MUNA. AYUSIN MO!"), () => _police.HeadPosition, true, 2.6f);
                     Services.UI.Float(fine > 0 ? $"WARNING! -{fine} COINS" : "WARNING!", UIManager.FloatKind.Info);
                 }
                 else if (outcome == PoliceChase.Outcome.Busted)
                 {
                     _police.PullUp(30f);
                     Services.Audio.Play(Logic.Audio.Sfx.Whistle);
-                    Services.UI.Say("HULI KA!", () => _police.HeadPosition, true, 3f);
+                    Services.UI.Say(Logic.RiderDialects.Phrase("HULI KA!"), () => _police.HeadPosition, true, 3f);
                     Services.UI.Float("BUSTED! HULI KA!", UIManager.FloatKind.Big);
                     Haptics.Pulse(80);
                     _endReason = "BUSTED · HULI KA NG PULIS";
