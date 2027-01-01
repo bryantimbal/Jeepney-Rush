@@ -4,13 +4,17 @@ using System.Collections.Generic;
 namespace JeepneyRush.Logic
 {
     /// <summary>The language the riders, barkers and traffic enforcers speak on a route.</summary>
-    public enum RiderDialect { Tagalog, Cebuano, DavaoBisaya, Waray, Ilocano, Bicolano }
+    public enum RiderDialect { Tagalog, Cebuano, DavaoBisaya, Waray, Ilocano, Bicolano,
+        /// <summary>Baguio City: Tagalog and Ilocano at home, a lot of English, a Cordilleran word now and then.</summary>
+        Baguio }
 
     /// <summary>
     /// Local speech bubbles, each only on its own route: Cebuano in Cebu City, Davao Bisaya (Cebuano
     /// with Tagalog words, the way Davao talks) in Davao City, Waray-Waray on the Samar-Leyte route
     /// (with a few Cebuano lines for riders from Ormoc), Ilocano on the Ilocos Road Trip and Bicolano
-    /// (Central Bikol, as spoken around Albay) on the Bicol Mayon Loop.
+    /// (Central Bikol, as spoken around Albay) on the Bicol Mayon Loop. Baguio is a mix, the way the
+    /// city talks: about <see cref="BaguioIlocano"/> Ilocano, <see cref="BaguioEnglish"/> English
+    /// (with "GAWIS!", Kankanaey / Ibaloi for "good") and the rest Tagalog.
     /// <list type="bullet">
     /// <item>Only polite, everyday lines: no swearing, no insults (tests check every line).</item>
     /// <item>About <see cref="LocalShare"/> of the bubbles are local (pooled lines, the stop call and the
@@ -27,6 +31,8 @@ namespace JeepneyRush.Logic
         public const float LocalShare = 0.85f;
         /// <summary>Samar-Leyte: share of the local lines in Cebuano (riders from Ormoc and western Leyte).</summary>
         public const float WarayCebuanoShare = 0.15f;
+        /// <summary>Baguio: share of the bubbles in Ilocano and in English (the rest stay in Tagalog).</summary>
+        public const float BaguioIlocano = 0.45f, BaguioEnglish = 0.15f;
 
         /// <summary>The dialect of the current run (set by the session when a run starts).</summary>
         public static RiderDialect Current = RiderDialect.Tagalog;
@@ -34,7 +40,8 @@ namespace JeepneyRush.Logic
         public static RiderDialect For(EnvironmentKind env) =>
             env == EnvironmentKind.Cebu ? RiderDialect.Cebuano : env == EnvironmentKind.Davao ? RiderDialect.DavaoBisaya
             : env == EnvironmentKind.SamarLeyte ? RiderDialect.Waray : env == EnvironmentKind.Ilocos ? RiderDialect.Ilocano
-            : env == EnvironmentKind.Bicol ? RiderDialect.Bicolano : RiderDialect.Tagalog;
+            : env == EnvironmentKind.Bicol ? RiderDialect.Bicolano : env == EnvironmentKind.Baguio ? RiderDialect.Baguio
+            : RiderDialect.Tagalog;
 
         private static readonly Random Rng = new Random();
         private static readonly Dictionary<string[], int> Last = new Dictionary<string[], int>();
@@ -46,6 +53,13 @@ namespace JeepneyRush.Logic
         public static string Localize(string[] pool, string tagalog)
         {
             if (Current == RiderDialect.Tagalog || pool == null) return tagalog;
+            if (Current == RiderDialect.Baguio)
+            {
+                double roll = Rng.NextDouble();
+                var mix = roll < BaguioIlocano ? Lines(RiderDialect.Ilocano, pool)
+                        : roll < BaguioIlocano + BaguioEnglish ? Lines(RiderDialect.Baguio, pool) : null;
+                return mix == null || mix.Length == 0 ? tagalog : PickNoRepeat(mix);
+            }
             if (Rng.NextDouble() >= LocalShare) return tagalog;
             var dialect = Current == RiderDialect.Waray && Rng.NextDouble() < WarayCebuanoShare ? RiderDialect.Cebuano : Current;
             var local = Lines(dialect, pool);
@@ -56,13 +70,14 @@ namespace JeepneyRush.Logic
         /// <summary>"ISANG ___ PO!" in the local language (the stop's name stays as it is).</summary>
         public static string Board(string stop, string tagalog)
         {
-            if (Current == RiderDialect.Tagalog || Rng.NextDouble() >= LocalShare) return tagalog;
+            if (Current == RiderDialect.Tagalog || Rng.NextDouble() >= (Current == RiderDialect.Baguio ? BaguioIlocano : LocalShare)) return tagalog;
             switch (Current)
             {
                 case RiderDialect.Cebuano: return $"{stop} LANG, PALIHUG!";
                 case RiderDialect.DavaoBisaya: return $"{stop} LANG, KUYA! PALIHUG!";
                 case RiderDialect.Waray: return $"{stop} LA, ALAYON!";
-                case RiderDialect.Ilocano: return $"MAYSA NGA {stop}, MANONG!";
+                case RiderDialect.Ilocano:
+                case RiderDialect.Baguio: return $"MAYSA NGA {stop}, MANONG!";
                 case RiderDialect.Bicolano: return $"SARO SA {stop}, MANOY!";
                 default: return tagalog;
             }
@@ -75,7 +90,10 @@ namespace JeepneyRush.Logic
         /// </summary>
         public static string Phrase(string tagalog)
         {
-            if (Current == RiderDialect.Tagalog || string.IsNullOrEmpty(tagalog) || Rng.NextDouble() >= LocalShare) return tagalog;
+            if (Current == RiderDialect.Tagalog || string.IsNullOrEmpty(tagalog)) return tagalog;
+            if (Current == RiderDialect.Baguio)
+                return Rng.NextDouble() < BaguioIlocano ? PhraseIn(RiderDialect.Ilocano, tagalog) ?? tagalog : tagalog;
+            if (Rng.NextDouble() >= LocalShare) return tagalog;
             return PhraseIn(Current, tagalog) ?? tagalog;
         }
 
@@ -97,7 +115,7 @@ namespace JeepneyRush.Logic
         public static string[] Lines(RiderDialect d, string[] pool)
         {
             var map = d == RiderDialect.Cebuano ? Cebuano : d == RiderDialect.DavaoBisaya ? Davao : d == RiderDialect.Waray ? Waray
-                    : d == RiderDialect.Ilocano ? Ilocano : d == RiderDialect.Bicolano ? Bicolano : null;
+                    : d == RiderDialect.Ilocano ? Ilocano : d == RiderDialect.Bicolano ? Bicolano : d == RiderDialect.Baguio ? BaguioEnglishLines : null;
             return map != null && map.TryGetValue(pool, out var l) ? l : null;
         }
 
@@ -109,6 +127,7 @@ namespace JeepneyRush.Logic
             foreach (var kv in Waray) yield return (RiderDialect.Waray, kv.Key, kv.Value);
             foreach (var kv in Ilocano) yield return (RiderDialect.Ilocano, kv.Key, kv.Value);
             foreach (var kv in Bicolano) yield return (RiderDialect.Bicolano, kv.Key, kv.Value);
+            foreach (var kv in BaguioEnglishLines) yield return (RiderDialect.Baguio, kv.Key, kv.Value);
         }
 
         /// <summary>Every one-off phrase (for tests).</summary>
@@ -243,6 +262,7 @@ namespace JeepneyRush.Logic
             [Logic.Lines.LateBrake] = new[] { "ADDAY, TI PRENO!", "MANONG, TI PRENO!", "INNAYAD TI PRENO, MANONG!" },
             [Logic.Lines.Climb] = new[] { "KABAEL PAY, MANONG?", "AGSANG-AT MANEN!", "SIGE, KABAEL DAYTA!" },
             [Logic.Lines.Downhill] = new[] { "NAPARDAS UNAY!", "MANONG, PRENO!", "AGANNAD ITI PABABA!" },
+            [Logic.Lines.Viewpoint] = new[] { "PICTURE PAY, MANONG!", "NAPINTAS TI VIEW!", "AGSELFIE TAYO PAY!" },
             [Logic.Lines.Fever] = new[] { "WOOO! NARAGSAK!", "PASADA PAY, MANONG!", "NARAGSAK UNAY TI SOUNDS!" },
             [Logic.Lines.Smooth] = new[] { "NAPINTAS TI PANAGMANEHOM!", "SMOOTH UNAY!", "NAIMAS TI BIAHE!", "AGYAMANAK UNAY, MANONG!", "NASAYAAT KA UNAY, MANONG!" },
             [Logic.Lines.Flood] = new[] { "LAYUS! LAYUS!", "NABASA TI SAPATOSKO!", "ITAG-AY TI SAKA!", "NANGATO TI DANUM!" },
@@ -303,6 +323,27 @@ namespace JeepneyRush.Logic
             [Logic.Lines.BarkerThanks] = new[] { "SIGE, LARGA!", "DIOS MABALOS, BOSS!", "MAG-INGAT, MANOY!" },
             [Logic.Lines.BarkerFull] = new[] { "PUNO NA!", "PUNO NA, SA SUNOD NA SANA!" },
             [Logic.Lines.BarkerSkipped] = new[] { "MANOY, MAY MASAKAY PA!", "SIGE, SA SUNOD NA SANA!" },
+        };
+
+        // ------------------------------------------------------------------ Baguio: the English share
+        // (Baguio riders switch to English a lot; "GAWIS" is Kankanaey / Ibaloi for "good")
+        private static readonly Dictionary<string[], string[]> BaguioEnglishLines = new Dictionary<string[], string[]>
+        {
+            [Logic.Lines.Bump] = new[] { "OUCH! EASY LANG, MANONG!", "CAREFUL PO, MANONG!", "WHOA, MY COFFEE!" },
+            [Logic.Lines.Hump] = new[] { "HUMP PO, MANONG!", "EASY ON THE HUMP PO!" },
+            [Logic.Lines.BendFast] = new[] { "SLOW DOWN PO SA CURVE!", "I'M GETTING DIZZY, MANONG!" },
+            [Logic.Lines.BendSmooth] = new[] { "NICE CURVE, MANONG!", "GAWIS! THANK YOU PO!" },
+            [Logic.Lines.Climb] = new[] { "KAYA PA PO, MANONG?", "UPHILL AGAIN!", "GO, MANONG, KAYA 'YAN!" },
+            [Logic.Lines.Downhill] = new[] { "BRAKE PO, MANONG!", "SO STEEP!", "CAREFUL SA DOWNHILL PO!" },
+            [Logic.Lines.Viewpoint] = new[] { "WOW, NICE VIEW!", "PHOTO MUNA PO!", "SO COLD AND SO PRETTY!" },
+            [Logic.Lines.Smooth] = new[] { "GAWIS, MANONG!", "SMOOTH RIDE, THANK YOU PO!", "GREAT DRIVING, MANONG!", "GAWIS! VERY SMOOTH!" },
+            [Logic.Lines.Board] = new[] { "BAYAD PO, MANONG! THANKS!", "ONE STUDENT PO, MANONG!", "PAKI-ABOT PO, THANK YOU!" },
+            [Logic.Lines.Alight] = new[] { "PARA PO! THANK YOU!", "HERE LANG PO, MANONG!", "SA TABI LANG PO, THANKS!" },
+            [Logic.Lines.Polite] = new[] { "THANK YOU, MANONG!", "GAWIS! INGAT PO!" },
+            [Logic.Lines.LateForWork] = new[] { "I'M LATE FOR CLASS!", "MALE-LATE NA PO AKO, MANONG!" },
+            [Logic.Lines.GoingHome] = new[] { "SO TIRED NA PO!", "HOME NA, FINALLY!" },
+            [Logic.Lines.Traffic] = new[] { "SESSION ROAD TRAFFIC NA NAMAN!", "SO MUCH TRAFFIC!" },
+            [Logic.Lines.JamClear] = new[] { "FINALLY!", "LET'S GO, MANONG!" },
         };
 
         // ------------------------------------------------------------------ one-off bubbles (Phrase)

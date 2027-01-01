@@ -407,8 +407,10 @@ namespace JeepneyRush.Tests
             Assert.AreEqual(RiderDialect.Waray, RiderDialects.For(Sl));
             Assert.AreEqual(RiderDialect.Ilocano, RiderDialects.For(EnvironmentKind.Ilocos));
             Assert.AreEqual(RiderDialect.Bicolano, RiderDialects.For(EnvironmentKind.Bicol));
+            Assert.AreEqual(RiderDialect.Baguio, RiderDialects.For(EnvironmentKind.Baguio));
+            Assert.AreEqual(RiderDialect.Tagalog, RiderDialects.For(EnvironmentKind.Mountain), "Mountain Province stays Tagalog");
             foreach (EnvironmentKind env in Enum.GetValues(typeof(EnvironmentKind)))
-                if (env != EnvironmentKind.Cebu && env != Dv && env != Sl && env != EnvironmentKind.Ilocos && env != EnvironmentKind.Bicol)
+                if (env != EnvironmentKind.Cebu && env != Dv && env != Sl && env != EnvironmentKind.Ilocos && env != EnvironmentKind.Bicol && env != EnvironmentKind.Baguio)
                     Assert.AreEqual(RiderDialect.Tagalog, RiderDialects.For(env), env.ToString());
             CollectionAssert.Contains(RiderDialects.Lines(RiderDialect.Cebuano, Lines.Alight), "LUGAR LANG, NONG!");
             CollectionAssert.Contains(RiderDialects.Lines(RiderDialect.Waray, Lines.Alight), "DIRI LA, MANOY!");
@@ -480,6 +482,40 @@ namespace JeepneyRush.Tests
         }
 
         [Test]
+        public void BaguioMixesIlocanoEnglishAndTagalog()
+        {
+            var keep = RiderDialects.Current;
+            try
+            {
+                RiderDialects.Current = RiderDialects.For(EnvironmentKind.Baguio);
+                var ilo = new System.Collections.Generic.HashSet<string>(RiderDialects.Lines(RiderDialect.Ilocano, Lines.Smooth));
+                var eng = new System.Collections.Generic.HashSet<string>(RiderDialects.Lines(RiderDialect.Baguio, Lines.Smooth));
+                var tag = new System.Collections.Generic.HashSet<string>(Lines.Smooth);
+                int i = 0, e = 0, t = 0;
+                for (int k = 0; k < 2000; k++)
+                {
+                    string tg = Lines.Smooth[k % Lines.Smooth.Length];
+                    string l = RiderDialects.Localize(Lines.Smooth, tg);
+                    if (ilo.Contains(l)) i++;
+                    else if (eng.Contains(l)) e++;
+                    else { Assert.IsTrue(tag.Contains(l), "only Ilocano, English or Tagalog in Baguio: " + l); t++; }
+                }
+                Assert.That(i, Is.InRange(760, 1040), "about 45% Ilocano");
+                Assert.That(e, Is.InRange(200, 400), "about 15% English");
+                Assert.That(t, Is.InRange(640, 960), "about 40% Tagalog");
+                Assert.IsTrue(eng.Contains("GAWIS, MANONG!"), "a Cordilleran word now and then");
+                // a pool with no English version: Ilocano or Tagalog, never Cebuano / Bicolano
+                var iloBump = new System.Collections.Generic.HashSet<string>(RiderDialects.Lines(RiderDialect.Ilocano, Lines.Panic));
+                for (int k = 0; k < 200; k++)
+                {
+                    string l = RiderDialects.Localize(Lines.Panic, Lines.Panic[0]);
+                    Assert.IsTrue(l == Lines.Panic[0] || iloBump.Contains(l), l);
+                }
+            }
+            finally { RiderDialects.Current = keep; }
+        }
+
+        [Test]
         public void EveryOneOffPhraseHasATagalogBubbleInTheGame()
         {
             // the keys must match the Tagalog bubbles exactly, or the translation would never show
@@ -504,7 +540,7 @@ namespace JeepneyRush.Tests
             try
             {
                 var seen = new HashSet<string>();
-                foreach (var d in new[] { RiderDialect.Tagalog, RiderDialect.Waray, RiderDialect.Cebuano, RiderDialect.DavaoBisaya })
+                foreach (var d in new[] { RiderDialect.Tagalog, RiderDialect.Waray, RiderDialect.Cebuano, RiderDialect.DavaoBisaya, RiderDialect.Ilocano, RiderDialect.Bicolano, RiderDialect.Baguio })
                 {
                     RiderDialects.Current = d;
                     ClearPickHistory(); // the no-repeat memory of Lines.Pick, so each language starts alike
@@ -527,7 +563,7 @@ namespace JeepneyRush.Tests
                     if (waray.Contains(l) || cebuano.Contains(l)) local++;
                     else Assert.IsTrue(pool.Contains(l), "Tagalog fallback: " + l);
                 }
-                Assert.That(local, Is.InRange(220, 340), "about 70% local");
+                Assert.That(local, Is.InRange(300, 380), "about 85% local");
             }
             finally { RiderDialects.Current = before; }
         }
