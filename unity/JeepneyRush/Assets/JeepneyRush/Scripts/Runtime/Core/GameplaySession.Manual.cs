@@ -5,10 +5,10 @@ using UnityEngine;
 namespace JeepneyRush
 {
     /// <summary>
-    /// Manual transmission (Settings ▸ Controls, classic diesel jeepneys only): the driver picks the
-    /// gear with SHIFT UP / SHIFT DOWN or the H-pattern gate. The gear caps the speed and sets the
-    /// pulling power; pulling away in 3rd or higher stalls the engine (START). Speed only: steering
-    /// is exactly the same as with the automatic.
+    /// Manual transmission (Settings ▸ Controls, classic diesel jeepneys only): the driver taps a gear
+    /// (1-5, N, R) on the gear selector. Assisted: the clutch works itself. Expert: hold CLUTCH, tap the
+    /// gear, release. The gear caps the speed and sets the pulling power; pulling away in 3rd or higher
+    /// stalls the engine (START). Speed only: steering is exactly the same as with the automatic.
     /// </summary>
     public partial class GameplaySession
     {
@@ -52,30 +52,31 @@ namespace JeepneyRush
             }
         }
 
-        public void ShiftUp()
+        private bool Expert => Services.Save.Data.clutchMode == ManualRules.Expert;
+        /// <summary>CLUTCH pedal held (Expert needs it to change gear; in Assisted it just lets the jeepney coast).</summary>
+        public bool ClutchHeld => _manual && _gearbox.ClutchIn;
+
+        public void SetClutch(bool held)
         {
-            if (!CanShift) return;
-            if (_reverseGear) { SelectGear(1); return; }
-            Apply(_gearbox.Up(_speed));
+            if (!_manual || _gearbox.ClutchIn == held) return;
+            _gearbox.ClutchIn = held;
+            if (held) Services.Audio.Play(Logic.Audio.Sfx.Click, 0.35f, 0.45f); // the pedal goes down
+            SyncManualAudio();
         }
 
-        public void ShiftDown()
-        {
-            if (!CanShift) return;
-            if (_reverseGear) return;
-            Apply(_gearbox.Down(_speed));
-        }
-
-        /// <summary>H-pattern: the knob dropped into a slot (1..5, or HGate.Reverse). False: refused (the knob bounces back).</summary>
+        /// <summary>Gear selector: 1..5, 0 = N, ManualRules.ReverseGear = R. False: refused.</summary>
         public bool SelectGear(int gear)
         {
             if (!CanShift) return false;
-            if (gear == HGate.Reverse)
+            int now = _reverseGear ? ManualRules.ReverseGear : _gearbox.Gear;
+            if (gear == now) return true;
+            if (Expert && !_gearbox.ClutchIn && !_gearbox.Stalled) { Apply(GearShift.NoClutch); return false; }
+            if (gear == ManualRules.ReverseGear)
             {
-                if (_reverseGear) return true;
                 if (Mathf.Abs(_speed) > 1.0f) { Refuse("R: HUMINTO MUNA!"); return false; }
                 ToggleGear();
                 SyncManualAudio();
+                Services.Audio.Play(Logic.Audio.Sfx.Click, 0.9f, 0.6f);
                 return _reverseGear;
             }
             if (_reverseGear)
@@ -84,10 +85,11 @@ namespace JeepneyRush
                 ToggleGear(); // back to forward gears
                 _gearbox.Select(gear, 0f);
                 SyncManualAudio();
+                Services.Audio.Play(Logic.Audio.Sfx.Click, 0.9f, 0.6f);
                 return true;
             }
             var r = _gearbox.Select(gear, _speed);
-            Apply(r);
+            Apply(r, gear);
             return r != GearShift.Grind;
         }
 
@@ -112,16 +114,32 @@ namespace JeepneyRush
             Haptics.Pulse(30);
         }
 
-        private void Apply(GearShift r)
+        private void Apply(GearShift r, int gear = 0)
         {
             switch (r)
             {
                 case GearShift.None: return;
-                case GearShift.Grind:
+                case GearShift.NoClutch: // Expert: tapped a gear without the clutch
                     Services.Audio.Play(Logic.Audio.Sfx.GearGrind, 0.9f);
                     Haptics.Pulse(40);
-                    _player.Bump(0.05f);
-                    Services.UI.Float("KRRRK! MASYADONG MABILIS PARA SA GEAR NA 'YAN", UIManager.FloatKind.Bad);
+                    _player.Bump(0.04f);
+                    Services.UI.Float("KRRRK! TAPAKAN MUNA ANG CLUTCH", UIManager.FloatKind.Bad);
+                    return;
+                case GearShift.Grind:
+                    if (Expert)
+                    {
+                        Services.Audio.Play(Logic.Audio.Sfx.GearGrind, 0.9f);
+                        Haptics.Pulse(40);
+                        _player.Bump(0.05f);
+                        Services.UI.Float("KRRRK! MASYADONG MABILIS PARA SA GEAR NA 'YAN", UIManager.FloatKind.Bad);
+                    }
+                    else
+                    {
+                        // Assisted: the game won't over-rev the engine, the shift is just refused
+                        Services.Audio.Play(Logic.Audio.Sfx.Click, 0.6f, 0.4f);
+                        Haptics.Pulse(20);
+                        Services.UI.Float($"MASYADONG MABILIS PARA SA {ManualRules.GearName(gear).ToUpperInvariant()} GEAR", UIManager.FloatKind.Bad);
+                    }
                     return;
                 case GearShift.Perfect:
                     _score.AddScore(ManualRules.PerfectShiftScore);
@@ -137,10 +155,10 @@ namespace JeepneyRush
 
         private void SyncManualAudio()
         {
-            int g = !_manual ? -1 : _reverseGear ? 1 : _gearbox.Gear;
+            int g = !_manual ? -1 : _gearbox.ClutchIn ? 0 : _reverseGear ? 1 : _gearbox.Gear; // clutch in: the engine revs freely
             _tach.ManualGear = g;
             Services.Audio.SetManualGear(g);
-            Services.UI.SetManualGear(_reverseGear ? HGate.Reverse : _gearbox.Gear);
+            Services.UI.SetManualGear(_reverseGear ? ManualRules.ReverseGear : _gearbox.Gear);
         }
 
         /// <summary>Every frame while driving (after the speed update).</summary>

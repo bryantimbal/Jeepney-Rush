@@ -171,5 +171,44 @@ namespace JeepneyRush.Tests
             for (int i = 0; i < 120; i++) d.Tick(1f / 60f, 10f, false, false, false);
             Assert.AreEqual(JeepneyDrivetrain.IdleRpm, d.Rpm, 80f);
         }
+
+        [Test]
+        public void ExpertNeedsTheClutchToChangeGearAndTheClutchCutsTheDrive()
+        {
+            var g = new ManualGearbox();
+            Assert.AreEqual(GearShift.NoClutch, g.Select(2, 4f, expert: true), "Expert: no clutch, no shift");
+            Assert.AreEqual(1, g.Gear);
+            g.ClutchIn = true;
+            Assert.IsFalse(g.Driving, "clutch in: the engine is not driving the wheels");
+            Assert.AreEqual(0f, g.SpeedCap);
+            Assert.AreNotEqual(GearShift.NoClutch, g.Select(2, 4f, expert: true));
+            Assert.AreEqual(2, g.Gear);
+            g.ClutchIn = false;
+            Assert.IsTrue(g.Driving);
+            // Assisted: tap a gear, no clutch needed
+            Assert.AreNotEqual(GearShift.NoClutch, g.Select(3, 8f));
+            Assert.AreEqual(3, g.Gear);
+            // standing in 3rd with the clutch held does not stall; letting it out does
+            g.ClutchIn = true;
+            Assert.AreEqual(GearShift.None, g.Tick(0f, true));
+            Assert.IsFalse(g.Stalled);
+            g.ClutchIn = false;
+            Assert.AreEqual(GearShift.Stalled, g.Tick(0f, true));
+            // after a stall a gear can be picked without the clutch (START is what matters)
+            Assert.AreEqual(GearShift.Ok, g.Select(1, 0f, expert: true));
+            g.Reset();
+            Assert.IsFalse(g.ClutchIn);
+        }
+
+        [Test]
+        public void GearNamesForTheCluster()
+        {
+            Assert.AreEqual("1st", ManualRules.GearName(1));
+            Assert.AreEqual("2nd", ManualRules.GearName(2));
+            Assert.AreEqual("3rd", ManualRules.GearName(3));
+            Assert.AreEqual("5th", ManualRules.GearName(5));
+            Assert.AreEqual("N", ManualRules.GearName(0));
+            Assert.AreEqual("R", ManualRules.GearName(ManualRules.ReverseGear));
+        }
     }
 }

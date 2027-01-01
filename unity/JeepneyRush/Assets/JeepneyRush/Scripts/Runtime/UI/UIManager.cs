@@ -801,15 +801,13 @@ namespace JeepneyRush
             void Down(int id)
             {
                 pointer = id;
-                b.style.translate = new Translate(0, 8, 0);
-                b.style.borderBottomWidth = 8;
+                if (!PedalPress(b, true)) { b.style.translate = new Translate(0, 8, 0); b.style.borderBottomWidth = 8; } // manual pedals: pressed picture
                 set(true);
             }
             void Up()
             {
                 pointer = -1;
-                b.style.translate = new Translate(0, 0, 0);
-                b.style.borderBottomWidth = 16;
+                if (!PedalPress(b, false)) { b.style.translate = new Translate(0, 0, 0); b.style.borderBottomWidth = 16; }
                 set(false);
             }
             b.RegisterCallback<PointerDownEvent>(e => { if (pointer >= 0) return; Down(e.pointerId); b.CapturePointer(e.pointerId); e.StopPropagation(); });

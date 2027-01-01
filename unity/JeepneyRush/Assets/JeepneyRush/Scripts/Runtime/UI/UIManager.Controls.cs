@@ -15,7 +15,7 @@ namespace JeepneyRush
     {
         private VisualElement _ctlBottom, _ctlLeft, _ctlRight, _ctlTopRow, _hornCentre, _speedBox;
         private VisualElement _brakeBtn, _gasBtn, _hornBtn, _steerLeftBtn, _steerRightBtn, _steerRow;
-        private VisualElement _wheelEl, _wheelImg, _controls, _pedalCol;
+        private VisualElement _wheelEl, _wheelImg, _controls;
         private readonly VirtualWheel _vwheel = new VirtualWheel();
         private readonly List<System.Action> _holdReleases = new List<System.Action>();
         private float _ctlOpacity = 1f;
@@ -125,26 +125,31 @@ namespace JeepneyRush
             _ctlRight.style.alignItems = lefty ? Align.FlexStart : Align.FlexEnd;
             _ctlTopRow.style.flexDirection = lefty ? FlexDirection.RowReverse : FlexDirection.Row;
             float w = 300 * k, h = 180 * k, small = 140 * k, gap = 16 * k;
-            // manual with the H-pattern: GAS and BRAKE 80% size, the freed room goes to a bigger gate
-            bool bigGate = BigGate;
-            if (bigGate) { w = 240 * k; h = 144 * k; }
             if (mode == SteerMode.Tilt)
             {
-                float tp = (bigGate ? 200 : 245) * k;
                 Shape(_boostBtn, 170 * k, 170 * k, 50 * k, 16);
                 _boostBtn.style.marginBottom = 12;
-                Shape(_brakeBtn, tp, tp, tp * 0.24f, 20);
                 _ctlLeft.Add(_boostBtn);
-                _ctlLeft.Add(_brakeBtn);
-                // right thumb: (GEAR) BUSINA right above GAS
-                Shape(_hornBtn, 170 * k, 170 * k, 85 * k, 20);
-                _hornBtn.style.marginBottom = 12;
-                Shape(_gasBtn, tp, tp, tp * 0.24f, 20);
-                _gearBtn.style.marginBottom = 12;
-                _gearBtn.style.marginLeft = _gearBtn.style.marginRight = 0;
-                _ctlRight.Add(_gearBtn);
-                _ctlRight.Add(_hornBtn);
-                _ctlRight.Add(WithShifter(_gasBtn, k, lefty, tp, tp, tp)); // manual: shifter beside GAS
+                var tiltPanel = ManualPanel(k, lefty, 170 * k);
+                if (tiltPanel != null)
+                {
+                    _ctlRight.Add(tiltPanel); // manual: cluster + gear selector + CLUTCH/BRAKE/GAS (TURBO stays left)
+                }
+                else
+                {
+                    Shape(_brakeBtn, 245 * k, 245 * k, 245 * k * 0.24f, 20);
+                    _ctlLeft.Add(_brakeBtn);
+                    // right thumb: (GEAR) BUSINA right above GAS
+                    Shape(_hornBtn, 170 * k, 170 * k, 85 * k, 20);
+                    _hornBtn.style.marginBottom = 12;
+                    _hornBtn.style.marginLeft = _hornBtn.style.marginRight = 0;
+                    Shape(_gasBtn, 245 * k, 245 * k, 245 * k * 0.24f, 20);
+                    _gearBtn.style.marginBottom = 12;
+                    _gearBtn.style.marginLeft = _gearBtn.style.marginRight = 0;
+                    _ctlRight.Add(_gearBtn);
+                    _ctlRight.Add(_hornBtn);
+                    _ctlRight.Add(_gasBtn);
+                }
             }
             else
             {
@@ -172,27 +177,32 @@ namespace JeepneyRush
                     _steerRow.Add(_steerRightBtn);
                     _ctlLeft.Add(_steerRow);
                 }
-                // right thumb: (GEAR) BUSINA above GAS above BRAKE
-                Shape(_hornBtn, small, small, small / 2, 14);
-                _hornBtn.style.marginBottom = 0;
-                _gearBtn.style.marginBottom = 0;
-                _gearBtn.style.marginRight = lefty ? 0 : 12;
-                _gearBtn.style.marginLeft = lefty ? 12 : 0;
-                _ctlTopRow.style.marginBottom = gap;
-                _ctlTopRow.style.alignItems = Align.Center;
-                _ctlTopRow.Add(_gearBtn);
-                _ctlTopRow.Add(_hornBtn);
-                _ctlRight.Add(_ctlTopRow);
-                Shape(_gasBtn, w, h, (bigGate ? 38 : 44) * k, 16);
-                Shape(_brakeBtn, w, h, (bigGate ? 38 : 44) * k, 16);
-                _brakeBtn.style.marginTop = gap;
-                _pedalCol ??= UiKit.Box("pedalCol");
-                _pedalCol.Clear();
-                _pedalCol.style.alignItems = lefty ? Align.FlexStart : Align.FlexEnd;
-                _pedalCol.Add(_gasBtn);
-                _pedalCol.Add(_brakeBtn);
                 float leftW = mode == SteerMode.Wheel ? (d.wheelSize == 0 ? 300f : d.wheelSize == 2 ? 420f : 360f) : 205 * k * 2 + gap;
-                _ctlRight.Add(WithShifter(_pedalCol, k, lefty, h * 2 + gap, leftW, w)); // manual: shifter beside GAS and BRAKE
+                var panel = ManualPanel(k, lefty, leftW);
+                if (panel != null)
+                {
+                    _ctlRight.Add(panel); // manual: cluster (+ BUSINA) + gear selector + CLUTCH/BRAKE/GAS
+                }
+                else
+                {
+                    // right thumb: (GEAR) BUSINA above GAS above BRAKE
+                    Shape(_hornBtn, small, small, small / 2, 14);
+                    _hornBtn.style.marginBottom = 0;
+                    _hornBtn.style.marginLeft = _hornBtn.style.marginRight = 0;
+                    _gearBtn.style.marginBottom = 0;
+                    _gearBtn.style.marginRight = lefty ? 0 : 12;
+                    _gearBtn.style.marginLeft = lefty ? 12 : 0;
+                    _ctlTopRow.style.marginBottom = gap;
+                    _ctlTopRow.style.alignItems = Align.Center;
+                    _ctlTopRow.Add(_gearBtn);
+                    _ctlTopRow.Add(_hornBtn);
+                    _ctlRight.Add(_ctlTopRow);
+                    Shape(_gasBtn, w, h, 44 * k, 16);
+                    Shape(_brakeBtn, w, h, 44 * k, 16);
+                    _brakeBtn.style.marginTop = gap;
+                    _ctlRight.Add(_gasBtn);
+                    _ctlRight.Add(_brakeBtn);
+                }
             }
             ApplyControlOpacity();
         }
@@ -207,7 +217,7 @@ namespace JeepneyRush
         private void UpdateGearVisibility(int kmh, bool reverse)
         {
             if (_gearBtn == null) return;
-            bool show = (reverse || kmh <= 2) && !(_manualOn && ShifterStyle == 1); // H-pattern: R is in the gate
+            bool show = (reverse || kmh <= 2) && !_manualOn; // manual: R is on the gear selector
             if ((_gearBtn.resolvedStyle.display == DisplayStyle.Flex) != show) Show(_gearBtn, show);
         }
 
@@ -261,7 +271,12 @@ namespace JeepneyRush
                     Toast("Mag-a-apply sa susunod na biyahe."); // the gearbox is chosen at the start of a ride
                 else if (i == 1) Toast("Ikaw ang magkakambyo: 5 gears + R. SAKTONG KAMBYO = +50!");
             }));
-            c.Add(Segmented("Shifter", new[] { "Up/Down buttons", "H-pattern" }, () => d().shifterStyle, i => { d().shifterStyle = i; Apply(); }));
+            c.Add(Segmented("Shifting", new[] { "Assisted", "Expert" }, () => d().clutchMode, i =>
+            {
+                d().clutchMode = i;
+                Apply();
+                Toast(i == 0 ? "Assisted: i-tap lang ang gear, kusa ang clutch." : "Expert: tapakan ang CLUTCH, i-tap ang gear, bitawan.");
+            }));
             c.Add(Toggle("Shift hints", () => d().shiftHints, v => { d().shiftHints = v; Apply(); }));
 
             c.Add(Heading("TILT"));
@@ -338,6 +353,14 @@ namespace JeepneyRush
             if (_brakeBtn == null || on == _paraHintOn) return;
             _paraHintOn = on;
             var label = _brakeBtn.Q<Label>();
+            if (PedalSkinned(_brakeBtn))
+            {
+                // manual pedal art: the pedal glows yellow instead of turning into a yellow button
+                _brakeBtn.style.unityBackgroundImageTintColor = on ? UiKit.Hex("#FFE066") : Color.white;
+                if (on && !ReduceMotion) ParaPulse();
+                if (!on) _brakeBtn.style.scale = new Scale(Vector3.one);
+                return;
+            }
             if (on)
             {
                 _brakeColor = _brakeBtn.resolvedStyle.backgroundColor;

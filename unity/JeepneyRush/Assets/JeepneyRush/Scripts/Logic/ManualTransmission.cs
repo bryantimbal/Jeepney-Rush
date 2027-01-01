@@ -3,7 +3,7 @@ using JeepneyRush.Logic.Audio;
 
 namespace JeepneyRush.Logic
 {
-    public enum GearShift { None, Ok, Perfect, Grind, Stalled }
+    public enum GearShift { None, Ok, Perfect, Grind, Stalled, NoClutch }
 
     /// <summary>
     /// Settings ▸ Controls ▸ TRANSMISSION: Automatic (default) or Manual, for the classic diesel
@@ -23,6 +23,14 @@ namespace JeepneyRush.Logic
         /// <summary>The rev gauge's shift light starts filling here (5 lamps up to the red line).</summary>
         public const float ShiftLightStart = 1900f;
         public const int PerfectShiftScore = 50;
+        /// <summary>The R button's gear number (N is 0, forward gears 1..5).</summary>
+        public const int ReverseGear = -1;
+        /// <summary>Settings ▸ Shifting: Assisted (tap a gear, the clutch works itself) or Expert (hold CLUTCH, tap, release).</summary>
+        public const int Assisted = 0, Expert = 1;
+
+        /// <summary>Cluster label: "1st".."5th", "N" or "R".</summary>
+        public static string GearName(int gear) => gear == ReverseGear ? "R" : gear <= 0 ? "N"
+            : gear + (gear == 1 ? "st" : gear == 2 ? "nd" : gear == 3 ? "rd" : "th");
         /// <summary>
         /// Server bound: a perfect shift needs a climb through the gears (each gear once per climb,
         /// and a new climb only after stopping), so at most one per 60 m driven plus a few.
@@ -81,19 +89,24 @@ namespace JeepneyRush.Logic
         /// <summary>Perfect shifts this run (reported to the server, which bounds it).</summary>
         public int PerfectShifts { get; private set; }
 
+        /// <summary>The CLUTCH pedal is held: the engine is disconnected from the wheels (no drive, no stall).</summary>
+        public bool ClutchIn { get; set; }
+
         public void Reset()
         {
+            ClutchIn = false;
             Gear = 1;
             Stalled = false;
             ClimbTop = 1;
             PerfectShifts = 0;
         }
 
-        /// <summary>Puts the stick in a gear (H-pattern: any slot; buttons: one step). 0 = neutral.</summary>
-        public GearShift Select(int gear, float speed)
+        /// <summary>Puts the stick in a gear (the gear selector: any gear). 0 = neutral. Expert: needs the clutch held.</summary>
+        public GearShift Select(int gear, float speed, bool expert = false)
         {
             gear = Math.Max(0, Math.Min(5, gear));
             if (gear == Gear) return GearShift.None;
+            if (expert && !ClutchIn && !Stalled) return GearShift.NoClutch; // Expert: hold CLUTCH to change gear
             float v = Math.Abs(speed);
             bool standing = v < ManualRules.StandingSpeed;
             if (!standing && gear >= 1 && !Stalled && JeepneyDrivetrain.RpmAt(v, gear) > ManualRules.GrindRpm)
@@ -126,7 +139,7 @@ namespace JeepneyRush.Logic
         {
             float v = Math.Abs(speed);
             if (v < ManualRules.StandingSpeed) ClimbTop = Math.Max(1, Gear);
-            if (Stalled || !drive || Gear < 3 || v >= ManualRules.StandingSpeed) return GearShift.None;
+            if (Stalled || !drive || ClutchIn || Gear < 3 || v >= ManualRules.StandingSpeed) return GearShift.None;
             Stalled = true;
             return GearShift.Stalled;
         }
@@ -141,7 +154,7 @@ namespace JeepneyRush.Logic
         }
 
         /// <summary>The engine drives the wheels (in gear and running).</summary>
-        public bool Driving => !Stalled && Gear >= 1;
+        public bool Driving => !Stalled && Gear >= 1 && !ClutchIn;
 
         /// <summary>Most the jeepney can do in the current gear (0 in neutral or stalled).</summary>
         public float SpeedCap => Driving ? ManualRules.TopSpeed(Gear) : 0f;

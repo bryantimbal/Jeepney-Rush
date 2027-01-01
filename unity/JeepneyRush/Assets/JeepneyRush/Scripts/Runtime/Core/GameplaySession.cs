@@ -895,12 +895,12 @@ namespace JeepneyRush
                 // gear R + GAS backs up; stops at the reverse limit, when back at a PARA zone or
                 // gas station pad, or right before backing into something (parking sensor)
                 bool room = _score.Distance > _score.MaxDistance - _cfg.reverseLimit && _inZone == null && _stationZone == null && ClearanceBehind() > 0.8f;
-                float target = gasHeld && room ? -_cfg.reverseSpeed : 0f;
+                float target = gasHeld && room && !(_manual && (_gearbox.ClutchIn || _gearbox.Stalled)) ? -_cfg.reverseSpeed : 0f; // manual: clutch in / stalled = no drive
                 _speed = Mathf.MoveTowards(_speed, target, (room ? 3f : 12f) * dt);
             }
             else if (_manual && !_gearbox.Driving)
             {
-                // manual: neutral or a stalled engine – no drive, the jeepney rolls to a stop
+                // manual: neutral, CLUTCH held or a stalled engine – no drive, the jeepney rolls to a stop
                 if (_speed < 0) _speed = Mathf.MoveTowards(_speed, 0f, _cfg.brakeDecel * dt);
                 else _speed = Mathf.MoveTowards(_speed, 0f, 2.2f * dt);
             }

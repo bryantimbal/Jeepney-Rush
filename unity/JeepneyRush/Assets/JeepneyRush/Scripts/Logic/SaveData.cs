@@ -34,9 +34,9 @@ namespace JeepneyRush.Logic
         public bool laneAssist = true;
         /// <summary>Transmission for the classic diesel jeepneys: false = automatic (default), true = manual (ManualRules).</summary>
         public bool manualTransmission;
-        /// <summary>Manual shifter: 0 = SHIFT UP / SHIFT DOWN buttons, 1 = H-pattern gate (drag the knob).</summary>
-        public int shifterStyle;
-        /// <summary>Manual: SHIFT UP glows and the H-pattern shows the next gear in green.</summary>
+        /// <summary>Manual shifting: 0 Assisted (tap a gear), 1 Expert (hold CLUTCH, tap a gear, release).</summary>
+        public int clutchMode;
+        /// <summary>Manual: the gear to shift to next is outlined in yellow on the gear selector.</summary>
         public bool shiftHints = true;
         // ---- steering & controls (Settings ▸ Controls)
         /// <summary>Most steering the input can ask for (0.7 .. 1).</summary>
@@ -275,7 +275,7 @@ namespace JeepneyRush.Logic
             d.tiltSmoothing = Fix(d.tiltSmoothing, 4f, 30f, 14f);
             if (float.IsNaN(d.tiltCentre) || Math.Abs(d.tiltCentre) > 1f) { d.tiltCentre = 0; d.tiltCalibrated = false; }
             if (d.wheelSize < 0 || d.wheelSize > 2) d.wheelSize = 1;
-            if (d.shifterStyle < 0 || d.shifterStyle > 1) d.shifterStyle = 0;
+            if (d.clutchMode < 0 || d.clutchMode > 1) d.clutchMode = 0;
             if (d.orientation < 0 || d.orientation > 2) d.orientation = 0;
             if (float.IsNaN(d.tiltCentreLand) || Math.Abs(d.tiltCentreLand) > 1f) { d.tiltCentreLand = 0; d.tiltCalibratedLand = false; }
             if (float.IsNaN(d.tiltRoll) || Math.Abs(d.tiltRoll) > 90f) { d.tiltRoll = 0; d.tiltRollCal = false; }
