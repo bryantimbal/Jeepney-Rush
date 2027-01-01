@@ -18,8 +18,9 @@ namespace JeepneyRush.EditorTools
     {
         private static string[] EnabledScenes() => EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
 
-        [MenuItem("Jeepney Rush/Build/Android APK (development)", priority = 20)]
-        public static void BuildApk() => Build(false, true);
+        /// <summary>A test APK built like the Play release (no development build, everything locked as on Google Play).</summary>
+        [MenuItem("Jeepney Rush/Build/Android APK (test install)", priority = 20)]
+        public static void BuildApk() => Build(false, false);
 
         [MenuItem("Jeepney Rush/Build/Android AAB (release, Google Play)", priority = 21)]
         public static void BuildAab() => Build(true, false);
@@ -42,7 +43,11 @@ namespace JeepneyRush.EditorTools
             if (EnabledScenes().Length == 0) ProjectSetup.CreateScenes();
             ApplySigningFromEnvironment();
             AppIcons.Apply(); // also for development builds, so test installs show the real icon
-            if (!development && !ReleaseTools.PreflightForBuild())
+            EditorUserBuildSettings.development = development;
+            // the Play upload runs the full preflight; a test APK gets the same release player settings
+            // (IL2CPP, ARM64, not a development build) without the upload checks (version code, ad ids)
+            if (!aab) ReleaseTools.ApplyReleaseSettings();
+            if (aab && !development && !ReleaseTools.PreflightForBuild())
             {
                 if (Application.isBatchMode) EditorApplication.Exit(2);
                 else EditorUtility.DisplayDialog("Release build stopped", "The preflight found errors – see the Console (Jeepney Rush ▸ Release ▸ Run Preflight Check).", "OK");

@@ -72,7 +72,7 @@ and press **Play**. Keyboard: ← → lanes, Space jump, Shift gas, B brake, H h
 
 ## 7. Build for Android
 
-* Test APK: **Jeepney Rush ▸ Build ▸ Android APK (development)**.
+* Test APK: **Jeepney Rush ▸ Build ▸ Android APK (test install)** – built like the Play release (not a development build), with premium routes and jeepneys locked as on Google Play.
 * Google Play:
   1. **Jeepney Rush ▸ Release ▸ Bump Version** (the version code must be higher than the last upload; the
      live version is 1.4.1, code 7).

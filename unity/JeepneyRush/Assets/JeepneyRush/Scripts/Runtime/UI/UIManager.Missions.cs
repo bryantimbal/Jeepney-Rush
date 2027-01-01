@@ -189,7 +189,7 @@ namespace JeepneyRush
             foreach (var e in Environments.All)
             {
                 var env = e;
-                bool reached = DevUnlock.All || Environments.IsUnlocked(e.Kind, d.bestDistance); // development builds: everything open
+                bool reached = DevUnlock.All || Environments.IsUnlocked(e.Kind, d.bestDistance); // DevUnlock: off in every build
                 bool pass = RoutePass.HasPass(d, e.Kind);
                 bool unlocked = reached && pass;
                 bool selected = d.selectedEnvironment == (int)e.Kind;
