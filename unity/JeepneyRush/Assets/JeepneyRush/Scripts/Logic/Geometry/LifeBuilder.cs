@@ -49,6 +49,32 @@ namespace JeepneyRush.Logic.Geometry
         /// facing +Z; 38 m long, at most <see cref="MrtTrainHeight"/> above the rails (under the wires and the flyovers).
         /// </summary>
         public const float MrtTrainHeight = 3.1f;
+        /// <summary>How far each door leaf slides open (m).</summary>
+        public const float MrtDoorSlide = 0.62f;
+
+        /// <summary>
+        /// Where the MRT train's sliding door leaves sit when closed (in the train's own space), and the
+        /// way each slides to open (±1 along z): 3 cars × 2 doorways × 2 sides × 2 leaves.
+        /// </summary>
+        public static System.Collections.Generic.IEnumerable<(V3 pos, float dir)> MrtDoorLeaves()
+        {
+            const float len = 12.4f, gap = 12.8f;
+            for (int c = -1; c <= 1; c++)
+                foreach (float dz in new[] { -len / 4, len / 4 })
+                    foreach (float sx in new[] { -1.505f, 1.505f })
+                        foreach (float e in new[] { -1f, 1f })
+                            yield return (new V3(sx, 1.25f, c * gap + dz + e * 0.325f), e);
+        }
+
+        /// <summary>One sliding door leaf: steel with a window, centred on its own origin.</summary>
+        public static MeshData MrtDoorLeaf()
+        {
+            var b = new MeshBuilder();
+            b.Box("paint", "#C3C8D0", 0.025f, 2.1f, 0.64f, 0, 0, 0);
+            b.Box("glass", "#22344A", 0.03f, 0.8f, 0.44f, 0, 0.45f, 0);
+            b.Box("paint", "#1F4FA8", 0.03f, 0.2f, 0.64f, 0, -0.65f, 0);
+            return b.Data;
+        }
 
         public static MeshData MrtTrain()
         {
@@ -63,7 +89,10 @@ namespace JeepneyRush.Logic.Geometry
                 b.Box("glass", "#22344A", 2.96f, 0.9f, len - 1.6f, 0, 1.9f, cz);
                 b.Box("nightglow", "#F2F8FF", 2.98f, 0.8f, len - 1.8f, 0, 1.9f, cz);
                 foreach (float dz in new[] { -len / 4, len / 4 }) foreach (float sx in new[] { -1.49f, 1.49f })
-                    b.Box("paint", "#C3C8D0", 0.02f, 2.1f, 1.3f, sx, 1.25f, cz + dz);                  // doors
+                {
+                    b.Box("paint", "#1B2230", 0.02f, 2.1f, 1.3f, sx, 1.25f, cz + dz);                  // doorway (the leaves slide over it: MrtDoorLeaf)
+                    b.Box("nightglow", "#F2F8FF", 0.025f, 1.9f, 1.1f, sx, 1.25f, cz + dz);             // lit inside at night
+                }
                 b.Box("paint", "#2B2D31", 2.2f, 0.45f, len - 3f, 0, -0.1f, cz);                       // bogies and skirt
                 b.Box("paint", "#5C5F66", 0.9f, 0.1f, 2f, 0, 3.05f, cz);                              // roof unit (low: flyovers cross above)
             }

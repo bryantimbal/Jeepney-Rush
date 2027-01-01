@@ -135,5 +135,39 @@ namespace JeepneyRush.Tests
                 Assert.AreEqual(JeepneyRush.Logic.MrtRun.StationVariant(v), canopy, "variant " + v);
             }
         }
+
+        [Test]
+        public void DoorsOpenOnlyWhileTheTrainStandsAtAStation()
+        {
+            const float dwell = JeepneyRush.Logic.MrtRun.DwellSeconds;
+            Assert.AreEqual(0f, JeepneyRush.Logic.MrtRun.DoorOpen(0f), "running: shut");
+            Assert.AreEqual(0f, JeepneyRush.Logic.MrtRun.DoorOpen(dwell), "just stopped: still shut");
+            Assert.AreEqual(1f, JeepneyRush.Logic.MrtRun.DoorOpen(dwell / 2f), "open in the middle of the wait");
+            Assert.AreEqual(0f, JeepneyRush.Logic.MrtRun.DoorOpen(0.5f), "shut again before it leaves");
+            float last = 0f;
+            for (float left = dwell; left > dwell / 2f; left -= 0.05f)
+            {
+                float k = JeepneyRush.Logic.MrtRun.DoorOpen(left);
+                Assert.GreaterOrEqual(k, last - 1e-4f, "opens smoothly");
+                last = k;
+            }
+        }
+
+        [Test]
+        public void DoorLeavesSitOnTheTrainsSides()
+        {
+            var leaves = LifeBuilder.MrtDoorLeaves().ToList();
+            Assert.AreEqual(24, leaves.Count, "3 cars x 2 doorways x 2 sides x 2 leaves");
+            var leaf = LifeBuilder.MrtDoorLeaf();
+            float half = leaves.Max(l => Math.Abs(l.pos.X)) + leaf.Positions.Max(p => Math.Abs(p.X));
+            Assert.Less(half * 2f, SceneryCities.MrtTrack * 2f - 0.2f, "two trains still pass with doors on");
+            var doorways = new List<float>();
+            for (int c = -1; c <= 1; c++) foreach (float dz in new[] { -3.1f, 3.1f }) doorways.Add(c * 12.8f + dz);
+            foreach (var (pos, dir) in leaves)
+            {
+                float mid = doorways.OrderBy(d => Math.Abs(d - pos.Z)).First();
+                Assert.AreEqual(Math.Sign(dir), Math.Sign(pos.Z - mid), "each leaf slides away from the middle of its doorway");
+            }
+        }
     }
 }

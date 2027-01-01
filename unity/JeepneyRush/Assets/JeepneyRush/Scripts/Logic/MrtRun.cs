@@ -17,6 +17,22 @@ namespace JeepneyRush.Logic
         /// <summary>Within this of the stop (m) a slow train has arrived; it creeps in no slower than this (m/s).</summary>
         public const float StopWindow = 0.4f, Creep = 0.7f;
 
+        /// <summary>Doors: they start to open this long after the train stops, take this long to open or
+        /// close, and are shut again this long before it leaves (s).</summary>
+        public const float DoorDelay = 0.8f, DoorMove = 0.9f, DoorShutBefore = 1.2f;
+
+        /// <summary>
+        /// How far open the doors are (0 shut … 1 open) with <paramref name="dwellLeft"/> seconds of the
+        /// station wait left (0 or less: running, doors shut).
+        /// </summary>
+        public static float DoorOpen(float dwellLeft)
+        {
+            if (dwellLeft <= 0f) return 0f;
+            float elapsed = DwellSeconds - dwellLeft;
+            float open = (elapsed - DoorDelay) / DoorMove, shut = (dwellLeft - DoorShutBefore) / DoorMove;
+            return Math.Max(0f, Math.Min(1f, Math.Min(open, shut)));
+        }
+
         /// <summary>Is this EDSA scenery variant a slice with an MRT station (SceneryProvinces.ChunkVariant)?</summary>
         public static bool StationVariant(int variant) => variant == 2 || variant == 6;
 

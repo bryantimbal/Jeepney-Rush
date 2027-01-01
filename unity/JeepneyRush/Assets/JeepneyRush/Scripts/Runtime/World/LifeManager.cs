@@ -19,7 +19,8 @@ namespace JeepneyRush
         private sealed class Flock { public Transform T; public Vector3 Vel; public readonly List<Bird> Birds = new List<Bird>(); }
 
         /// <summary>An MRT train: V is its current velocity along z, Cruise its signed line speed; it stops at the stations.</summary>
-        private sealed class Train { public Transform T; public float X, Z, V, Cruise, Wait, Dwell; public Transform Target, Left; }
+        private sealed class Train { public Transform T; public float X, Z, V, Cruise, Wait, Dwell, Doors; public Transform Target, Left;
+            public readonly List<(Transform t, Vector3 shut, float dir)> Leaves = new List<(Transform, Vector3, float)>(); }
         /// <summary>EDSA: where the MRT stations are (the train stops at each one).</summary>
         public RoadManager Road;
         private readonly List<Train> _trains = new List<Train>();
@@ -64,6 +65,14 @@ namespace JeepneyRush
                     t.V = t.Cruise;
                     t.T = ModelLibrary.Instantiate(ModelLibrary.Get("mrt_train", LifeBuilder.MrtTrain), "MrtTrain" + i, _ground, castShadows: false).transform;
                     t.T.localRotation = Quaternion.Euler(0, t.Cruise > 0 ? 0f : 180f, 0);
+                    var leaf = ModelLibrary.Get("mrt_door", LifeBuilder.MrtDoorLeaf);
+                    foreach (var (pos, dir) in LifeBuilder.MrtDoorLeaves())
+                    {
+                        var d = ModelLibrary.Instantiate(leaf, "Door", t.T, castShadows: false).transform;
+                        var shut = new Vector3(pos.X, pos.Y, pos.Z);
+                        d.localPosition = shut;
+                        t.Leaves.Add((d, shut, dir));
+                    }
                     t.Z = Random.Range(20f, 200f);
                     _trains.Add(t);
                 }
@@ -287,6 +296,7 @@ namespace JeepneyRush
                     t.T.gameObject.SetActive(true);
                 }
                 StepTrain(t, dt);
+                SetDoors(t, MrtRun.DoorOpen(t.Dwell));
                 t.Z += (t.V - speed) * dt;
                 if (t.Z < -80f || t.Z > 290f)
                 {
@@ -296,6 +306,15 @@ namespace JeepneyRush
                 }
                 t.T.localPosition = new Vector3(t.X, SceneryCities.MrtRailY, t.Z);
             }
+        }
+
+        /// <summary>Slides the door leaves (only when they move).</summary>
+        private static void SetDoors(Train t, float open)
+        {
+            if (Mathf.Abs(open - t.Doors) < 0.001f) return;
+            t.Doors = open;
+            foreach (var (leaf, shut, dir) in t.Leaves)
+                leaf.localPosition = shut + new Vector3(0f, 0f, dir * LifeBuilder.MrtDoorSlide * open);
         }
 
         /// <summary>One train's speed: stopping at the next station, waiting there, pulling away.</summary>
