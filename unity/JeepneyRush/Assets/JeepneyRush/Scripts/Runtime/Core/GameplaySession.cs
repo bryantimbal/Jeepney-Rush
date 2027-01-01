@@ -166,6 +166,7 @@ namespace JeepneyRush
         private RefuelQuote _quote;
         private float _refuelLeft, _refuelWalk, _stationDwell, _emptyT, _sputterT, _pumpSfxT;
         private bool _refuelling, _lowWarned, _engineDead;
+        private float _brakeHeldT; // how long BRAKE has been held (BrakeHold)
         private int _refuels;
         public FuelTank Fuel => _fuel;
         private bool _dying;
@@ -491,6 +492,7 @@ namespace JeepneyRush
             _hill = 1f; _climbWarned = false;
             _wetDistance = 0;
             _gasWas = false;
+            _brakeHeldT = 0f;
             _dwell = _loadT = _beepT = 0;
             _reverseGear = false;
             Services.UI.SetGear(false);
@@ -866,6 +868,7 @@ namespace JeepneyRush
             _gasWas = _player.GasHeld;
             _difficulty.Tick(_score.Distance);
             float intro = Mathf.Clamp01(_runTime / 1.2f);
+            _brakeHeldT = brakeHeld ? _brakeHeldT + dt : 0f;
             if (_dying || _loadT > 0 || _refuelling)
             {
                 // crashing, or passengers getting on/off: the jeepney stays put
@@ -880,7 +883,7 @@ namespace JeepneyRush
             {
                 // real brakes: decelerate to a complete stop and hold it (never reverses by itself).
                 // PARA assist: inside a stop box or on the gas pad, the jeepney always stops before the far line
-                float decel = _cfg.brakeDecel * _brakeGrip; // ash or sand under the tyres: longer stops
+                float decel = _cfg.brakeDecel * _brakeGrip * BrakeHold.Factor(_brakeHeldT); // ash or sand: longer stops; held for seconds: firmer
                 if (_speed > 0f && ParaBox(out float zz, out float zl))
                 {
                     decel = StopRules.AssistDecel(_speed, zz, zl, _cfg);
