@@ -69,7 +69,11 @@ namespace JeepneyRush.Tests
         [Test]
         public void TrainsRunUnderTheWiresAndTheFlyovers()
         {
-            var t = LifeBuilder.MrtTrain();
+            for (int livery = 0; livery < LifeBuilder.MrtLiveries; livery++) TrainFits(LifeBuilder.MrtTrain(livery));
+        }
+
+        private static void TrainFits(MeshData t)
+        {
             float top = t.Positions.Max(p => p.Y), len = t.Positions.Max(p => p.Z) - t.Positions.Min(p => p.Z);
             Assert.LessOrEqual(top, LifeBuilder.MrtTrainHeight + 0.001f);
             Assert.That(len, Is.InRange(36f, 40f), "three cars");
@@ -158,7 +162,7 @@ namespace JeepneyRush.Tests
         {
             var leaves = LifeBuilder.MrtDoorLeaves().ToList();
             Assert.AreEqual(24, leaves.Count, "3 cars x 2 doorways x 2 sides x 2 leaves");
-            var leaf = LifeBuilder.MrtDoorLeaf();
+            var leaf = LifeBuilder.MrtDoorLeaf(1);
             float half = leaves.Max(l => Math.Abs(l.pos.X)) + leaf.Positions.Max(p => Math.Abs(p.X));
             Assert.Less(half * 2f, SceneryCities.MrtTrack * 2f - 0.2f, "two trains still pass with doors on");
             var doorways = new List<float>();

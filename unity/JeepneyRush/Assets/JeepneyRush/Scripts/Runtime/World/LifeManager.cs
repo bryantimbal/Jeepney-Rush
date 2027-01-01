@@ -61,11 +61,12 @@ namespace JeepneyRush
                 // one train each way: northbound on the inner track (with the traffic), southbound on the outer one
                 for (int i = 0; i < 2; i++)
                 {
+                    int livery = i % LifeBuilder.MrtLiveries;
                     var t = new Train { X = SceneryCities.MrtX + (i == 0 ? SceneryCities.MrtTrack : -SceneryCities.MrtTrack), Cruise = (i == 0 ? 1f : -1f) * Random.Range(14f, 18f) };
                     t.V = t.Cruise;
-                    t.T = ModelLibrary.Instantiate(ModelLibrary.Get("mrt_train", LifeBuilder.MrtTrain), "MrtTrain" + i, _ground, castShadows: false).transform;
+                    t.T = ModelLibrary.Instantiate(ModelLibrary.Get("mrt_train_" + livery, () => LifeBuilder.MrtTrain(livery)), "MrtTrain" + i, _ground, castShadows: false).transform;
                     t.T.localRotation = Quaternion.Euler(0, t.Cruise > 0 ? 0f : 180f, 0);
-                    var leaf = ModelLibrary.Get("mrt_door", LifeBuilder.MrtDoorLeaf);
+                    var leaf = ModelLibrary.Get("mrt_door_" + livery, () => LifeBuilder.MrtDoorLeaf(livery)); // one train in each livery
                     foreach (var (pos, dir) in LifeBuilder.MrtDoorLeaves())
                     {
                         var d = ModelLibrary.Instantiate(leaf, "Door", t.T, castShadows: false).transform;

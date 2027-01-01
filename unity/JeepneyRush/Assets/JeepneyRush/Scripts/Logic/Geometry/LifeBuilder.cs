@@ -67,42 +67,76 @@ namespace JeepneyRush.Logic.Geometry
         }
 
         /// <summary>One sliding door leaf: steel with a window, centred on its own origin.</summary>
-        public static MeshData MrtDoorLeaf()
+        public static MeshData MrtDoorLeaf(int livery = 0)
         {
+            var (leaf, trim) = MrtDoorColors(livery);
             var b = new MeshBuilder();
-            b.Box("paint", "#C3C8D0", 0.025f, 2.1f, 0.64f, 0, 0, 0);
+            b.Box("paint", leaf, 0.025f, 2.1f, 0.64f, 0, 0, 0);
+            b.Box("paint", trim, 0.028f, 2.1f, 0.05f, 0, 0, 0.3f);                                     // edge trim
             b.Box("glass", "#22344A", 0.03f, 0.8f, 0.44f, 0, 0.45f, 0);
-            b.Box("paint", "#1F4FA8", 0.03f, 0.2f, 0.64f, 0, -0.65f, 0);
             return b.Data;
         }
 
-        public static MeshData MrtTrain()
+        /// <summary>The two MRT liveries: 0 the original white train (blue window band, red pinstripe), 1 the newer sky-blue train (yellow stripe, black cab face outlined in yellow).</summary>
+        public const int MrtLiveries = 2;
+
+        private struct MrtLook
         {
+            public string Body, Lower, Band, Stripe, Roof, Door, DoorTrim, Face, FaceTrim;
+        }
+
+        private static MrtLook Look(int livery) => livery == 1
+            ? new MrtLook { Body = "#2F8FDB", Lower = "#4B5563", Band = "#2F8FDB", Stripe = "#F2C200", Roof = "#8F969E", Door = "#2F8FDB", DoorTrim = "#1D5FA8", Face = "#17191D", FaceTrim = "#F2C200" }
+            : new MrtLook { Body = "#EEF0F2", Lower = "#EEF0F2", Band = "#2E5DB5", Stripe = "#C8283A", Roof = "#9AA0A6", Door = "#F4F5F6", DoorTrim = "#2E5DB5", Face = "#2E5DB5", FaceTrim = "#EEF0F2" };
+
+        /// <summary>Door leaf colour and trim for a livery (the leaves are their own mesh: MrtDoorLeaf).</summary>
+        public static (string leaf, string trim) MrtDoorColors(int livery) { var k = Look(livery); return (k.Door, k.DoorTrim); }
+
+        public static MeshData MrtTrain(int livery = 0)
+        {
+            var k = Look(livery);
             var b = new MeshBuilder();
             const float len = 12.4f, gap = 12.8f;
             for (int c = -1; c <= 1; c++)
             {
                 float cz = c * gap;
-                b.Box("paint", "#E9EDF2", 2.9f, 3.0f, len, 0, 1.5f, cz);
-                b.Box("paint", "#1F4FA8", 2.94f, 0.35f, len, 0, 0.6f, cz);
-                b.Box("paint", "#F2C200", 2.94f, 0.1f, len, 0, 0.85f, cz);
-                b.Box("glass", "#22344A", 2.96f, 0.9f, len - 1.6f, 0, 1.9f, cz);
-                b.Box("nightglow", "#F2F8FF", 2.98f, 0.8f, len - 1.8f, 0, 1.9f, cz);
+                b.Box("paint", k.Body, 2.9f, 3.0f, len, 0, 1.5f, cz);
+                b.Box("paint", k.Lower, 2.92f, 0.9f, len, 0, 0.55f, cz);                                // lower body
+                b.Box("paint", k.Stripe, 2.94f, livery == 1 ? 0.22f : 0.08f, len, 0, livery == 1 ? 1.05f : 1.3f, cz); // yellow stripe / red pinstripe
+                b.Box("paint", k.Band, 2.93f, 1.2f, len - 1.2f, 0, 1.95f, cz);                           // window band
+                b.Box("glass", "#22344A", 2.96f, 0.85f, len - 1.6f, 0, 2.0f, cz);
+                b.Box("nightglow", "#F2F8FF", 2.98f, 0.75f, len - 1.8f, 0, 2.0f, cz);
                 foreach (float dz in new[] { -len / 4, len / 4 }) foreach (float sx in new[] { -1.49f, 1.49f })
                 {
                     b.Box("paint", "#1B2230", 0.02f, 2.1f, 1.3f, sx, 1.25f, cz + dz);                  // doorway (the leaves slide over it: MrtDoorLeaf)
                     b.Box("nightglow", "#F2F8FF", 0.025f, 1.9f, 1.1f, sx, 1.25f, cz + dz);             // lit inside at night
                 }
+                b.Box("paint", k.Roof, 2.7f, 0.08f, len, 0, 3.0f, cz);                                  // grey roof
                 b.Box("paint", "#2B2D31", 2.2f, 0.45f, len - 3f, 0, -0.1f, cz);                       // bogies and skirt
-                b.Box("paint", "#5C5F66", 0.9f, 0.1f, 2f, 0, 3.05f, cz);                              // roof unit (low: flyovers cross above)
+                b.Box("paint", "#6B7076", 0.9f, 0.1f, 2f, 0, 3.05f, cz);                              // roof unit (low: flyovers cross above)
             }
             foreach (float e in new[] { -1f, 1f })
             {
-                float ez = e * (gap + len / 2);
-                b.Box("glass", "#1B2A3A", 2.6f, 1.1f, 0.06f, 0, 2.0f, ez + e * 0.02f);                 // cab windscreen
-                b.Box("paint", "#1F4FA8", 2.9f, 0.5f, 0.06f, 0, 0.9f, ez + e * 0.02f);
-                foreach (float sx in new[] { -1f, 1f })
-                    b.Box("glow", e > 0 ? "#FFF6D8" : "#FF2B2B", 0.35f, 0.18f, 0.05f, sx, 0.95f, ez + e * 0.05f); // head / tail lights
+                float ez = e * (gap + len / 2), f = ez + e * 0.02f;
+                b.Box("paint", k.Face, 2.9f, 2.9f, 0.05f, 0, 1.5f, f);                                  // cab face
+                if (livery == 1)
+                {
+                    // the newer trains: a black face with a yellow outline, blue corners
+                    b.Box("paint", k.FaceTrim, 2.3f, 0.09f, 0.06f, 0, 2.75f, f + e * 0.005f);
+                    b.Box("paint", k.FaceTrim, 2.3f, 0.09f, 0.06f, 0, 0.35f, f + e * 0.005f);
+                    foreach (float sx in new[] { -1.15f, 1.15f }) b.Box("paint", k.FaceTrim, 0.09f, 2.4f, 0.06f, sx, 1.55f, f + e * 0.005f);
+                    foreach (float sx in new[] { -1.35f, 1.35f }) b.Box("paint", k.Body, 0.22f, 2.9f, 0.06f, sx, 1.5f, f + e * 0.004f);
+                }
+                else
+                {
+                    // the original trains: a blue face, white round the windscreen, red and blue stripes below
+                    b.Box("paint", k.FaceTrim, 2.3f, 1.55f, 0.06f, 0, 2.0f, f + e * 0.004f);
+                    b.Box("paint", "#C8283A", 2.9f, 0.08f, 0.06f, 0, 0.95f, f + e * 0.005f);
+                }
+                b.Box("glass", "#1B2A3A", 2.1f, 1.25f, 0.07f, 0, 2.0f, f + e * 0.01f);                  // windscreen
+                b.Box("paint", "#2B2D31", 1.6f, 0.18f, 0.07f, 0, 2.78f, f + e * 0.012f);               // destination sign
+                foreach (float sx in new[] { -0.8f, 0.8f })
+                    b.Box("glow", e > 0 ? "#FFF6D8" : "#FF2B2B", 0.32f, 0.16f, 0.05f, sx, 0.75f, ez + e * 0.06f); // head / tail lights
             }
             return b.Data;
         }
