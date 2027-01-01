@@ -53,10 +53,14 @@ JEEPNEY RUSH** always opens the Play Store page.
   page) and **MAMAYA NA**.
 
 Setup (once, same way as In-App Update above):
-1. Download **Google Play In-App Review** (`com.google.play.review`) from
-   <https://developers.google.com/unity/packages#play_in-app_review> and add it from tarball
-   (then *External Dependency Manager ▸ Android Resolver ▸ Resolve*).
-2. Add the scripting define `JR_PLAY_REVIEW`.
+1. Download **Google Play In-App Review** (`com.google.play.review`, the `.tgz`) from
+   <https://developers.google.com/unity/packages#play_in-app_review> and add it: Window ▸ Package
+   Manager ▸ **+ ▸ Add package from tarball…**, then *Assets ▸ External Dependency Manager ▸ Android
+   Resolver ▸ Resolve*.
+2. Nothing else in Unity: installing the package from the tarball defines `JR_PLAY_REVIEW` by itself
+   (`JeepneyRush.asmdef` ▸ Version Defines) and the game's scripts already reference `Google.Play.Review`.
+   If you imported the `.unitypackage` into Assets instead, add `JR_PLAY_REVIEW` to Player ▸ Android ▸
+   Scripting Define Symbols by hand.
 
 Testing: like In-App Updates, use *Internal testing* / *Internal app sharing*; with a tester
 account the card shows but a submitted review is not published.
