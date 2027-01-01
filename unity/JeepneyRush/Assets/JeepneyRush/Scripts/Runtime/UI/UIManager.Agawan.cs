@@ -120,6 +120,7 @@ namespace JeepneyRush
         {
             var hb = _hud.worldBound;
             if (float.IsNaN(hb.width) || hb.width <= 0) return;
+            if (_manualOn && _manualPanel != null && PlaceRaceManual(hb)) return;
             bool turbo = _boostBtn != null && _boostBtn.resolvedStyle.display == DisplayStyle.Flex && _boostBtn.worldBound.width > 0;
             bool horn = _hornBtn != null && _hornBtn.resolvedStyle.display == DisplayStyle.Flex && _hornBtn.worldBound.width > 0;
             float cy, w = RaceWidth;
@@ -138,6 +139,29 @@ namespace JeepneyRush
             if (float.IsNaN(rh) || rh <= 0) rh = 70f;
             _race.style.left = (hb.width - w) / 2f;
             _race.style.top = cy - hb.yMin - rh / 2f;
+        }
+
+        /// <summary>
+        /// Manual console: TURBO and BUSINA sit beside the cluster, so the strip goes just above the console
+        /// (portrait) or low in the free middle between the two control columns (landscape).
+        /// </summary>
+        private bool PlaceRaceManual(Rect hb)
+        {
+            float rh = _race.resolvedStyle.height;
+            if (float.IsNaN(rh) || rh <= 0) rh = 70f;
+            if (Mathf.Abs(_race.resolvedStyle.width - RaceWidth) > 1f) _race.style.width = RaceWidth;
+            _race.style.left = (hb.width - RaceWidth) / 2f;
+            if (LandscapeNow)
+            {
+                var cb = _ctlBottom.worldBound;
+                if (float.IsNaN(cb.yMax) || cb.height <= 0) return false;
+                _race.style.top = cb.yMax - hb.yMin - 40f - rh;
+                return true;
+            }
+            var mp = _manualPanel.worldBound;
+            if (float.IsNaN(mp.yMin) || mp.height <= 0) return false;
+            _race.style.top = mp.yMin - hb.yMin - 16f - rh;
+            return true;
         }
 
         public void HideRace()

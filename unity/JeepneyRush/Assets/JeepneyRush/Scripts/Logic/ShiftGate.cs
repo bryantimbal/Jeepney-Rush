@@ -43,7 +43,9 @@ namespace JeepneyRush.Logic
         public void Place(int gear) { _path.Clear(); (X, Y) = SlotPos(gear); }
 
         /// <summary>How far into a slot (from the bar) the knob must be pushed to take that gear.</summary>
-        public const float Engage = 0.16f;
+        public const float Engage = 0.12f;
+        /// <summary>A finger this far above / below the bar is aiming for a gear (not for neutral).</summary>
+        public const float Aim = 0.09f;
 
         /// <summary>
         /// The gear the knob is in: a column pushed at least <see cref="Engage"/> from the bar, N on the bar,
@@ -86,17 +88,21 @@ namespace JeepneyRush.Logic
                 if (Math.Abs(dx) < Eps && Math.Abs(dy) < Eps) break;
                 bool atCol = AtCol(out int c);
                 float step = 0.01f;
+                // a finger away from the bar aims for the nearest column's gear (a loose diagonal 2 -> 3 still lands in 3)
+                bool aiming = Math.Abs(ty - Bar) > Aim * 0.5f;
+                int aimCol = NearestCol(tx);
                 if (OnBar && atCol)
                 {
-                    bool fingerInColumn = Math.Abs(tx - Cols[c]) < 0.1f;
+                    bool fingerInColumn = aiming ? aimCol == c : Math.Abs(tx - Cols[c]) < 0.1f;
                     if (fingerInColumn && Math.Abs(dy) > Eps) Y = Clamp(Y + Math.Sign(dy) * Math.Min(step, Math.Abs(dy)), Top, Bottom);
+                    else if (aiming && aimCol != c) X = Clamp(X + Math.Sign(Cols[aimCol] - X) * step, Cols[0], Cols[2]);
                     else if (Math.Abs(dx) > Eps) X = Clamp(X + Math.Sign(dx) * Math.Min(step, Math.Abs(dx)), Cols[0], Cols[2]);
                     else break;
                 }
                 else if (OnBar)
                 {
-                    // along the bar, stopping exactly at a column when the finger is over it
-                    float goal = Clamp(tx, Cols[0], Cols[2]);
+                    // along the bar (toward the aimed column), stopping exactly at a column on the way
+                    float goal = aiming ? Cols[aimCol] : Clamp(tx, Cols[0], Cols[2]);
                     int dir = Math.Sign(goal - X);
                     float nx = X + dir * Math.Min(step, Math.Abs(goal - X));
                     foreach (float cc in Cols) if ((X - cc) * (nx - cc) < 0f) { nx = cc; break; } // never skip past a column
@@ -106,7 +112,7 @@ namespace JeepneyRush.Logic
                 else if (atCol)
                 {
                     // in a column: up/down; toward the bar first when the finger wants another column
-                    bool otherCol = Math.Abs(tx - Cols[c]) >= 0.1f;
+                    bool otherCol = aiming ? aimCol != c : Math.Abs(tx - Cols[c]) >= 0.1f;
                     float goal = otherCol ? Bar : Clamp(ty, Top, Bottom);
                     if (Math.Abs(goal - Y) < Eps) break;
                     float ny = Y + Math.Sign(goal - Y) * Math.Min(step, Math.Abs(goal - Y));
@@ -153,6 +159,17 @@ namespace JeepneyRush.Logic
                 d = 0f;
             }
             return _path.Count > 0;
+        }
+
+        /// <summary>
+        /// The gear a finger at (tx, ty) is aiming for when it lets go: the nearest column, above or below
+        /// the bar. None near the bar (that is neutral).
+        /// </summary>
+        public static int Intended(float tx, float ty)
+        {
+            if (Math.Abs(ty - Bar) < Aim) return None;
+            int c = NearestCol(tx);
+            return ty < Bar ? (c == 0 ? 1 : c == 1 ? 3 : 5) : (c == 0 ? 2 : c == 1 ? 4 : ManualRules.ReverseGear);
         }
 
         /// <summary>A tap on the gate: the gear whose label / slot is nearest (N on the middle of the bar), or None.</summary>

@@ -20,6 +20,7 @@ namespace JeepneyRush
         private static readonly int[] GateGears = { 1, 2, 3, 4, 5, ManualRules.ReverseGear };
         private readonly ShiftGate _gate = new ShiftGate();
         private int _gatePointer = -1;
+        private float _gateFx, _gateFy; // where the finger is
         private bool _gateDragging;
         private float _gateW = 560f, _gateH = 332f;
         private bool HPattern => Services.Save != null && Services.Save.Data.manualStyle == 1;
@@ -79,7 +80,8 @@ namespace JeepneyRush
                 p.CapturePointer(e.pointerId);
                 var (tx, ty) = GatePoint(e.localPosition);
                 // near the knob: drag it along the slots; elsewhere: a tap picks the nearest gear
-                _gateDragging = Mathf.Abs(tx - _gate.X) < 0.16f && Mathf.Abs(ty - _gate.Y) < 0.22f;
+                _gateFx = tx; _gateFy = ty;
+                _gateDragging = Mathf.Abs(tx - _gate.X) < 0.2f && Mathf.Abs(ty - _gate.Y) < 0.26f;
                 if (_gateDragging) _gate.DragTo(tx, ty);
                 else TryGateGear(ShiftGate.Nearest(tx, ty));
                 PlaceKnob();
@@ -88,6 +90,7 @@ namespace JeepneyRush
             {
                 if (e.pointerId != _gatePointer || !_gateDragging) return;
                 var (tx, ty) = GatePoint(e.localPosition);
+                _gateFx = tx; _gateFy = ty;
                 _gate.DragTo(tx, ty);
                 PlaceKnob();
             });
@@ -99,8 +102,11 @@ namespace JeepneyRush
                 _gateDragging = false;
                 if (p.HasPointerCapture(id)) p.ReleasePointer(id);
                 if (!dragged) return;
-                int slot = _gate.Slot;
-                if (slot == ShiftGate.None || !TryGateGear(slot)) _gate.GlideTo(_manualGear); // not in a slot / refused: back to the gear
+                // the gear the knob is in, or (if it stopped short) the gear the finger was aiming for
+                int slot = _gate.Slot, aim = ShiftGate.Intended(_gateFx, _gateFy);
+                if ((slot == ShiftGate.None || slot == 0) && aim != ShiftGate.None) slot = aim;
+                if (slot == ShiftGate.None || !TryGateGear(slot)) _gate.GlideTo(_manualGear); // refused: back to the gear
+                else _gate.GlideTo(slot); // glide the rest of the way into the slot
             }
             p.RegisterCallback<PointerUpEvent>(e => Release(e.pointerId));
             p.RegisterCallback<PointerCancelEvent>(e => Release(e.pointerId));

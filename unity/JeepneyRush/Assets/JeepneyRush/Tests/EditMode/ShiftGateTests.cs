@@ -91,6 +91,40 @@ namespace JeepneyRush.Tests
         }
 
         [Test]
+        public void ALooseDiagonalFromSecondLandsInThird()
+        {
+            // fingers rarely go straight up the middle slot: from 2, a drag that ends anywhere up-right toward 3
+            foreach (var (fx, fy) in new[] { (0.40f, 0.20f), (0.42f, 0.30f), (0.58f, 0.18f), (0.38f, 0.10f), (0.45f, 0.35f) })
+            {
+                var g = new ShiftGate();
+                g.Place(2);
+                // the finger moves in a few steps, like a real drag
+                for (int i = 1; i <= 6; i++) g.DragTo(0.2f + (fx - 0.2f) * i / 6f, 0.78f + (fy - 0.78f) * i / 6f);
+                Assert.AreEqual(3, g.Slot, $"finger at {fx},{fy} (knob {g.X},{g.Y})");
+            }
+        }
+
+        [Test]
+        public void LettingGoShortOfTheSlotStillTakesTheAimedGear()
+        {
+            Assert.AreEqual(3, ShiftGate.Intended(0.44f, 0.3f));
+            Assert.AreEqual(3, ShiftGate.Intended(0.62f, 0.2f));
+            Assert.AreEqual(2, ShiftGate.Intended(0.1f, 0.9f));
+            Assert.AreEqual(ManualRules.ReverseGear, ShiftGate.Intended(0.9f, 0.7f));
+            Assert.AreEqual(ShiftGate.None, ShiftGate.Intended(0.44f, 0.47f), "near the bar is neutral");
+        }
+
+        [Test]
+        public void DraggingAlongTheBarStaysInNeutral()
+        {
+            var g = new ShiftGate();
+            g.Place(0);
+            g.DragTo(0.7f, ShiftGate.Bar + 0.02f);
+            Assert.AreEqual(0, g.Slot);
+            Assert.AreEqual(0.7f, g.X, 0.011f);
+        }
+
+        [Test]
         public void TapsPickTheNearestGear()
         {
             Assert.AreEqual(1, ShiftGate.Nearest(0.22f, 0.2f));
