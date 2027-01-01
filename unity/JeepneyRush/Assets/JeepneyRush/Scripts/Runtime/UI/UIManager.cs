@@ -425,7 +425,7 @@ namespace JeepneyRush
             _menu.Add(BuildOnlineChip());
             _menuLogo = LogoWithSunburst();
             _menu.Add(_menuLogo);
-            _menu.Add(RouteSignboard());
+            _menu.Add(_menuSign = RouteSignboard());
             _menu.Add(BuildEventBanner()); // Christmas event (December – 6 January)
             var spacer = _menuSpacer = UiKit.Box();
             spacer.style.flexGrow = 1;

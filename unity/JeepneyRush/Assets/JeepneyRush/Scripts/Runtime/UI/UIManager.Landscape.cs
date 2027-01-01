@@ -6,14 +6,17 @@ namespace JeepneyRush
 {
     /// <summary>
     /// Landscape layouts (portrait stays exactly as designed):
-    /// • main menu: logo on the left, PLAY and the menu buttons on the right
+    /// • main menu: the logo, the route signboard and the event banner down the left edge, the
+    ///   middle left open for the jeepney, PLAY and the menu buttons on the right edge (nothing overlaps)
     /// • cards (settings, garage, pause, ...): shrink only as much as needed to fit the height
     /// • garage: the card on the right, the jeepney turning on the left
     /// </summary>
     public partial class UIManager
     {
         private bool _landscapeUi;
-        private VisualElement _menuLogo, _menuSpacer, _menuButtons, _menuRow, _garageOverlay;
+        private VisualElement _menuLogo, _menuSpacer, _menuButtons, _menuRow, _garageOverlay, _menuSign, _menuLeft, _menuGap;
+        /// <summary>Landscape home: width of the left column (logo, signboard, event banner) and the side margin.</summary>
+        public const float MenuLeftWidth = 620f, MenuSideMargin = 40f;
         private readonly List<VisualElement> _fitWraps = new List<VisualElement>();
 
         /// <summary>Called when the screen turns (and once at start).</summary>
@@ -93,16 +96,35 @@ namespace JeepneyRush
                 _menuRow.style.flexGrow = 1;
                 _menuRow.style.alignSelf = Align.Stretch;
             }
+            if (_menuLeft == null)
+            {
+                _menuLeft = UiKit.Box("menuLeft");
+                _menuLeft.style.width = MenuLeftWidth;
+                _menuLeft.style.flexShrink = 0;
+                _menuLeft.style.alignItems = Align.Center;
+                _menuGap = UiKit.Box("menuGap"); // the jeepney shows here
+                _menuGap.style.flexGrow = 1;
+            }
             if (landscape)
             {
                 if (_menuRow.parent == null) _menu.Insert(_menu.IndexOf(_menuLogo), _menuRow);
-                _menuRow.Add(_menuLogo);
+                _menuRow.style.justifyContent = Justify.SpaceBetween;
+                _menuRow.style.alignItems = Align.Center;
+                _menuRow.style.paddingLeft = _menuRow.style.paddingRight = MenuSideMargin;
+                _menuLeft.Add(_menuLogo);
+                if (_menuSign != null) _menuLeft.Add(_menuSign);
+                if (_eventBanner != null) { _menuLeft.Add(_eventBanner); _eventBanner.style.width = MenuLeftWidth; }
+                _menuRow.Add(_menuLeft);
+                _menuRow.Add(_menuGap);
                 _menuRow.Add(_menuButtons);
-                _menuLogo.style.width = 620;
-                _menuLogo.style.height = 315;
-                _menuLogo.style.marginRight = 70;
+                _menuLogo.style.width = 560;
+                _menuLogo.style.height = 285;
+                _menuLogo.style.marginRight = 0;
                 _menuButtons.style.marginBottom = 0;
+                _menuButtons.style.flexShrink = 0;
                 if (_menuSpacer != null) _menuSpacer.style.display = DisplayStyle.None;
+                // the barker stands over the jeepney in the open middle, clear of the left column
+                if (_barker != null) { _barker.style.left = Length.Percent(31); _barker.style.top = Length.Percent(20); }
             }
             else
             {
@@ -110,8 +132,13 @@ namespace JeepneyRush
                 {
                     int i = _menu.IndexOf(_menuRow);
                     _menuRow.RemoveFromHierarchy();
+                    // back in the portrait order: logo, signboard, event banner
                     _menu.Insert(i, _menuLogo);
+                    if (_menuSign != null) _menu.Insert(i + 1, _menuSign);
+                    if (_eventBanner != null) _menu.Insert(i + 2, _eventBanner);
                 }
+                if (_eventBanner != null) _eventBanner.style.width = 900;
+                if (_barker != null) { _barker.style.left = Length.Percent(6); _barker.style.top = Length.Percent(47); }
                 _menuLogo.style.width = 780;
                 _menuLogo.style.height = 400;
                 _menuLogo.style.marginRight = 0;
