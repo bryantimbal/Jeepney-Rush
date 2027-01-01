@@ -125,22 +125,26 @@ namespace JeepneyRush
             _ctlRight.style.alignItems = lefty ? Align.FlexStart : Align.FlexEnd;
             _ctlTopRow.style.flexDirection = lefty ? FlexDirection.RowReverse : FlexDirection.Row;
             float w = 300 * k, h = 180 * k, small = 140 * k, gap = 16 * k;
+            // manual with the H-pattern: GAS and BRAKE 80% size, the freed room goes to a bigger gate
+            bool bigGate = BigGate;
+            if (bigGate) { w = 240 * k; h = 144 * k; }
             if (mode == SteerMode.Tilt)
             {
+                float tp = (bigGate ? 200 : 245) * k;
                 Shape(_boostBtn, 170 * k, 170 * k, 50 * k, 16);
                 _boostBtn.style.marginBottom = 12;
-                Shape(_brakeBtn, 245 * k, 245 * k, 245 * k * 0.24f, 20);
+                Shape(_brakeBtn, tp, tp, tp * 0.24f, 20);
                 _ctlLeft.Add(_boostBtn);
                 _ctlLeft.Add(_brakeBtn);
                 // right thumb: (GEAR) BUSINA right above GAS
                 Shape(_hornBtn, 170 * k, 170 * k, 85 * k, 20);
                 _hornBtn.style.marginBottom = 12;
-                Shape(_gasBtn, 245 * k, 245 * k, 245 * k * 0.24f, 20);
+                Shape(_gasBtn, tp, tp, tp * 0.24f, 20);
                 _gearBtn.style.marginBottom = 12;
                 _gearBtn.style.marginLeft = _gearBtn.style.marginRight = 0;
                 _ctlRight.Add(_gearBtn);
                 _ctlRight.Add(_hornBtn);
-                _ctlRight.Add(WithShifter(_gasBtn, k, lefty, 245 * k)); // manual: shifter beside GAS
+                _ctlRight.Add(WithShifter(_gasBtn, k, lefty, tp, tp, tp)); // manual: shifter beside GAS
             }
             else
             {
@@ -179,15 +183,16 @@ namespace JeepneyRush
                 _ctlTopRow.Add(_gearBtn);
                 _ctlTopRow.Add(_hornBtn);
                 _ctlRight.Add(_ctlTopRow);
-                Shape(_gasBtn, w, h, 44 * k, 16);
-                Shape(_brakeBtn, w, h, 44 * k, 16);
+                Shape(_gasBtn, w, h, (bigGate ? 38 : 44) * k, 16);
+                Shape(_brakeBtn, w, h, (bigGate ? 38 : 44) * k, 16);
                 _brakeBtn.style.marginTop = gap;
                 _pedalCol ??= UiKit.Box("pedalCol");
                 _pedalCol.Clear();
                 _pedalCol.style.alignItems = lefty ? Align.FlexStart : Align.FlexEnd;
                 _pedalCol.Add(_gasBtn);
                 _pedalCol.Add(_brakeBtn);
-                _ctlRight.Add(WithShifter(_pedalCol, k, lefty, h * 2 + gap)); // manual: shifter beside GAS and BRAKE
+                float leftW = mode == SteerMode.Wheel ? (d.wheelSize == 0 ? 300f : d.wheelSize == 2 ? 420f : 360f) : 205 * k * 2 + gap;
+                _ctlRight.Add(WithShifter(_pedalCol, k, lefty, h * 2 + gap, leftW, w)); // manual: shifter beside GAS and BRAKE
             }
             ApplyControlOpacity();
         }

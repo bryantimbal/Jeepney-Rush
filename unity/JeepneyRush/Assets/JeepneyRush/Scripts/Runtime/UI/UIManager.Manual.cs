@@ -45,6 +45,7 @@ namespace JeepneyRush
             _manualRow.style.flexDirection = FlexDirection.Row;
             _manualRow.style.alignItems = Align.FlexEnd;
             _hud.Add(BuildRevGauge());
+            _ctlBottom?.RegisterCallback<GeometryChangedEvent>(_ => PlaceRevGauge()); // rotation / layout changes move the gate
             _hud.Add(BuildStartButton());
             Show(_revBox, false);
             Show(_startBtn, false);
@@ -162,9 +163,12 @@ namespace JeepneyRush
         {
             float w = _gateEl.resolvedStyle.width, h = _gateEl.resolvedStyle.height;
             if (float.IsNaN(w) || w <= 0) { w = _gateW; h = _gateH; }
-            float mx = w * 0.2f, my = h * 0.16f;
+            float ls = GateLabelSize(w);
+            float mx = w * 0.13f, my = Mathf.Max(h * 0.16f, ls * 1.32f);
             return new Rect(mx, my, w - 2 * mx, h - 2 * my);
         }
+
+        private static float GateLabelSize(float gateW) => Mathf.Clamp(gateW * 0.14f, 34f, 56f);
 
         private void GateDrag(Vector2 local)
         {
@@ -209,7 +213,8 @@ namespace JeepneyRush
                 ci++;
             }
             // labels at the slot ends (outside the channel)
-            float ls = Mathf.Max(40f, a.width * 0.28f);
+            float gw = _gateEl.resolvedStyle.width; if (float.IsNaN(gw) || gw <= 0) gw = _gateW;
+            float ls = GateLabelSize(gw);
             int[] gears = { 1, 2, 3, 4, 5, HGate.Reverse };
             for (int i = 0; i < 6; i++)
             {
@@ -218,10 +223,11 @@ namespace JeepneyRush
                 float dy = sy < 0.5f ? -ls * 0.78f : ls * 0.78f;
                 Place(_gateSlots[i], p.x - ls / 2, p.y + dy - ls / 2, ls, ls);
             }
-            float ks = Mathf.Max(44f, a.width * 0.3f);
+            float ks = Mathf.Clamp(a.width * 0.27f, 44f, 84f);
             var kp = P(_gate.X, _gate.Y);
             Place(_gateKnob, kp.x - ks / 2, kp.y - ks / 2, ks, ks);
             RefreshGateHints();
+            PlaceRevGauge();
         }
 
         private static void Place(VisualElement e, float x, float y, float w, float h)
@@ -399,6 +405,7 @@ namespace JeepneyRush
             if (_revBox != null) Show(_revBox, on);
             if (_startBtn != null) Show(_startBtn, false);
             ApplyControlLayout(ControlLayout >= 0 ? ControlLayout : GameplaySession.EffectiveSteerMode(Services.Save.Data));
+            PlaceRevGauge();
         }
 
         /// <summary>The gearbox changed gear (shift, START, reversing): the knob and the gauge follow.</summary>
@@ -440,7 +447,7 @@ namespace JeepneyRush
         }
 
         /// <summary>Puts the shifter beside the pedals (buttons or the H-pattern gate), or the pedals alone with the automatic.</summary>
-        private VisualElement WithShifter(VisualElement pedals, float k, bool lefty, float height)
+        private VisualElement WithShifter(VisualElement pedals, float k, bool lefty, float height, float leftW, float pedalsW)
         {
             if (!_manualOn || _shiftCol == null) return pedals;
             _manualRow.Clear();
@@ -448,9 +455,14 @@ namespace JeepneyRush
             VisualElement shifter;
             if (ShifterStyle == 1)
             {
-                _gateW = 200f * k; _gateH = height; // fits beside GAS and the wheel even with Large buttons in portrait (1080)
+                // as wide as the room between the steering control and the (smaller) pedals allows, up to 380
+                float hudW = _hud != null && _hud.resolvedStyle.width > 0 && !float.IsNaN(_hud.resolvedStyle.width) ? _hud.resolvedStyle.width : 1080f;
+                float room = hudW - 2 * 30f - leftW - pedalsW - 16f * k - 16f;
+                _gateW = Mathf.Clamp(room, 180f * k, 380f * k); // Buttons steering + Large size: ~207, still fits 1080
+                _gateH = Mathf.Max(height, 380f * k);
                 _gateEl.style.width = _gateW;
                 _gateEl.style.height = _gateH;
+                _gateEl.style.marginBottom = 56f * k; // raised a little off the bottom edge
                 shifter = _gateEl;
             }
             else
@@ -465,6 +477,24 @@ namespace JeepneyRush
             _manualRow.Add(shifter);
             _manualRow.Add(pedals);
             return _manualRow;
+        }
+
+        /// <summary>Manual with the H-pattern: smaller GAS/BRAKE and the big gate.</summary>
+        private bool BigGate => _manualOn && ShifterStyle == 1 && _gateEl != null;
+
+        /// <summary>With the big gate the rev gauge sits just above it (else at a quarter of the screen height).</summary>
+        private void PlaceRevGauge()
+        {
+            if (_revBox == null) return;
+            var parent = _revBox.parent;
+            if (!BigGate || parent == null || _gateEl.panel == null) { _revBox.style.bottom = Length.Percent(25); return; }
+            var gb = _gateEl.worldBound; var pb = parent.worldBound;
+            if (float.IsNaN(gb.yMin) || gb.height <= 0 || pb.height <= 0) return;
+            float top = gb.yMin - pb.yMin;                       // gate top, in the gauge's parent
+            float gaugeH = _revBox.layout.height > 0 && !float.IsNaN(_revBox.layout.height) ? _revBox.layout.height : 260f;
+            float bottom = pb.height - top + 12f;
+            bottom = Mathf.Min(bottom, pb.height - gaugeH - 240f); // never up into the score
+            _revBox.style.bottom = Mathf.Max(bottom, 0f);
         }
     }
 }
