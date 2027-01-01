@@ -9,7 +9,8 @@ namespace JeepneyRush
     /// Makes the world feel alive (purely visual – nothing here touches gameplay): people walking along
     /// the sidewalks (umbrellas up when it rains, fewer at night), stray dogs and – in the provinces –
     /// chickens on the roadside, and flocks of birds flapping across the sky by day (pigeons in the city,
-    /// gulls by the sea, white egrets over the fields, a hawk in the mountains).
+    /// gulls by the sea, white egrets over the fields, a hawk in the mountains). On EDSA the MRT trains
+    /// run both ways on the viaduct and the digital billboards change ad every few seconds.
     /// </summary>
     public sealed class LifeManager : MonoBehaviour
     {
@@ -17,6 +18,12 @@ namespace JeepneyRush
         private sealed class Bird { public Transform T, WingL, WingR; public Vector3 Offset; public float Phase, Rate; }
         private sealed class Flock { public Transform T; public Vector3 Vel; public readonly List<Bird> Birds = new List<Bird>(); }
 
+        private sealed class Train { public Transform T; public float X, Z, V, Wait; }
+        private readonly List<Train> _trains = new List<Train>();
+        /// <summary>How long each ad stays on EDSA's digital billboards (seconds).</summary>
+        public const float AdSeconds = 6f;
+        private float _adT;
+        private int _adFrame;
         private readonly List<Walker> _walkers = new List<Walker>();
         private readonly List<Flock> _flocks = new List<Flock>();
         private Transform _ground, _sky;
@@ -35,6 +42,9 @@ namespace JeepneyRush
             foreach (Transform c in transform) Destroy(c.gameObject);
             _walkers.Clear();
             _flocks.Clear();
+            _trains.Clear();
+            _adT = 0f; _adFrame = 0;
+            if (env == EnvironmentKind.Edsa) MaterialLibrary.SetOffset(SceneryCities.EdsaAds, Vector2.zero); // every board on its first ad
             _ground = new GameObject("Walkers").transform; _ground.SetParent(transform, false);
             _sky = new GameObject("Birds").transform; _sky.SetParent(transform, false);
 
@@ -42,6 +52,18 @@ namespace JeepneyRush
                 : env == EnvironmentKind.Intramuros || env == EnvironmentKind.Davao ? 12 : env == EnvironmentKind.SamarLeyte ? 8 : env == EnvironmentKind.Baguio ? 9 : env == EnvironmentKind.Ilocos ? 8 : env == EnvironmentKind.Beach ? 7
                 : env == EnvironmentKind.Provincial || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon ? 6 : 4;
             for (int i = 0; i < people; i++) AddWalker(false, i);
+            if (env == EnvironmentKind.Edsa)
+            {
+                // one train each way: northbound on the inner track (with the traffic), southbound on the outer one
+                for (int i = 0; i < 2; i++)
+                {
+                    var t = new Train { X = SceneryCities.MrtX + (i == 0 ? SceneryCities.MrtTrack : -SceneryCities.MrtTrack), V = (i == 0 ? 1f : -1f) * Random.Range(14f, 18f) };
+                    t.T = ModelLibrary.Instantiate(ModelLibrary.Get("mrt_train", LifeBuilder.MrtTrain), "MrtTrain" + i, _ground, castShadows: false).transform;
+                    t.T.localRotation = Quaternion.Euler(0, t.V > 0 ? 0f : 180f, 0);
+                    t.Z = Random.Range(20f, 200f);
+                    _trains.Add(t);
+                }
+            }
             int dogs = env == EnvironmentKind.Edsa ? 0 : env == EnvironmentKind.Baguio ? 1 : 2;
             for (int i = 0; i < dogs; i++) AddWalker(true, i);
             bool farm = env == EnvironmentKind.Provincial || env == EnvironmentKind.Mountain || env == EnvironmentKind.Beach || env == EnvironmentKind.Bicol || env == EnvironmentKind.Nayon || env == EnvironmentKind.SamarLeyte;
@@ -215,6 +237,8 @@ namespace JeepneyRush
                     if (w.Umbrella.gameObject.activeSelf != up) w.Umbrella.gameObject.SetActive(up);
                 }
             }
+            TickTrains(dt, speed);
+            TickAds(dt);
             // ---- birds by day (they shelter at night and in heavy rain)
             bool birds = night < 0.55f && wet < 0.6f;
             if (_sky.gameObject.activeSelf != birds) _sky.gameObject.SetActive(birds);
@@ -235,6 +259,42 @@ namespace JeepneyRush
                     b.T.localPosition = b.Offset + new Vector3(0, Mathf.Sin(_time * 1.3f + b.Phase) * 0.25f, 0);
                 }
             }
+        }
+
+        /// <summary>
+        /// The MRT trains: each runs at its own speed along its track; once it is out of sight (behind the
+        /// jeepney or past the far end of the road) it waits a little and comes round again.
+        /// </summary>
+        private void TickTrains(float dt, float speed)
+        {
+            foreach (var t in _trains)
+            {
+                if (t.Wait > 0f)
+                {
+                    if ((t.Wait -= dt) > 0f) continue;
+                    // the next one: oncoming trains come from far ahead; one with the traffic comes up from
+                    // behind, unless the jeepney is faster (then it is caught up with from ahead)
+                    t.Z = t.V < 0f || speed > t.V ? 270f : -70f;
+                    t.T.gameObject.SetActive(true);
+                }
+                t.Z += (t.V - speed) * dt;
+                if (t.Z < -80f || t.Z > 290f)
+                {
+                    t.T.gameObject.SetActive(false);
+                    t.Wait = Random.Range(3f, 10f);
+                    continue;
+                }
+                t.T.localPosition = new Vector3(t.X, SceneryCities.MrtRailY, t.Z);
+            }
+        }
+
+        /// <summary>EDSA's digital billboards: every board moves on to its next ad together.</summary>
+        private void TickAds(float dt)
+        {
+            if (_env != EnvironmentKind.Edsa || (_adT += dt) < AdSeconds) return;
+            _adT = 0f;
+            _adFrame = (_adFrame + 1) % SceneryCities.EdsaAdFrames;
+            MaterialLibrary.SetOffset(SceneryCities.EdsaAds, new Vector2(0f, -_adFrame / (float)SceneryCities.EdsaAdFrames));
         }
     }
 }

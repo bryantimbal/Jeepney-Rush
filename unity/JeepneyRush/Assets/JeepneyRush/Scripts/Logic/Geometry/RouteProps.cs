@@ -383,8 +383,8 @@ namespace JeepneyRush.Logic.Geometry
         {
             var b = new MeshBuilder();
             float R(float t) => radius * (float)Math.Pow(1 - t, 1.55) + radius * 0.02f;
-            // the face that looks at the road: Mayon stands left of the road and far ahead (MayonBackdrop.Offset)
-            double face = Math.Atan2(-220.0, 85.0);
+            // the face that looks at the road: Mayon stands a little left of the road and far ahead (MayonBackdrop.Offset)
+            double face = Math.Atan2(-235.0, 38.0);
             float lift = radius * 0.012f; // off the slope (no z-fighting 200 m away)
             var streams = new (double ang, float end, string col)[] { (-0.32, 0.52f, "#FF6A1F"), (0.0, 0.42f, "#FF8A3D"), (0.27, 0.6f, "#FF5A14"), (0.5, 0.7f, "#FF7A2A") };
             foreach (var (ang, end, col) in streams)
@@ -415,7 +415,7 @@ namespace JeepneyRush.Logic.Geometry
                 for (int i = 0; i < segs; i++)
                 {
                     float nx = cx + rng.Range(-0.09f, 0.09f) * height, ny = cy - len / segs;
-                    var n = new V3(-0.36f, 0, 0.93f) * -1f; // towards the camera
+                    var n = new V3(0.16f, 0, -0.99f); // towards the camera
                     // a thin ribbon from (cx,cy) to (nx,ny), in the plane facing the road
                     b.QuadColor("glow", "#FFFFFF", new V3(cx - w, cy, 0), new V3(cx + w, cy, 0), new V3(nx + w, ny, 0), new V3(nx - w, ny, 0), n);
                     if (i == segs / 2 && w > height * 0.003f) { float bx = nx, by = ny; Bolt(bx, by, len * 0.4f, segs / 2, w * 0.6f); }

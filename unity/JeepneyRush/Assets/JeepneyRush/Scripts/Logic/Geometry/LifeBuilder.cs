@@ -43,6 +43,41 @@ namespace JeepneyRush.Logic.Geometry
             return b.Data;
         }
 
+        /// <summary>
+        /// MRT train for the EDSA viaduct: three white cars with a blue stripe, windows lit at night,
+        /// cabs at both ends with headlights and tail lights. Origin on the rails at the middle car,
+        /// facing +Z; 38 m long, at most <see cref="MrtTrainHeight"/> above the rails (under the wires and the flyovers).
+        /// </summary>
+        public const float MrtTrainHeight = 3.1f;
+
+        public static MeshData MrtTrain()
+        {
+            var b = new MeshBuilder();
+            const float len = 12.4f, gap = 12.8f;
+            for (int c = -1; c <= 1; c++)
+            {
+                float cz = c * gap;
+                b.Box("paint", "#E9EDF2", 2.9f, 3.0f, len, 0, 1.5f, cz);
+                b.Box("paint", "#1F4FA8", 2.94f, 0.35f, len, 0, 0.6f, cz);
+                b.Box("paint", "#F2C200", 2.94f, 0.1f, len, 0, 0.85f, cz);
+                b.Box("glass", "#22344A", 2.96f, 0.9f, len - 1.6f, 0, 1.9f, cz);
+                b.Box("nightglow", "#F2F8FF", 2.98f, 0.8f, len - 1.8f, 0, 1.9f, cz);
+                foreach (float dz in new[] { -len / 4, len / 4 }) foreach (float sx in new[] { -1.49f, 1.49f })
+                    b.Box("paint", "#C3C8D0", 0.02f, 2.1f, 1.3f, sx, 1.25f, cz + dz);                  // doors
+                b.Box("paint", "#2B2D31", 2.2f, 0.45f, len - 3f, 0, -0.1f, cz);                       // bogies and skirt
+                b.Box("paint", "#5C5F66", 0.9f, 0.1f, 2f, 0, 3.05f, cz);                              // roof unit (low: flyovers cross above)
+            }
+            foreach (float e in new[] { -1f, 1f })
+            {
+                float ez = e * (gap + len / 2);
+                b.Box("glass", "#1B2A3A", 2.6f, 1.1f, 0.06f, 0, 2.0f, ez + e * 0.02f);                 // cab windscreen
+                b.Box("paint", "#1F4FA8", 2.9f, 0.5f, 0.06f, 0, 0.9f, ez + e * 0.02f);
+                foreach (float sx in new[] { -1f, 1f })
+                    b.Box("glow", e > 0 ? "#FFF6D8" : "#FF2B2B", 0.35f, 0.18f, 0.05f, sx, 0.95f, ez + e * 0.05f); // head / tail lights
+            }
+            return b.Data;
+        }
+
         /// <summary>Stray dog ("askal"), facing +Z.</summary>
         public static MeshData Dog(string color)
         {

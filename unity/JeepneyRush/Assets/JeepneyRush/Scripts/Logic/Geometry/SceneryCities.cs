@@ -29,6 +29,45 @@ namespace JeepneyRush.Logic.Geometry
             b.Box("nightglow", "#FFF6D8", w, 0.08f, 0.3f, x, y + h + 0.25f, z - 0.25f); // lamp bar above the board
         }
 
+        /// <summary>EDSA's ad atlas (edsa_ads.png): 4 boards across, 8 frames down.</summary>
+        public const string EdsaAds = "utex:edsa_ads";
+        public const int EdsaAdBoards = 4, EdsaAdFrames = 8;
+        /// <summary>The board column that is a plain rented-space board ("ADVERTISE HERE" in every frame).</summary>
+        public const int EdsaAdvertiseHere = 3;
+
+        /// <summary>
+        /// A digital billboard on EDSA: a dark LED screen in a bezel, self-lit, showing one column of the
+        /// ad atlas (<see cref="EdsaAds"/>). The game steps the texture one frame down every few seconds,
+        /// so every digital board changes ad together; about a quarter are plain "ADVERTISE HERE" boards.
+        /// </summary>
+        /// <param name="poles">two poles under it (roadside); false on a roof or a frame</param>
+        internal static void AdScreen(MeshBuilder b, GameRandom rng, float x, float z, float w, float h, float y, bool poles)
+        {
+            int col = rng.Chance(0.25) ? EdsaAdvertiseHere : rng.Int(0, EdsaAdvertiseHere - 1);
+            if (poles) foreach (float px in new[] { x - w * 0.3f, x + w * 0.3f }) b.Box("paint", "#5C5F66", 0.25f, y, 0.25f, px, y / 2, z + 0.2f);
+            b.Box("paint", "#15161A", w + 0.5f, h + 0.5f, 0.45f, x, y + h / 2, z + 0.2f);                  // bezel and cabinet
+            b.Box("paint", "#3A3D44", w * 0.7f, h * 0.6f, 0.5f, x, y + h / 2, z + 0.6f);                 // back frame
+            float hw = w / 2, u0 = col / (float)EdsaAdBoards + 0.002f, u1 = (col + 1) / (float)EdsaAdBoards - 0.002f;
+            float v1 = 1f - 0.002f, v0 = 1f - 1f / EdsaAdFrames + 0.002f;                                 // frame 0: the top row
+            b.Quad(EdsaAds, new V3(x - hw, y, z - 0.04f), new V3(x + hw, y, z - 0.04f), new V3(x + hw, y + h, z - 0.04f), new V3(x - hw, y + h, z - 0.04f), new V3(0, 0, -1),
+                new V2(u0, v0), new V2(u1, v0), new V2(u1, v1), new V2(u0, v1));
+        }
+
+        /// <summary>
+        /// One of EDSA's giant billboards: a big LED screen high over the busway on a steel column
+        /// standing on the median, above the MRT trains and the station roofs, facing the traffic.
+        /// </summary>
+        private static void GiantBoard(MeshBuilder b, GameRandom rng, float z)
+        {
+            const float w = 9f, h = 3.4f, y = SY + 15.4f;
+            float x = -(R + 3.2f), pole = -(R + 0.35f);
+            b.Cylinder("paint", "#6D7077", 0.32f, 0.38f, y - SY + 0.4f, 8, pole, SY + (y - SY + 0.4f) / 2, z + 0.5f);
+            b.Box("paint", "#5C5F66", w * 0.8f, 0.35f, 0.35f, x, y - 0.2f, z + 0.6f);                     // cross beam
+            b.Box("paint", "#5C5F66", 0.25f, 0.25f, 0.9f, x + w * 0.45f, y - 0.2f, z + 0.5f);
+            AdScreen(b, rng, x, z, w, h, y, false);
+            b.Box("paint", "#2B2D31", w, 0.15f, 0.9f, x, y - 0.35f, z);                                    // catwalk
+        }
+
         /// <summary>City bus parked in the busway / at a stop (scenery only).</summary>
         private static void Bus(MeshBuilder b, GameRandom rng, float x, float z)
         {
@@ -115,6 +154,8 @@ namespace JeepneyRush.Logic.Geometry
         }
 
         public const float FlyoverDeckY = 14.6f;
+        /// <summary>The MRT viaduct's centre line (from the road centre; left) and its two tracks (± from it), and the rails' height.</summary>
+        public const float MrtX = -(R + 7.2f), MrtTrack = 1.8f, MrtRailY = SY + 10.3f, MrtWireY = SY + 13.45f;
 
         public static MeshData Edsa(int seed, bool station, bool flyover = false)
         {
@@ -131,7 +172,7 @@ namespace JeepneyRush.Logic.Geometry
             b.Box("paint", "#C9C9C4", 0.4f, 0.9f, L, s * (R + 4.8f), SY + 0.45f, 0);
             if (rng.Chance(0.45)) Bus(b, rng, s * (R + 2.65f), rng.Range(-L / 2 + 7, L / 2 - 7));
             // ---- MRT viaduct: pillars, pier caps, deck, rails
-            float px = s * (R + 7.2f);
+            float px = MrtX;
             foreach (float pz in new[] { -L / 4, L / 4 })
             {
                 b.Box("paint", "#B5B7BA", 1.4f, 8.6f, 1.4f, px, SY + 4.3f, pz);
@@ -140,8 +181,13 @@ namespace JeepneyRush.Logic.Geometry
             b.Box("paint", "#C4C6C9", 7.6f, 1.0f, L, px, SY + 9.7f, 0);
             foreach (float e in new[] { -3.7f, 3.7f }) b.Box("paint", "#9EA1A6", 0.25f, 1.1f, L, px + e, SY + 10.7f, 0);
             foreach (float r in new[] { -2.4f, -1.2f, 1.2f, 2.4f }) b.Box("chrome", "#8C9096", 0.1f, 0.1f, L, px + r, SY + 10.3f, 0);
-            for (float z = -L / 2 + 4; z < L / 2; z += 8) b.Box("paint", "#6D6F73", 0.12f, 2.6f, 0.12f, px + 3.5f, SY + 11.5f, z); // catenary posts
-            b.Box("paint", "#33353A", 0.05f, 0.05f, L, px + 1.8f, SY + 12.7f, 0);
+            // catenary: posts beside the tracks, a wire over each track just above the trains' roofs
+            for (float z = -L / 2 + 4; z < L / 2; z += 8)
+            {
+                foreach (float e in new[] { -3.5f, 3.5f }) b.Box("paint", "#6D6F73", 0.12f, 3.3f, 0.12f, px + e, SY + 11.85f, z);
+                b.Box("paint", "#6D6F73", 7.1f, 0.08f, 0.08f, px, MrtWireY + 0.05f, z);
+            }
+            foreach (float t in new[] { -MrtTrack, MrtTrack }) b.Box("paint", "#33353A", 0.05f, 0.05f, L, px + t, MrtWireY, 0);
             if (station)
             {
                 // MRT station: platforms, canopy, glass walls, stairs down to the sidewalk side
@@ -151,19 +197,7 @@ namespace JeepneyRush.Logic.Geometry
                 b.Box("paint", "#2F6FB0", 12f, 0.5f, 31f, px, SY + 14.2f, 0);
                 for (float z = -12; z <= 12; z += 6) foreach (float e in new[] { -5.2f, 5.2f }) b.Box("paint", "#9EA1A6", 0.3f, 3.6f, 0.3f, px + e, SY + 12.3f, z);
             }
-            else if (rng.Chance(0.45))
-            {
-                // a train on the line: three cars, lit windows at night
-                float tz = rng.Range(-8f, 8f);
-                for (int c = -1; c <= 1; c++)
-                {
-                    float cz = tz + c * 12.8f;
-                    b.Box("paint", "#E9EDF2", 2.9f, 3.0f, 12.4f, px + 1.2f, SY + 11.8f, cz);
-                    b.Box("paint", "#1F4FA8", 2.94f, 0.35f, 12.4f, px + 1.2f, SY + 10.9f, cz);
-                    b.Box("glass", "#22344A", 2.96f, 0.9f, 10.8f, px + 1.2f, SY + 12.2f, cz);
-                    b.Box("nightglow", "#F2F8FF", 2.98f, 0.8f, 10.6f, px + 1.2f, SY + 12.2f, cz);
-                }
-            }
+            else if (rng.Chance(0.45)) rng.Range(-8f, 8f); // (was a parked train: the trains now run, see LifeManager)
             // far-left skyline over the MRT
             for (int i = 0; i < 2; i++) if (rng.Chance(0.7)) Tower(b, rng, s, R + 14 + rng.Range(0, 14), rng.Range(-L / 2 + 6, L / 2 - 6), rng.Range(10, 16), rng.Range(10, 14), rng.Range(26, 58));
             // tall median lamps with pools on the road
@@ -193,7 +227,7 @@ namespace JeepneyRush.Logic.Geometry
                     NightKit.WindowGrid(b, rng, s * BL - 0.1f, false, cz, w - 3f, SY + 2.4f, SY + 2.2f + h * 0.55f, 1.8f, 0.8f);
                     b.Box("paint", Palette.Shade(wall, 0.8f), d + 0.4f, 0.6f, w, cx, SY + h + 0.3f, cz);
                     // big lit sign standing on the roof at the front edge, facing the traffic (fully in the open)
-                    Billboard(b, rng, cx, cz - (w - 0.4f) / 2 + 1.2f, Math.Min(10f, d - 2f), 3.2f, SY + h + 0.7f);
+                    AdScreen(b, rng, cx, cz - (w - 0.4f) / 2 + 1.2f, Math.Min(10f, d - 2f), 3.2f, SY + h + 0.7f, false);
                     zc += w;
                 }
                 else
@@ -204,12 +238,17 @@ namespace JeepneyRush.Logic.Geometry
                 }
             }
             // roadside billboard: must fit on the sidewalk between the curb and the building line (3.4 m)
-            if (rng.Chance(0.7)) Billboard(b, rng, s * ((R + BL) / 2f), rng.Range(-L / 2 + 4, L / 2 - 4), BL - R - 0.5f, 1.25f, SY + 5.2f);
+            if (rng.Chance(0.7)) AdScreen(b, rng, s * ((R + BL) / 2f), rng.Range(-L / 2 + 4, L / 2 - 4), BL - R - 0.5f, 1.25f, SY + 5.2f, true);
+            // a giant LED board over the busway (not where a station roof or a flyover is)
+            // (its column stands on the median clear of the median lamps, and a footbridge moves clear of it)
+            float giantZ = float.NaN;
+            if (!station && !flyover && rng.Chance(0.4)) GiantBoard(b, rng, giantZ = rng.Pick(new[] { -16f, -3f, 15f }));
             if (flyover) Flyover(b, rng, rng.Range(-4f, 4f));
             else if (station || rng.Chance(0.18))
             {
                 // pedestrian footbridge across EDSA
                 float fz = station ? 14f : rng.Range(-L / 2 + 6, L / 2 - 8);
+                if (!float.IsNaN(giantZ) && Math.Abs(fz - giantZ) < 3.5f) fz = giantZ + (giantZ > 0 ? -7f : 7f);
                 float x0 = -(R + 1.2f), x1 = R + 3.6f;
                 b.Box("paint", "#B9BCC0", x1 - x0, 0.5f, 2.8f, (x0 + x1) / 2, SY + 6.4f, fz);
                 foreach (float e in new[] { -1.3f, 1.3f }) b.Box("paint", "#8D9096", x1 - x0, 1.0f, 0.1f, (x0 + x1) / 2, SY + 7.1f, fz + e);

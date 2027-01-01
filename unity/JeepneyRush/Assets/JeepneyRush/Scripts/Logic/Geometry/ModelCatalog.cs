@@ -25,6 +25,7 @@ namespace JeepneyRush.Logic.Geometry
                 for (int v = 0; v < RouteSections.Variants(env); v++)
                     if (RouteSections.Canonical(env, v) == v) yield return ("chunk_" + env.ToString().ToLowerInvariant() + "_" + v + "_" + RouteSections.VariantSection(env, v, out _).ToString().ToLowerInvariant(), SceneryProvinces.ChunkVariant(env, v));
             yield return ("mayon", RouteProps.Mayon());
+            yield return ("mrt_train", LifeBuilder.MrtTrain());
         }
 
         public static IEnumerable<(string name, MeshData mesh)> Preview()

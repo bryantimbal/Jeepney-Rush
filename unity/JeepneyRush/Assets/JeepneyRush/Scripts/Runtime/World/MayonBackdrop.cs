@@ -5,7 +5,8 @@ using UnityEngine.Rendering;
 namespace JeepneyRush
 {
     /// <summary>
-    /// Mayon Volcano on the Bicol horizon: ahead and to the left of the road, it moves with the
+    /// Mayon Volcano on the Bicol horizon: ahead and a little left of the road (in view in portrait
+    /// and landscape, the way Mount Apo stands over Davao), it moves with the
     /// camera so it never gets closer (like a real mountain kilometres away). It stands beyond
     /// the fog range, so it uses the backdrop shader (JeepneyRush/Backdrop): its own light haze,
     /// thicker at the foot, instead of distance fog that would wash it out completely. The haze
@@ -28,9 +29,13 @@ namespace JeepneyRush
         public const float ApoHeight = 92f, ApoRadius = 70f;
         private Vector3 Off => Apo ? ApoOffset : Offset;
         private float H => Apo ? ApoHeight : Height;
-        /// <summary>Offset from the camera (left of the road, well ahead), and the cone's size.</summary>
-        public static readonly Vector3 Offset = new Vector3(-85f, 0f, 220f);
-        public const float Height = 75f, Radius = 65f;
+        /// <summary>
+        /// Offset from the camera (a little left of the road, well ahead: about 9° off centre, inside the
+        /// portrait view like Mount Apo's 7°), and the cone's size. The back of the cone stays inside
+        /// <see cref="FarClip"/>.
+        /// </summary>
+        public static readonly Vector3 Offset = new Vector3(-38f, 0f, 235f);
+        public const float Height = 84f, Radius = 66f;
         /// <summary>Far clip while Mayon is up (the default 260 m would cut the back of the cone).</summary>
         public const float FarClip = 330f;
 
@@ -56,14 +61,14 @@ namespace JeepneyRush
             }
             if (_body == null)
             {
-                _body = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_v2", () => RouteProps.Mayon(Height, Radius)), "Cone", transform, castShadows: false);
-                var plume = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_ash_v2", () => RouteProps.AshPlume(Height)), "AshPlume", transform, castShadows: false);
+                _body = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_v3", () => RouteProps.Mayon(Height, Radius)), "Cone", transform, castShadows: false);
+                var plume = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_ash_v3", () => RouteProps.AshPlume(Height)), "AshPlume", transform, castShadows: false);
                 _plume = plume.transform;
-                _lava = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_lava", () => RouteProps.MayonLava(Height, Radius)), "Lava", transform, castShadows: false);
+                _lava = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_lava_v3", () => RouteProps.MayonLava(Height, Radius)), "Lava", transform, castShadows: false);
                 for (int i = 0; i < _bolts.Length; i++)
                 {
                     int v = i;
-                    _bolts[i] = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_bolt" + v, () => RouteProps.MayonBolt(v, Height)), "Bolt", _plume, castShadows: false);
+                    _bolts[i] = ModelLibrary.Instantiate(ModelLibrary.Get("mayon_bolt_v3_" + v, () => RouteProps.MayonBolt(v, Height)), "Bolt", _plume, castShadows: false);
                 }
                 _mat = CreateMaterial("JR_Backdrop");
                 _plumeMat = CreateMaterial("JR_BackdropPlume");
@@ -73,7 +78,7 @@ namespace JeepneyRush
                 {
                     _boltMat.SetFloat("_HazeBottom", 0.05f);
                     _boltMat.SetFloat("_HazeTop", 0.05f);
-                    _boltMat.SetVector("_LightDir", new Vector3(0.36f, 0f, -0.93f)); // faces the road: fully lit
+                    _boltMat.SetVector("_LightDir", new Vector3(0.16f, 0f, -0.99f)); // faces the road: fully lit
                     _boltMat.SetColor("_Tint", new Color(0.92f, 0.95f, 1f));
                 }
                 Assign(_body, _mat, _glowMat);
@@ -207,7 +212,7 @@ namespace JeepneyRush
                 _glowMat.SetFloat("_HazeBottom", Mathf.Lerp(0.1f, 0.35f, mist));
                 _glowMat.SetFloat("_HazeTop", Mathf.Lerp(0.1f, 0.35f, mist));
                 _glowMat.SetColor("_Tint", new Color(1f, 0.9f, 0.8f) * Mathf.Min(1f, pulse));
-                _glowMat.SetVector("_LightDir", new Vector3(0.36f, 0.3f, -0.93f));
+                _glowMat.SetVector("_LightDir", new Vector3(0.16f, 0.3f, -0.99f));
             }
             if (_boltMat != null) _boltMat.SetColor("_HazeColor", RenderSettings.fogColor);
         }

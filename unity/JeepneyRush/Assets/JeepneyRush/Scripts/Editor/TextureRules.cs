@@ -32,7 +32,7 @@ namespace JeepneyRush.EditorTools
 
         public static bool IsSharp(string name) => IsRoadPaint(name) ||
             name.StartsWith("ui_") || name.StartsWith("stop_") || name.EndsWith("_sign") || name.EndsWith("_label") || name.EndsWith("_fascia")
-            || name == "logo" || name == "ninjatech_logo" || name == "shop_signs" || name.StartsWith("jeepney_sign") || name.StartsWith("dash_");
+            || name == "logo" || name == "ninjatech_logo" || name == "shop_signs" || name == "edsa_ads" || name.StartsWith("jeepney_sign") || name.StartsWith("dash_");
 
         /// <summary>App icon sources: full quality, no mipmaps, no compression on any platform.</summary>
         public static void ApplyIcon(TextureImporter imp)
