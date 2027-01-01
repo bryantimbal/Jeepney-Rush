@@ -329,19 +329,32 @@ namespace JeepneyRush
             Show(_gatePanel, hp);
             VisualElement steer = null;
             float steerW = 0f;
-            if (mode == SteerMode.Wheel) { ApplyWheelSettings(d); steer = _wheelEl; steerW = WheelSize(d); }
+            if (mode == SteerMode.Wheel)
+            {
+                ApplyWheelSettings(d);
+                steer = _wheelEl;
+                steerW = WheelSize(d);
+                if (!land)
+                {
+                    // portrait console: the wheel a little smaller so the jeepney stays in view (Wheel size still applies)
+                    steerW *= ConsoleWheel;
+                    _wheelEl.style.width = _wheelEl.style.height = steerW;
+                    _wheelImg.style.width = _wheelImg.style.height = steerW;
+                }
+            }
             else if (mode != SteerMode.Tilt) { steer = SteerRow(k, gap); steerW = 205 * k * 2 + gap; }
-            float horn = 130f * k;
+            float horn = (land ? 130f : 112f) * k;
             Shape(_hornBtn, horn, horn, horn / 2, 14);
             Shape(_boostBtn, horn, horn, 36 * k, 14);
-            _clusterBox.style.height = 150f * k;
+            _clusterBox.style.height = (land ? 150f : 124f) * k;
             foreach (var e in new[] { _manualPanel, _clusterRow, _midRow, _pedalRow, _leftSlot, _rightSlot, _turboSlot, _wheelClutchRow }) e.Clear();
             var row = lefty ? FlexDirection.RowReverse : FlexDirection.Row;
             foreach (var e in new[] { _clusterRow, _midRow, _pedalRow, _wheelClutchRow }) e.style.flexDirection = row;
 
             if (!land)
             {
-                float pad = 16f * k, inner = hudW - 2 * 30f - 2 * pad;
+                float pad = 12f * k, inner = hudW - 2 * 30f - 2 * pad;
+                gap = 12f * k;
                 _manualPanel.style.width = StyleKeyword.Auto;
                 _manualPanel.style.alignSelf = Align.Stretch;
                 _manualPanel.style.backgroundColor = new Color(0.06f, 0.07f, 0.1f, 0.82f);
@@ -369,16 +382,18 @@ namespace JeepneyRush
                 }
                 _rightSlot.style.width = rightW;
                 _midRow.Add(_rightSlot);
-                if (hp) { float gh = Mathf.Min(rightW * 700f / 1180f, 340f * k); LayoutGate(gh * 1180f / 700f, gh); _rightSlot.Add(_gatePanel); }
+                if (hp) { float gh = Mathf.Min(rightW * 700f / 1180f, 270f * k); LayoutGate(gh * 1180f / 700f, gh); _rightSlot.Add(_gatePanel); }
                 else { LayoutGearRow(rightW, k); _rightSlot.Add(_gearRow); }
                 _manualPanel.Add(_midRow);
 
                 // bottom: CLUTCH (under the steering control) · BRAKE · GAS
-                float pw = Mathf.Min((inner - 2 * gap) / 3f, 300f * k);
+                float pw = Mathf.Min((inner - 2 * gap) / (2f + GasScale), 230f * k);
                 _pedalRow.style.marginTop = gap;
                 _pedalRow.style.justifyContent = Justify.SpaceBetween;
-                foreach (var (b, tex) in new[] { (_clutchBtn, "ui_pedalw_clutch"), (_brakeBtn, "ui_pedalw_brake"), (_gasBtn, "ui_pedalw_gas") })
-                    _pedalRow.Add(WidePedal(b, tex, pw));
+                _pedalRow.style.alignItems = Align.FlexEnd;
+                _pedalRow.Add(WidePedal(_clutchBtn, "ui_pedalw_clutch", pw));
+                _pedalRow.Add(WidePedal(_brakeBtn, "ui_pedalw_brake", pw));
+                _pedalRow.Add(WidePedal(_gasBtn, "ui_pedalw_gas", pw * GasScale)); // GAS a little bigger: it is held most of the ride
                 _manualPanel.Add(_pedalRow);
 
                 _ctlLeft.style.flexGrow = 1;
@@ -416,17 +431,24 @@ namespace JeepneyRush
                 if (hp) { float gh = Mathf.Min(room * 700f / 1180f, 240f * k); LayoutGate(gh * 1180f / 700f, gh); _rightSlot.Add(_gatePanel); }
                 else { LayoutGearRow(room, k); _rightSlot.Add(_gearRow); }
                 _manualPanel.Add(_rightSlot);
-                float pw = Mathf.Min((room - gap) / 2f, 240f * k);
+                // BRAKE right next to GAS (one thumb rocks between them), the pair on the outer side
+                float pw = Mathf.Min((room - gap) / (1f + GasScale), 240f * k);
                 _pedalRow.style.marginTop = gap;
-                _pedalRow.style.justifyContent = Justify.SpaceBetween;
+                _pedalRow.style.justifyContent = lefty ? Justify.FlexStart : Justify.FlexEnd;
+                _pedalRow.style.alignItems = Align.FlexEnd;
                 _pedalRow.Add(WidePedal(_brakeBtn, "ui_pedalw_brake", pw));
-                _pedalRow.Add(WidePedal(_gasBtn, "ui_pedalw_gas", pw));
+                _pedalRow.Add(WidePedal(_gasBtn, "ui_pedalw_gas", pw * GasScale));
+                _gasBtn.style.marginLeft = lefty ? 0 : gap;
+                _gasBtn.style.marginRight = lefty ? gap : 0;
                 _manualPanel.Add(_pedalRow);
                 _ctlRight.Add(_manualPanel);
             }
             _rightSlot.style.marginTop = land ? gap : 0;
             StyleGears();
         }
+
+        /// <summary>Portrait console wheel size (of the Wheel size setting) and how much bigger GAS is than BRAKE.</summary>
+        private const float ConsoleWheel = 0.82f, GasScale = 1.15f;
 
         /// <summary>A wide pedal picture (600 x 420) at a width.</summary>
         private VisualElement WidePedal(VisualElement b, string tex, float width)
