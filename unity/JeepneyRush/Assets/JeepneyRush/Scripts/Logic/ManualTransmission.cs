@@ -85,6 +85,23 @@ namespace JeepneyRush.Logic
         /// <summary>0..1 fill of the shift light (5 lamps): empty below <see cref="ShiftLightStart"/>, full at the red line.</summary>
         public static float ShiftLight(float rpm) => Clamp01((rpm - ShiftLightStart) / (JeepneyDrivetrain.RedLine - ShiftLightStart));
 
+        /// <summary>Lamps in the console's shift-light bar.</summary>
+        public const int ShiftLeds = 15;
+
+        /// <summary>How many shift lights are lit: none at idle, all at the red line.</summary>
+        public static int ShiftLedsLit(float rpm)
+        {
+            float t = (rpm - JeepneyDrivetrain.IdleRpm) / (JeepneyDrivetrain.RedLine - JeepneyDrivetrain.IdleRpm);
+            return (int)Math.Round(Clamp01(t) * ShiftLeds);
+        }
+
+        /// <summary>Colour zone of a shift light: 0 green (below the shift window), 1 yellow (the SAKTONG KAMBYO window), 2 red (over it).</summary>
+        public static int ShiftLedZone(int i)
+        {
+            float rpm = JeepneyDrivetrain.IdleRpm + (i + 1) * (JeepneyDrivetrain.RedLine - JeepneyDrivetrain.IdleRpm) / ShiftLeds;
+            return rpm < PerfectLow ? 0 : rpm <= PerfectHigh ? 1 : 2;
+        }
+
         /// <summary>Time to upshift (SHIFT UP glows): in the green zone or above, with a higher gear left.</summary>
         public static bool ShouldUpshift(int gear, float speed) => gear >= 1 && gear < 5 && JeepneyDrivetrain.RpmAt(speed, gear) >= PerfectLow;
 

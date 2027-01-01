@@ -8,8 +8,8 @@ namespace JeepneyRush
     /// <summary>
     /// Manual transmission controls (classic jeepneys with Manual chosen in Settings ▸ Controls),
     /// laid out as a driver's console (see ManualConsole):
-    ///   • a gauge cluster: the gear ("2nd GEAR"), a rev gauge with the speed in its middle, and the
-    ///     engine lamp (green running, red stalled), with BUSINA beside it;
+    ///   • a slim gauge strip: the gear ("2nd"), the shift-light bar with the revs, the speed and the
+    ///     engine lamp (green running, red stalled), TURBO and BUSINA at its ends (portrait);
     ///   • the gear selector: large 1 2 3 4 5 N R buttons, the current gear lit green, the gear to
     ///     shift to next outlined yellow (Shift hints);
     ///   • three pedals: CLUTCH (left thumb side), BRAKE and GAS.
@@ -20,23 +20,21 @@ namespace JeepneyRush
     /// </summary>
     public partial class UIManager
     {
-        private VisualElement _manualPanel, _clusterRow, _clusterBox, _gearRow, _pedalRow, _clutchBtn, _revNeedle, _startBtn;
+        private VisualElement _manualPanel, _clusterRow, _clusterBox, _gearRow, _pedalRow, _clutchBtn, _startBtn;
         private Image _engineLamp;
-        private Label _gearName, _gearWord, _clusterSpeed, _clutchLamp;
+        private Label _gearName, _clusterSpeed;
         private readonly VisualElement[] _gearBtns = new VisualElement[7];   // 1..5, N, R
         private readonly VisualElement[] _gearGlow = new VisualElement[7];
         private static readonly int[] GearOf = { 1, 2, 3, 4, 5, 0, ManualRules.ReverseGear };
         private bool _manualOn;
         private int _manualGear = 1, _hintGear = -99, _refusedGear = -99;
         private float _refusedT;
-        private const float RevMax = 3500f, GaugeR = 104f;
         private static readonly Color Lit = new Color(0.24f, 0.88f, 0.48f), Hint = new Color(1f, 0.84f, 0.04f), Dim = new Color(0.23f, 0.26f, 0.34f);
 
         private bool ShiftHints => Services.Save == null || Services.Save.Data.shiftHints;
 
         /// <summary>Pedal art for a HoldButton: swaps to the pressed picture instead of the border dip.</summary>
         private sealed class PedalSkin { public Texture2D Up, Down; public bool On; public Color Tint; public string Name; }
-        private float _needleDeg = -90f;
 
         // ------------------------------------------------------------------ build
         private void BuildManual()
@@ -130,141 +128,106 @@ namespace JeepneyRush
             return b;
         }
 
+        /// <summary>
+        /// The slim gauge strip: the gear (in a lit pill), the shift-light bar (green, then the yellow
+        /// SAKTONG KAMBYO window, then red at the red line) with the revs, the speed and the engine lamp.
+        /// </summary>
         private VisualElement BuildCluster()
         {
             var box = UiKit.Box("cluster");
             box.pickingMode = PickingMode.Ignore;
             box.style.flexGrow = 1;
             box.style.flexDirection = FlexDirection.Row;
-            box.style.alignItems = Align.FlexEnd;
-            box.style.justifyContent = Justify.SpaceBetween;
-            box.style.backgroundColor = new Color(0.08f, 0.09f, 0.13f, 0.9f);
-            UiKit.Border(box.style, 5, UiKit.Ink, 30);
-            box.style.borderBottomLeftRadius = box.style.borderBottomRightRadius = 14;
-            box.style.paddingLeft = box.style.paddingRight = 14;
-            box.style.paddingBottom = 12;
-            box.style.overflow = Overflow.Visible;
+            box.style.alignItems = Align.Center;
+            box.style.backgroundColor = new Color(0.03f, 0.04f, 0.06f, 0.92f);
+            UiKit.Border(box.style, 4, UiKit.Hex("#2E3446"), 30);
+            box.style.paddingLeft = box.style.paddingRight = 10;
 
-            // left: the gear
-            var left = UiKit.Box();
-            left.style.alignItems = Align.Center;
-            left.style.width = 110;
-            left.style.marginBottom = 10;
-            _gearName = UiKit.Text("1st", 54, Lit, true, 2.5f);
-            _gearWord = UiKit.Text("GEAR", 24, Color.white, true, 1.5f);
-            left.Add(_gearName);
-            left.Add(_gearWord);
-            box.Add(left);
+            _gearPill = UiKit.Box("gearPill");
+            _gearPill.style.alignItems = Align.Center;
+            _gearPill.style.justifyContent = Justify.Center;
+            _gearPill.style.backgroundColor = UiKit.Hex("#0D2416");
+            _gearName = UiKit.Text("1st", 40, Lit, true, 2f);
+            _gearName.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _gearPill.Add(_gearName);
+            box.Add(_gearPill);
 
-            // middle: rev gauge (half dial) with the speed in it
-            float S = GaugeR * 2f;
-            var gauge = UiKit.Box("clusterGauge");
-            gauge.style.width = S;
-            gauge.style.height = GaugeR + 40f;
-            gauge.style.marginTop = -64; // the dial rises above the panel, like the reference cluster
-            gauge.style.overflow = Overflow.Visible;
-            var dial = UiKit.Box();
-            dial.style.position = Position.Absolute;
-            dial.style.left = dial.style.top = 0;
-            dial.style.width = dial.style.height = S;
-            dial.style.backgroundColor = new Color(0.05f, 0.06f, 0.09f, 0.95f);
-            UiKit.Border(dial.style, 6, UiKit.Hex("#C9CED6"), GaugeR);
-            gauge.Add(dial);
-            // coloured arc: green → yellow → red at the red line
-            const int Segs = 40;
-            for (int i = 0; i < Segs; i++)
+            _ledRow = UiKit.Box("shiftLights");
+            _ledRow.style.flexDirection = FlexDirection.Row;
+            _ledRow.style.flexGrow = 1;
+            _ledRow.style.alignItems = Align.Center;
+            for (int i = 0; i < ManualRules.ShiftLeds; i++)
             {
-                float rpm = (i + 0.5f) / Segs * RevMax;
-                dial.Add(Spoke(S, AngleOf(rpm), 10f, 13f, ArcColor(rpm), 16f));
+                var led = UiKit.Box();
+                led.style.flexGrow = 1;
+                led.style.backgroundColor = LedOff;
+                _leds[i] = led;
+                _ledRow.Add(led);
             }
-            for (int r = 0; r <= 35; r += 5)
-            {
-                float rpm = r * 100f;
-                dial.Add(Spoke(S, AngleOf(rpm), 27f, r % 10 == 0 ? 4f : 2.5f, Color.white, r % 10 == 0 ? 9f : 6f));
-                if (r % 10 != 0) continue;
-                var holder = Spoke(S, AngleOf(rpm), 0f, 0f, Color.clear);
-                var n = UiKit.Text((r / 10).ToString(), 24, Color.white, true, 1.5f);
-                n.style.position = Position.Absolute;
-                n.style.top = 36; n.style.left = S / 2 - 16; n.style.width = 32;
-                n.style.unityTextAlign = TextAnchor.MiddleCenter;
-                n.style.rotate = new Rotate(-AngleOf(rpm));
-                holder.Add(n);
-                dial.Add(holder);
-            }
-            var rpmLabel = UiKit.Text("RPM x1000", 16, new Color(1f, 1f, 1f, 0.75f), false);
-            rpmLabel.style.position = Position.Absolute;
-            rpmLabel.style.left = 0; rpmLabel.style.right = 0; rpmLabel.style.top = GaugeR - 38;
-            rpmLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-            dial.Add(rpmLabel);
-            _revNeedle = Spoke(S, AngleOf(JeepneyDrivetrain.IdleRpm), 0f, 7f, UiKit.Hex("#FF4D2E"), 0f, GaugeR - 26f);
-            dial.Add(_revNeedle);
-            var hub = UiKit.Box();
-            hub.style.position = Position.Absolute;
-            hub.style.width = hub.style.height = 26;
-            hub.style.left = hub.style.top = GaugeR - 13;
-            hub.style.backgroundColor = UiKit.Hex("#2A2F3D");
-            UiKit.Border(hub.style, 4, UiKit.Hex("#FF4D2E"), 13);
-            dial.Add(hub);
-            _clusterSpeed = UiKit.Text("0", 56, Color.white, true, 2.5f);
-            _clusterSpeed.style.position = Position.Absolute;
-            _clusterSpeed.style.left = 0; _clusterSpeed.style.right = 0; _clusterSpeed.style.top = GaugeR + 2;
-            _clusterSpeed.style.unityTextAlign = TextAnchor.MiddleCenter;
-            dial.Add(_clusterSpeed);
-            box.Add(gauge);
+            box.Add(_ledRow);
 
-            // right: jeepney + engine lamp (+ CLUTCH lamp while the pedal is held)
-            var right = UiKit.Box();
-            right.style.alignItems = Align.Center;
-            right.style.width = 90;
-            right.style.marginBottom = 8;
-            var jeep = UiKit.Icon("ui_jeepney", 64);
-            right.Add(jeep);
-            var eng = UiKit.Icon("ui_engine", 48);
+            // the revs (or CLUTCH in blue while the pedal is held)
+            _rpmText = UiKit.Text("0.8k rpm", 22, UiKit.Hex("#CFD5E6"), true, 1f);
+            _rpmText.style.unityTextAlign = TextAnchor.MiddleCenter;
+            box.Add(_rpmText);
+
+            var speed = UiKit.Box();
+            speed.style.flexDirection = FlexDirection.Row;
+            speed.style.alignItems = Align.FlexEnd;
+            speed.style.justifyContent = Justify.FlexEnd;
+            _clusterSpeed = UiKit.Text("0", 46, Color.white, true, 2f);
+            _clusterSpeed.style.unityTextAlign = TextAnchor.MiddleRight;
+            var unit = UiKit.Text("km/h", 18, UiKit.Hex("#CFD5E6"), true, 1f);
+            unit.style.marginLeft = 4;
+            unit.style.marginBottom = 8;
+            speed.Add(_clusterSpeed);
+            speed.Add(unit);
+            _stripSpeed = speed;
+            box.Add(speed);
+
+            var eng = UiKit.Icon("ui_engine", 40);
             eng.tintColor = Lit;
+            eng.style.marginLeft = 8;
             _engineLamp = eng;
-            right.Add(eng);
-            _clutchLamp = UiKit.Text("CLUTCH", 20, UiKit.Hex("#5AB6FF"), true, 1.5f);
-            _clutchLamp.style.visibility = Visibility.Hidden;
-            right.Add(_clutchLamp);
-            box.Add(right);
+            box.Add(eng);
             _pedalButtons.Add(box);
             return box;
         }
 
-        private static Color ArcColor(float rpm)
-        {
-            if (rpm >= JeepneyDrivetrain.RedLine) return UiKit.Hex("#FF3B3B");
-            float t = rpm / JeepneyDrivetrain.RedLine;
-            return t < 0.6f ? Color.Lerp(UiKit.Hex("#2BD66B"), UiKit.Hex("#B8E62E"), t / 0.6f)
-                            : Color.Lerp(UiKit.Hex("#FFD60A"), UiKit.Hex("#FF8A00"), (t - 0.6f) / 0.4f);
-        }
+        private VisualElement _gearPill, _ledRow, _stripSpeed;
+        private Label _rpmText;
+        private readonly VisualElement[] _leds = new VisualElement[ManualRules.ShiftLeds];
+        private int _ledsShown = -1;
+        private bool _ledsBlinkOff, _clutchShown;
+        private float _rpmShown = JeepneyDrivetrain.IdleRpm;
+        private static readonly Color[] LedOn = { new Color(0.24f, 0.88f, 0.48f), new Color(0.99f, 0.82f, 0.09f), new Color(1f, 0.23f, 0.23f) };
+        private static readonly Color LedOff = new Color(1f, 1f, 1f, 0.08f);
 
-        /// <summary>Half dial: 0 rpm at the left, the top at the middle, 3500 at the right.</summary>
-        private static float AngleOf(float rpm) => -90f + 180f * Mathf.Clamp01(rpm / RevMax);
-
-        /// <summary>A full-size layer turned to an angle, with a mark at its top edge (ticks, the arc, the needle).</summary>
-        private static VisualElement Spoke(float size, float deg, float inset, float width, Color color, float length = -1f, float needle = 0f)
+        /// <summary>Strip sizes for its height (the lamps stay round pills at any width).</summary>
+        private void LayoutCluster(float h, float k)
         {
-            var layer = UiKit.Box();
-            layer.pickingMode = PickingMode.Ignore;
-            layer.style.position = Position.Absolute;
-            layer.style.left = layer.style.top = 0;
-            layer.style.width = layer.style.height = size;
-            layer.style.rotate = new Rotate(deg);
-            if (width > 0f)
+            _clusterBox.style.height = h;
+            float pillW = 118f * k, pillH = h - 22f * k;
+            _gearPill.style.width = pillW;
+            _gearPill.style.height = pillH;
+            UiKit.Border(_gearPill.style, Mathf.Max(3f, 4f * k), Lit, pillH / 2f);
+            _gearName.style.fontSize = Mathf.Min(40f * k, pillH * 0.72f);
+            float ledH = Mathf.Max(12f, h * 0.28f), sp = 5f * k;
+            _ledRow.style.marginLeft = 12f * k;
+            _ledRow.style.marginRight = 10f * k;
+            _ledRow.style.height = ledH;
+            for (int i = 0; i < _leds.Length; i++)
             {
-                var m = UiKit.Box();
-                m.style.position = Position.Absolute;
-                m.style.width = width;
-                float len = needle > 0f ? needle : length > 0f ? length : 16f;
-                m.style.height = len;
-                m.style.left = size / 2 - width / 2;
-                m.style.top = needle > 0f ? size / 2 - needle : inset;
-                m.style.backgroundColor = color;
-                UiKit.Border(m.style, 0, Color.clear, needle > 0f ? width / 2 : 2f);
-                layer.Add(m);
+                _leds[i].style.height = ledH;
+                _leds[i].style.marginRight = i < _leds.Length - 1 ? sp : 0;
+                UiKit.Border(_leds[i].style, 0, Color.clear, ledH / 2f);
             }
-            return layer;
+            _rpmText.style.fontSize = 22f * k;
+            _rpmText.style.width = 104f * k;
+            _clusterSpeed.style.fontSize = Mathf.Min(46f * k, h * 0.6f);
+            _stripSpeed.style.width = 128f * k;
+            _engineLamp.style.width = _engineLamp.style.height = 40f * k;
+            _ledsShown = -1;
         }
 
         private VisualElement BuildStartButton()
@@ -343,10 +306,10 @@ namespace JeepneyRush
                 }
             }
             else if (mode != SteerMode.Tilt) { steer = SteerRow(k, gap); steerW = 205 * k * 2 + gap; }
-            float horn = (land ? 130f : 112f) * k;
+            float horn = (land ? 130f : 100f) * k; // portrait: fits the icon + label at their smallest (Shape)
             Shape(_hornBtn, horn, horn, horn / 2, 14);
             Shape(_boostBtn, horn, horn, 36 * k, 14);
-            _clusterBox.style.height = (land ? 150f : 124f) * k;
+            LayoutCluster((land ? 100f : 92f) * k, k);
             foreach (var e in new[] { _manualPanel, _clusterRow, _midRow, _pedalRow, _leftSlot, _rightSlot, _turboSlot, _wheelClutchRow }) e.Clear();
             var row = lefty ? FlexDirection.RowReverse : FlexDirection.Row;
             foreach (var e in new[] { _clusterRow, _midRow, _pedalRow, _wheelClutchRow }) e.style.flexDirection = row;
@@ -382,18 +345,20 @@ namespace JeepneyRush
                 }
                 _rightSlot.style.width = rightW;
                 _midRow.Add(_rightSlot);
-                if (hp) { float gh = Mathf.Min(rightW * 700f / 1180f, 270f * k); LayoutGate(gh * 1180f / 700f, gh); _rightSlot.Add(_gatePanel); }
+                // the wide shifter panel: as tall as the wheel, the columns far apart (easy to aim 2 → 3)
+                if (hp) { float gh = Mathf.Min(rightW / WideGate, 250f * k); LayoutGate(gh * WideGate, gh); _rightSlot.Add(_gatePanel); }
                 else { LayoutGearRow(rightW, k); _rightSlot.Add(_gearRow); }
                 _manualPanel.Add(_midRow);
 
                 // bottom: CLUTCH (under the steering control) · BRAKE · GAS
-                float pw = Mathf.Min((inner - 2 * gap) / (2f + GasScale), 230f * k);
+                // slim pedals (the icon beside the name) keep the console low
+                float pw = Mathf.Min((inner - 2 * gap) / (2f + GasScale), 300f * k);
                 _pedalRow.style.marginTop = gap;
                 _pedalRow.style.justifyContent = Justify.SpaceBetween;
                 _pedalRow.style.alignItems = Align.FlexEnd;
-                _pedalRow.Add(WidePedal(_clutchBtn, "ui_pedalw_clutch", pw));
-                _pedalRow.Add(WidePedal(_brakeBtn, "ui_pedalw_brake", pw));
-                _pedalRow.Add(WidePedal(_gasBtn, "ui_pedalw_gas", pw * GasScale)); // GAS a little bigger: it is held most of the ride
+                _pedalRow.Add(SlimPedal(_clutchBtn, "ui_pedals_clutch", pw));
+                _pedalRow.Add(SlimPedal(_brakeBtn, "ui_pedals_brake", pw));
+                _pedalRow.Add(SlimPedal(_gasBtn, "ui_pedals_gas", pw * GasScale)); // GAS a little bigger: it is held most of the ride
                 _manualPanel.Add(_pedalRow);
 
                 _ctlLeft.style.flexGrow = 1;
@@ -447,8 +412,19 @@ namespace JeepneyRush
             StyleGears();
         }
 
-        /// <summary>Portrait console wheel size (of the Wheel size setting) and how much bigger GAS is than BRAKE.</summary>
-        private const float ConsoleWheel = 0.82f, GasScale = 1.15f;
+        /// <summary>
+        /// Portrait console wheel size (of the Wheel size setting), how much bigger GAS is than BRAKE and
+        /// the width : height of the wide shifter panel (ui_gate_panel_wide is 1400 x 500).
+        /// </summary>
+        private const float ConsoleWheel = 0.72f, GasScale = 1.15f, WideGate = 2.8f;
+
+        /// <summary>A slim pedal picture (600 x 230, icon beside the name) at a width.</summary>
+        private VisualElement SlimPedal(VisualElement b, string tex, float width)
+        {
+            WidePedal(b, tex, width);
+            b.style.height = width * 230f / 600f;
+            return b;
+        }
 
         /// <summary>A wide pedal picture (600 x 420) at a width.</summary>
         private VisualElement WidePedal(VisualElement b, string tex, float width)
@@ -582,21 +558,33 @@ namespace JeepneyRush
             if (!_manualOn || _manualPanel == null || s == null) return;
             var g = s.Gearbox;
             float rpm = g.Stalled ? 0f : s.Rpm;
-            // the needle swings smoothly (no jumps when the gear changes)
-            _needleDeg = Mathf.Lerp(_needleDeg, AngleOf(rpm), 1f - Mathf.Exp(-16f * Time.unscaledDeltaTime));
-            _revNeedle.style.rotate = new Rotate(_needleDeg);
+            // the revs move smoothly (no jumps when the gear changes)
+            _rpmShown = Mathf.Lerp(_rpmShown, rpm, 1f - Mathf.Exp(-16f * Time.unscaledDeltaTime));
             TickGate(Time.unscaledDeltaTime);
+            int lit = ManualRules.ShiftLedsLit(_rpmShown);
+            bool overRev = _rpmShown > ManualRules.PerfectHigh && !g.Stalled, ledOff = overRev && Time.unscaledTime % 0.24f < 0.12f;
+            if (lit != _ledsShown || ledOff != _ledsBlinkOff)
+            {
+                _ledsShown = lit;
+                _ledsBlinkOff = ledOff;
+                for (int i = 0; i < _leds.Length; i++)
+                    _leds[i].style.backgroundColor = i < lit && !ledOff ? LedOn[ManualRules.ShiftLedZone(i)] : LedOff;
+            }
+            bool clutch = s.ClutchHeld;
+            string revs = clutch ? "CLUTCH" : (_rpmShown / 1000f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "k rpm";
+            if (_rpmText.text != revs) _rpmText.text = revs;
+            if (clutch != _clutchShown) { _clutchShown = clutch; _rpmText.style.color = clutch ? UiKit.Hex("#5AB6FF") : UiKit.Hex("#CFD5E6"); }
             string kmh = Mathf.RoundToInt(Mathf.Abs(s.Speed) * 3.6f).ToString();
             if (_clusterSpeed.text != kmh) _clusterSpeed.text = kmh;
             int gear = s.ReverseGear ? ManualRules.ReverseGear : g.Gear;
-            string name = ManualRules.GearName(gear);
+            string name = g.Stalled ? "STALL" : ManualRules.GearName(gear);
             if (_gearName.text != name) _gearName.text = name;
             bool blink = Time.unscaledTime % 0.5f < 0.25f;
-            _gearName.style.color = g.Stalled ? (blink ? UiKit.Hex("#FF3B3B") : Color.white)
-                                  : gear < 0 ? UiKit.Hex("#FF6B6B") : gear == 0 ? Color.white : Lit;
-            _gearWord.text = g.Stalled ? "STALL" : "GEAR";
+            Color gc = g.Stalled ? (blink ? UiKit.Hex("#FF3B3B") : Color.white)
+                     : gear < 0 ? UiKit.Hex("#FF6B6B") : gear == 0 ? Color.white : Lit;
+            _gearName.style.color = gc;
+            _gearPill.style.borderTopColor = _gearPill.style.borderBottomColor = _gearPill.style.borderLeftColor = _gearPill.style.borderRightColor = gc;
             _engineLamp.tintColor = g.Stalled ? UiKit.Hex("#FF3B3B") : Lit;
-            _clutchLamp.style.visibility = s.ClutchHeld ? Visibility.Visible : Visibility.Hidden;
             bool restyle = false;
             int sug = s.SuggestedGear;
             if (sug != _hintGear) { _hintGear = sug; restyle = true; }

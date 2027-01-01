@@ -135,7 +135,9 @@ namespace JeepneyRush
             _gateW = w; _gateH = h;
             _gatePanel.style.width = w;
             _gatePanel.style.height = h;
-            float fs = h * 0.115f;
+            bool wide = w > h * 2f; // the slim console's wide panel (same slot fractions, see ShiftGate)
+            _gatePanel.style.backgroundImage = new StyleBackground(UiKit.Tex(wide ? "ui_gate_panel_wide" : "ui_gate_panel"));
+            float fs = h * (wide ? 0.15f : 0.115f);
             for (int i = 0; i < 6; i++)
             {
                 var (sx, sy) = ShiftGate.SlotPos(GateGears[i]);
