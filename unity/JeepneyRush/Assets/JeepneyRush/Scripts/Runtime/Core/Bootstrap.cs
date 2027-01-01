@@ -43,6 +43,10 @@ namespace JeepneyRush
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Screen.orientation = ScreenOrientation.Portrait;
 
+            // development builds: every route and jeepney open for testing (never saved or sent to the server)
+            Logic.DevUnlock.All = Debug.isDebugBuild || Application.isEditor;
+            if (Logic.DevUnlock.All) Debug.Log("[Dev] development build: all routes and jeepneys unlocked");
+
             _systems = new GameObject("[Systems]");
             DontDestroyOnLoad(_systems);
             Services.Save = _systems.AddComponent<SaveManager>();

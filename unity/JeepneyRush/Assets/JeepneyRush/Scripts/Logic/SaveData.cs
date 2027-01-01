@@ -189,7 +189,7 @@ namespace JeepneyRush.Logic
         /// <summary>Single-run records shown as RECORD! badges on the results screen.</summary>
         public int bestChain, bestNearMisses, bestPassengers;
 
-        public bool Owns(string jeepneyId) => ownedJeepneys != null && ownedJeepneys.Contains(jeepneyId);
+        public bool Owns(string jeepneyId) => (DevUnlock.All && JeepneyCatalog.Exists(jeepneyId)) || (ownedJeepneys != null && ownedJeepneys.Contains(jeepneyId));
         public int UpgradeLevel(UpgradeKind k) => upgradeLevels != null && (int)k < upgradeLevels.Length ? upgradeLevels[(int)k] : 0;
     }
 
@@ -297,7 +297,7 @@ namespace JeepneyRush.Logic
             foreach (var j in JeepneyCatalog.All)
                 if (j.Price == 0 && !d.ownedJeepneys.Contains(j.Id)) d.ownedJeepneys.Add(j.Id);
             JeepneyPass.Normalize(d); // premium e-jeepneys: No Ads or enough ads watched
-            if (!JeepneyCatalog.Exists(d.selectedJeepney) || !d.ownedJeepneys.Contains(d.selectedJeepney)) d.selectedJeepney = JeepneyCatalog.DefaultId;
+            if (!JeepneyCatalog.Exists(d.selectedJeepney) || !d.Owns(d.selectedJeepney)) d.selectedJeepney = JeepneyCatalog.DefaultId;
 
             d.upgradeLevels = Sized(d.upgradeLevels, Upgrades.All.Length);
             for (int i = 0; i < d.upgradeLevels.Length; i++) d.upgradeLevels[i] = Math.Max(0, Math.Min(Upgrades.MaxLevel, d.upgradeLevels[i]));

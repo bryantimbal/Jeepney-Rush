@@ -29,11 +29,11 @@ namespace JeepneyRush.Logic
 
         /// <summary>The pass part only (No Ads, or enough ads). Free routes always have it.</summary>
         public static bool HasPass(SaveData d, EnvironmentKind env) =>
-            !Premium(env) || (d != null && (d.adFree || Watched(d, env) >= AdsNeeded));
+            DevUnlock.All || !Premium(env) || (d != null && (d.adFree || Watched(d, env) >= AdsNeeded));
 
         /// <summary>Can this route be driven now: its distance reached AND (free route, No Ads or enough ads).</summary>
         public static bool Playable(SaveData d, EnvironmentKind env) =>
-            d != null && Environments.IsUnlocked(env, d.bestDistance) && HasPass(d, env);
+            d != null && (DevUnlock.All || Environments.IsUnlocked(env, d.bestDistance)) && HasPass(d, env);
 
         /// <summary>Ads still to watch (0 with No Ads or on a free route).</summary>
         public static int AdsLeft(SaveData d, EnvironmentKind env) => HasPass(d, env) ? 0 : Math.Max(0, AdsNeeded - Watched(d, env));
