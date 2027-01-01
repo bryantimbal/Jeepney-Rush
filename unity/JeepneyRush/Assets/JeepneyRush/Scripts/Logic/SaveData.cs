@@ -52,6 +52,8 @@ namespace JeepneyRush.Logic
         /// <summary>Virtual wheel: 0 small, 1 medium, 2 large; opacity; largest rotation (degrees).</summary>
         public int wheelSize = 1;
         public float wheelOpacity = 0.9f;
+        /// <summary>Look of the steering wheel (WheelStyles): 0 Classic (default), 1 Pods, 2 Jeepney, 3 Sport. Look only.</summary>
+        public int wheelStyle;
         public float wheelMaxAngle = 135f;
         /// <summary>HUD buttons: size multiplier and opacity; mirrored layout for left-handed players.</summary>
         public float buttonScale = 1f;
@@ -275,6 +277,7 @@ namespace JeepneyRush.Logic
             d.tiltSmoothing = Fix(d.tiltSmoothing, 4f, 30f, 14f);
             if (float.IsNaN(d.tiltCentre) || Math.Abs(d.tiltCentre) > 1f) { d.tiltCentre = 0; d.tiltCalibrated = false; }
             if (d.wheelSize < 0 || d.wheelSize > 2) d.wheelSize = 1;
+            d.wheelStyle = WheelStyles.Clamp(d.wheelStyle);
             if (d.clutchMode < 0 || d.clutchMode > 1) d.clutchMode = 0;
             if (d.orientation < 0 || d.orientation > 2) d.orientation = 0;
             if (float.IsNaN(d.tiltCentreLand) || Math.Abs(d.tiltCentreLand) > 1f) { d.tiltCentreLand = 0; d.tiltCalibratedLand = false; }

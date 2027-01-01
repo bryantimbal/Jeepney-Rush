@@ -84,15 +84,33 @@ namespace JeepneyRush
             {
                 _vwheel.Tick(Mathf.Min(0.05f, Time.unscaledDeltaTime));
                 _wheelImg.style.rotate = new Rotate(_vwheel.Angle);
+                ShowWheelStyle(WheelStyles.Turn(_vwheel.Angle)); // look only: the lit turn lamp
                 var s = Services.Game?.Session;
                 if (s != null && s.Input != null) s.Input.WheelInput = ControlLayout == SteerMode.Wheel ? _vwheel.Input : 0f;
             }).Every(16);
             return w;
         }
 
+        private int _wheelStyle = -1;
+        private string _wheelTex = "ui_wheel";
+
+        /// <summary>Swaps the wheel picture for the chosen style and turn (only when it changes).</summary>
+        private void ShowWheelStyle(int turn)
+        {
+            if (!(_wheelImg is Image img)) return;
+            string tex = WheelStyles.Texture(_wheelStyle < 0 ? WheelStyles.Classic : _wheelStyle, turn);
+            if (tex == _wheelTex) return;
+            var t = UiKit.Tex(tex);
+            if (t == null || t == Texture2D.whiteTexture) return; // keep the current picture if a texture is missing
+            img.image = t;
+            _wheelTex = tex;
+        }
+
         private void ApplyWheelSettings(SaveData d)
         {
             if (_wheelEl == null) return;
+            _wheelStyle = WheelStyles.Clamp(d.wheelStyle);
+            ShowWheelStyle(WheelStyles.Turn(_vwheel.Angle));
             float size = d.wheelSize == 0 ? 300f : d.wheelSize == 2 ? 420f : 360f;
             _wheelEl.style.width = _wheelEl.style.height = size;
             _wheelImg.style.width = _wheelImg.style.height = size;
@@ -301,6 +319,7 @@ namespace JeepneyRush
                 i => { d().tiltSmoothing = i == 0 ? 24f : i == 1 ? 14f : 7f; Apply(); }));
 
             c.Add(Heading("STEERING WHEEL"));
+            c.Add(Segmented("Wheel style", WheelStyles.Names, () => d().wheelStyle, i => { d().wheelStyle = i; Apply(); }));
             c.Add(Segmented("Wheel size", new[] { "Small", "Medium", "Large" }, () => d().wheelSize, i => { d().wheelSize = i; Apply(); }));
             c.Add(Segmented("Wheel opacity", new[] { "60%", "80%", "100%" },
                 () => d().wheelOpacity < 0.7f ? 0 : d().wheelOpacity < 0.95f ? 1 : 2,
