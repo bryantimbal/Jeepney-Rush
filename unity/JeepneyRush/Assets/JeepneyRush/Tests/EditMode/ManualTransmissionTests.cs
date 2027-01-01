@@ -284,36 +284,5 @@ namespace JeepneyRush.Tests
             g.Tick(2f, false);     // rolls down a slope, no GAS
             Assert.AreEqual(GearShift.None, g.Tick(2.2f, true), "already rolling: 3rd pulls");
         }
-
-        [Test]
-        public void ShiftLightBarFillsFromIdleToTheRedLine()
-        {
-            Assert.AreEqual(0, ManualRules.ShiftLedsLit(0f), "stalled");
-            Assert.AreEqual(0, ManualRules.ShiftLedsLit(JeepneyDrivetrain.IdleRpm));
-            Assert.AreEqual(ManualRules.ShiftLeds, ManualRules.ShiftLedsLit(JeepneyDrivetrain.RedLine));
-            Assert.AreEqual(ManualRules.ShiftLeds, ManualRules.ShiftLedsLit(5000f));
-            int last = 0;
-            for (float r = 0; r < 3500f; r += 50f) { int n = ManualRules.ShiftLedsLit(r); Assert.GreaterOrEqual(n, last); last = n; }
-        }
-
-        [Test]
-        public void ShiftLightColoursGoGreenYellowRed()
-        {
-            int last = 0, yellow = 0;
-            for (int i = 0; i < ManualRules.ShiftLeds; i++)
-            {
-                int z = ManualRules.ShiftLedZone(i);
-                Assert.GreaterOrEqual(z, last, "never back to a lower zone");
-                last = z;
-                if (z == 1) yellow++;
-            }
-            Assert.AreEqual(0, ManualRules.ShiftLedZone(0));
-            Assert.AreEqual(2, ManualRules.ShiftLedZone(ManualRules.ShiftLeds - 1));
-            Assert.GreaterOrEqual(yellow, 3, "the shift window is easy to see");
-            // all yellow lamps lit = in the window: a perfect upshift from 2nd
-            float v = 0f; while (JeepneyDrivetrain.RpmAt(v, 2) < ManualRules.PerfectLow + 20f) v += 0.05f;
-            int lit = ManualRules.ShiftLedsLit(JeepneyDrivetrain.RpmAt(v, 2));
-            Assert.AreEqual(1, ManualRules.ShiftLedZone(lit - 1), "the last lit lamp is yellow at the start of the window");
-        }
     }
 }
