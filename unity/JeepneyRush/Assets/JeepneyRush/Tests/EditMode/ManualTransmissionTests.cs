@@ -119,7 +119,8 @@ namespace JeepneyRush.Tests
             Assert.IsFalse(g.Stalled);
             Assert.AreEqual(1, g.Gear);
             Assert.AreEqual(GearShift.None, g.Tick(0f, true));
-            // moving in 3rd never stalls
+            // moving in 3rd never stalls (after pulling away in 1st)
+            g.Tick(3f, true);
             g.Select(3, 10f);
             Assert.AreEqual(GearShift.None, g.Tick(10f, true));
         }
@@ -237,6 +238,51 @@ namespace JeepneyRush.Tests
             Assert.IsFalse(ManualRules.PullingAway(true, true, false, false), "GAS with BRAKE held is not pulling away");
             Assert.IsFalse(ManualRules.PullingAway(true, false, true, false), "reversing");
             Assert.IsFalse(ManualRules.PullingAway(true, false, false, true), "riders boarding");
+        }
+
+        [Test]
+        public void PullingAwayInFifthStallsEvenIfTheFirstFrameSurges()
+        {
+            foreach (int gear in new[] { 3, 4, 5 })
+            {
+                var g = new ManualGearbox();
+                g.Select(gear, 15f);
+                g.Tick(0f, false);                                   // standing at the PARA, no GAS
+                Assert.IsFalse(g.Stalled);
+                Assert.AreEqual(GearShift.Stalled, g.Tick(0.9f, true), $"gear {gear}: GAS from the stop, speed already past the standing limit");
+            }
+        }
+
+        [Test]
+        public void ShiftingUpWhileRollingNeverStalls()
+        {
+            var g = new ManualGearbox();
+            g.Tick(0f, false);
+            Assert.AreEqual(GearShift.None, g.Tick(0.3f, true), "1st pulls away");
+            Assert.AreEqual(GearShift.None, g.Tick(2f, true));
+            g.Select(2, 3f); g.Tick(4f, true);
+            g.Select(3, 6f);
+            Assert.AreEqual(GearShift.None, g.Tick(6f, true), "into 3rd on the move");
+            Assert.AreEqual(GearShift.None, g.Tick(6.5f, true));
+        }
+
+        [Test]
+        public void SwitchingToManualAtSpeedInAHighGearDoesNotStall()
+        {
+            var g = new ManualGearbox();
+            g.Engage(ManualRules.GearFor(15f));
+            Assert.GreaterOrEqual(g.Gear, 3);
+            Assert.AreEqual(GearShift.None, g.Tick(15f, true));
+        }
+
+        [Test]
+        public void RollingWithoutGasThenGasInThirdDoesNotStall()
+        {
+            var g = new ManualGearbox();
+            g.Select(3, 10f);
+            g.Tick(0f, false);     // stopped
+            g.Tick(2f, false);     // rolls down a slope, no GAS
+            Assert.AreEqual(GearShift.None, g.Tick(2.2f, true), "already rolling: 3rd pulls");
         }
     }
 }

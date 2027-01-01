@@ -118,6 +118,7 @@ namespace JeepneyRush.Logic
             Stalled = false;
             ClimbTop = 1;
             PerfectShifts = 0;
+            _fromStand = true;
         }
 
         /// <summary>Puts the stick in a gear (the gear selector: any gear). 0 = neutral. Expert: needs the clutch held.</summary>
@@ -158,11 +159,25 @@ namespace JeepneyRush.Logic
         public GearShift Tick(float speed, bool drive)
         {
             float v = Math.Abs(speed);
-            if (v < ManualRules.StandingSpeed) ClimbTop = Math.Max(1, Gear);
-            if (Stalled || !drive || ClutchIn || Gear < 3 || v >= ManualRules.StandingSpeed) return GearShift.None;
-            Stalled = true;
-            return GearShift.Stalled;
+            if (v < ManualRules.StandingSpeed) { ClimbTop = Math.Max(1, Gear); _fromStand = true; }
+            if (Stalled || ClutchIn || !drive)
+            {
+                if (v >= ManualRules.StandingSpeed) _fromStand = false; // rolling (e.g. downhill): not a pull-away any more
+                return GearShift.None;
+            }
+            // pulling away: remembered from the stop, so a quick first surge of speed can't skip the check
+            if (_fromStand && Gear >= 3)
+            {
+                _fromStand = false;
+                Stalled = true;
+                return GearShift.Stalled;
+            }
+            if (v >= ManualRules.StandingSpeed) _fromStand = false; // rolling: the pull-away is done
+            return GearShift.None;
         }
+
+        /// <summary>The jeepney has been standing since it last pulled away (a pull-away in 3rd or higher stalls).</summary>
+        private bool _fromStand = true;
 
         /// <summary>Puts the gearbox straight into a gear, running, clutch out (switching to manual mid-ride).</summary>
         public void Engage(int gear)
@@ -171,6 +186,7 @@ namespace JeepneyRush.Logic
             Stalled = false;
             ClutchIn = false;
             ClimbTop = Math.Max(1, Gear);
+            _fromStand = false; // switched to manual while rolling (GearFor picks 1st when standing)
         }
 
         /// <summary>START: the engine runs again, with the stick in 1st if it was in 3rd or higher.</summary>
