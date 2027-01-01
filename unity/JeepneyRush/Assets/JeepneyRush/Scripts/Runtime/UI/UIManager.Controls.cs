@@ -155,13 +155,14 @@ namespace JeepneyRush
                 }
                 else
                 {
-                    Shape(_brakeBtn, 245 * k, 245 * k, 245 * k * 0.24f, 20);
+                    // 2.0 pedal art: BRAKE under the left thumb, GAS under the right
+                    AutoPedal(_brakeBtn, "ui_pedal_brake", 245 * k);
                     _ctlLeft.Add(_brakeBtn);
                     // right thumb: (GEAR) BUSINA right above GAS
                     Shape(_hornBtn, 170 * k, 170 * k, 85 * k, 20);
                     _hornBtn.style.marginBottom = 12;
                     _hornBtn.style.marginLeft = _hornBtn.style.marginRight = 0;
-                    Shape(_gasBtn, 245 * k, 245 * k, 245 * k * 0.24f, 20);
+                    AutoPedal(_gasBtn, "ui_pedal_gas", 245 * k);
                     _gearBtn.style.marginBottom = 12;
                     _gearBtn.style.marginLeft = _gearBtn.style.marginRight = 0;
                     _ctlRight.Add(_gearBtn);
@@ -215,14 +216,34 @@ namespace JeepneyRush
                     _ctlTopRow.Add(_gearBtn);
                     _ctlTopRow.Add(_hornBtn);
                     _ctlRight.Add(_ctlTopRow);
-                    Shape(_gasBtn, w, h, 44 * k, 16);
-                    Shape(_brakeBtn, w, h, 44 * k, 16);
-                    _brakeBtn.style.marginTop = gap;
-                    _ctlRight.Add(_gasBtn);
-                    _ctlRight.Add(_brakeBtn);
+                    // 2.0: tall BRAKE and GAS pedals side by side (BRAKE left, GAS right, like a real jeepney)
+                    float hudW = _hud != null && _hud.resolvedStyle.width > 0 && !float.IsNaN(_hud.resolvedStyle.width) ? _hud.resolvedStyle.width : 1080f;
+                    float room = Mathf.Max(360f, hudW - 2 * 30f - leftW - 16f * k);
+                    float pw = Mathf.Min(290f * k, (room - gap) / 2f);
+                    _autoPedals ??= UiKit.Box("autoPedals");
+                    _autoPedals.Clear();
+                    _autoPedals.style.flexDirection = FlexDirection.Row;
+                    _autoPedals.style.alignItems = Align.FlexEnd;
+                    AutoPedal(_brakeBtn, "ui_pedal_brake", pw);
+                    AutoPedal(_gasBtn, "ui_pedal_gas", pw);
+                    _gasBtn.style.marginLeft = gap;
+                    _autoPedals.Add(_brakeBtn);
+                    _autoPedals.Add(_gasBtn);
+                    _ctlRight.Add(_autoPedals);
                 }
             }
             ApplyControlOpacity();
+        }
+
+        private VisualElement _autoPedals;
+
+        /// <summary>Automatic: a pedal picture (same art as the manual pedals) at a width, keeping its shape.</summary>
+        private void AutoPedal(VisualElement b, string tex, float width)
+        {
+            SkinPedal(b, tex, true);
+            b.style.width = width;
+            b.style.height = width * 336f / 256f;
+            b.style.marginTop = b.style.marginBottom = b.style.marginLeft = b.style.marginRight = 0;
         }
 
         private void ApplyControlOpacity()
@@ -280,14 +301,19 @@ namespace JeepneyRush
             c.Add(Note("Classic jeepneys only. Modern PUVs stay automatic, e-jeepneys are single-speed.", 26));
             c.Add(Segmented("Transmission", new[] { "Automatic", "Manual" }, () => d().manualTransmission ? 1 : 0, i =>
             {
-                bool was = d().manualTransmission;
-                d().manualTransmission = i == 1;
-                Apply();
                 var st = Services.Game != null ? Services.Game.State : GameState.MainMenu;
                 bool midRide = st == GameState.Playing || st == GameState.Starting || st == GameState.Paused || st == GameState.Intro;
-                if (was != d().manualTransmission && midRide)
-                    Toast("Mag-a-apply sa susunod na biyahe."); // the gearbox is chosen at the start of a ride
-                else if (i == 1) Toast("Ikaw ang magkakambyo: 5 gears + R. SAKTONG KAMBYO = +50!");
+                var s = Services.Game?.Session;
+                if (midRide && s != null && s.TransmissionSwitchable) s.SetTransmission(i == 1); // 2.0: switches right away (also the A | M switch)
+                else d().manualTransmission = i == 1;
+                Apply();
+                if (i == 1) Toast("Ikaw ang magkakambyo: 5 gears + R. SAKTONG KAMBYO = +50!");
+            }));
+            c.Add(Segmented("Manual style", new[] { "Gear buttons", "H-pattern" }, () => d().manualStyle, i =>
+            {
+                d().manualStyle = i;
+                Apply();
+                Toast(i == 0 ? "I-tap ang 1-5, N o R." : "Hilahin ang kambyo sa H, o i-tap ang numero.");
             }));
             c.Add(Segmented("Shifting", new[] { "Assisted", "Expert" }, () => d().clutchMode, i =>
             {

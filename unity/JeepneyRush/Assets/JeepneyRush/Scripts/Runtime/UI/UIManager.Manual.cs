@@ -13,6 +13,8 @@ namespace JeepneyRush
     ///   • the gear selector: large 1 2 3 4 5 N R buttons, the current gear lit green, the gear to
     ///     shift to next outlined yellow (Shift hints);
     ///   • three pedals: CLUTCH (left thumb side), BRAKE and GAS.
+    /// Manual style H-pattern (2.0): the gear selector is replaced by the shifter panel with the knob
+    /// (UIManager.Shifter.cs) and the pedals are wide, side by side under it.
     /// Assisted: tap a gear, the clutch works itself. Expert: hold CLUTCH, tap the gear, release.
     /// The START button appears after a stall. Steering is not touched.
     /// </summary>
@@ -33,7 +35,8 @@ namespace JeepneyRush
         private bool ShiftHints => Services.Save == null || Services.Save.Data.shiftHints;
 
         /// <summary>Pedal art for a HoldButton: swaps to the pressed picture instead of the border dip.</summary>
-        private sealed class PedalSkin { public Texture2D Up, Down; public bool On; public Color Tint; }
+        private sealed class PedalSkin { public Texture2D Up, Down; public bool On; public Color Tint; public string Name; }
+        private float _needleDeg = -90f;
 
         // ------------------------------------------------------------------ build
         private void BuildManual()
@@ -60,6 +63,12 @@ namespace JeepneyRush
             for (int i = 0; i < 7; i++) _gearRow.Add(GearButton(i));
             _manualPanel.Add(_gearRow);
             _pedalButtons.Add(_gearRow);
+
+            // H-pattern shifter (Manual style ▸ H-pattern)
+            _gatePanel = BuildGate();
+            _gatePanel.style.alignSelf = Align.Center;
+            _manualPanel.Add(_gatePanel);
+            _pedalButtons.Add(_gatePanel);
 
             // pedals
             _clutchBtn = HoldButton("CLUTCH", "ui_pedal_clutch", UiKit.Hex("#1F7BFF"), v => Services.Game.Session?.SetClutch(v));
@@ -307,6 +316,30 @@ namespace JeepneyRush
             _clusterRow.Add(_hornBtn);
             _clusterRow.style.marginBottom = gap;
 
+            bool hp = HPattern;
+            Show(_gearRow, !hp);
+            Show(_gatePanel, hp);
+            if (hp)
+            {
+                // H-pattern shifter, keeping the panel's shape; capped so the controls leave the road visible
+                float hudH = _hud != null && _hud.resolvedStyle.height > 0 && !float.IsNaN(_hud.resolvedStyle.height) ? _hud.resolvedStyle.height : 1920f;
+                float gh = Mathf.Min(room * 700f / 1180f, (hudH < hudW ? 240f : 300f) * k);
+                LayoutGate(gh * 1180f / 700f, gh);
+                _gatePanel.style.marginBottom = gap;
+                float ww = (room - 2 * gap) / 3f, wh = ww * 420f / 600f;
+                _pedalRow.Clear();
+                foreach (var (b, tex) in new[] { (_clutchBtn, "ui_pedalw_clutch"), (_brakeBtn, "ui_pedalw_brake"), (_gasBtn, "ui_pedalw_gas") })
+                {
+                    SkinPedal(b, tex, true);
+                    b.style.width = ww;
+                    b.style.height = wh;
+                    b.style.marginTop = b.style.marginLeft = b.style.marginRight = 0;
+                    _pedalRow.Add(b);
+                }
+                StyleGears();
+                return _manualPanel;
+            }
+
             // gear selector: 7 round buttons
             float pad = 10f * k;
             float bs = Mathf.Min(100f * k, (room - 2 * pad - 10f - 6 * 8f * k) / 7f);
@@ -341,11 +374,20 @@ namespace JeepneyRush
         private void SkinPedal(VisualElement b, string tex, bool on)
         {
             if (b == null) return;
-            if (!(b.userData is PedalSkin skin))
+            var skin = b.userData as PedalSkin;
+            if (skin == null)
             {
                 if (!on) return;
-                skin = new PedalSkin { Up = UiKit.Tex(tex), Down = UiKit.Tex(tex + "_down") };
+                skin = new PedalSkin();
                 b.userData = skin;
+            }
+            if (on && skin.Name != tex)
+            {
+                // another pedal picture (automatic / gear buttons / H-pattern)
+                skin.Name = tex;
+                skin.Up = UiKit.Tex(tex);
+                skin.Down = UiKit.Tex(tex + "_down");
+                if (skin.On) b.style.backgroundImage = new StyleBackground(skin.Up);
             }
             if (skin.On == on) return;
             skin.On = on;
@@ -385,11 +427,8 @@ namespace JeepneyRush
             _manualOn = on;
             _manualGear = 1;
             _hintGear = -99;
-            if (!on)
-            {
-                SkinPedal(_brakeBtn, "ui_pedal_brake", false);
-                SkinPedal(_gasBtn, "ui_pedal_gas", false);
-            }
+            _gateDragging = false;
+            _gate.Place(1);
             if (_startBtn != null) Show(_startBtn, false);
             ApplyControlLayout(ControlLayout >= 0 ? ControlLayout : GameplaySession.EffectiveSteerMode(Services.Save.Data));
         }
@@ -398,6 +437,7 @@ namespace JeepneyRush
         public void SetManualGear(int gear)
         {
             _manualGear = gear;
+            GateFollow(gear, false);
             StyleGears();
         }
 
@@ -409,6 +449,7 @@ namespace JeepneyRush
         private void StyleGears()
         {
             if (_gearBtns[0] == null) return;
+            StyleGate();
             bool blinkOff = _stalledShown && Time.unscaledTime % 0.5f < 0.25f;
             for (int i = 0; i < 7; i++)
             {
@@ -431,7 +472,10 @@ namespace JeepneyRush
             if (!_manualOn || _manualPanel == null || s == null) return;
             var g = s.Gearbox;
             float rpm = g.Stalled ? 0f : s.Rpm;
-            _revNeedle.style.rotate = new Rotate(AngleOf(rpm));
+            // the needle swings smoothly (no jumps when the gear changes)
+            _needleDeg = Mathf.Lerp(_needleDeg, AngleOf(rpm), 1f - Mathf.Exp(-16f * Time.unscaledDeltaTime));
+            _revNeedle.style.rotate = new Rotate(_needleDeg);
+            TickGate(Time.unscaledDeltaTime);
             string kmh = Mathf.RoundToInt(Mathf.Abs(s.Speed) * 3.6f).ToString();
             if (_clusterSpeed.text != kmh) _clusterSpeed.text = kmh;
             int gear = s.ReverseGear ? ManualRules.ReverseGear : g.Gear;

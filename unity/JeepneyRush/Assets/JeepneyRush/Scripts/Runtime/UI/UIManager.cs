@@ -925,6 +925,7 @@ namespace JeepneyRush
             _viewLabel.style.marginTop = -2;
             _viewBtn.Add(_viewLabel);
             right.Add(_viewBtn);
+            right.Add(BuildTransmissionSwitch()); // 2.0: A | M during the ride (classic jeepneys)
             _hudRight = right;
             top.Add(right);
             _hud.Add(top);

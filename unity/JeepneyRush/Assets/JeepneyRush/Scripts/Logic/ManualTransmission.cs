@@ -28,6 +28,18 @@ namespace JeepneyRush.Logic
         /// <summary>Settings ▸ Shifting: Assisted (tap a gear, the clutch works itself) or Expert (hold CLUTCH, tap, release).</summary>
         public const int Assisted = 0, Expert = 1;
 
+        /// <summary>
+        /// Switching to manual while moving: the lowest gear in which the engine turns at a relaxed
+        /// 2500 rpm or less at this speed (so there is no jolt and the gear can still pull). 1st when standing.
+        /// </summary>
+        public static int GearFor(float speed)
+        {
+            speed = Math.Abs(speed);
+            if (speed < StandingSpeed) return 1;
+            for (int g = 1; g <= 5; g++) if (JeepneyDrivetrain.RpmAt(speed, g) <= 2500f) return g;
+            return 5;
+        }
+
         /// <summary>Cluster label: "1st".."5th", "N" or "R".</summary>
         public static string GearName(int gear) => gear == ReverseGear ? "R" : gear <= 0 ? "N"
             : gear + (gear == 1 ? "st" : gear == 2 ? "nd" : gear == 3 ? "rd" : "th");
@@ -142,6 +154,15 @@ namespace JeepneyRush.Logic
             if (Stalled || !drive || ClutchIn || Gear < 3 || v >= ManualRules.StandingSpeed) return GearShift.None;
             Stalled = true;
             return GearShift.Stalled;
+        }
+
+        /// <summary>Puts the gearbox straight into a gear, running, clutch out (switching to manual mid-ride).</summary>
+        public void Engage(int gear)
+        {
+            Gear = Math.Max(0, Math.Min(5, gear));
+            Stalled = false;
+            ClutchIn = false;
+            ClimbTop = Math.Max(1, Gear);
         }
 
         /// <summary>START: the engine runs again, with the stick in 1st if it was in 3rd or higher.</summary>

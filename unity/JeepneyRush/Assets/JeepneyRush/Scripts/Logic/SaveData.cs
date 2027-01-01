@@ -36,6 +36,8 @@ namespace JeepneyRush.Logic
         public bool manualTransmission;
         /// <summary>Manual shifting: 0 Assisted (tap a gear), 1 Expert (hold CLUTCH, tap a gear, release).</summary>
         public int clutchMode;
+        /// <summary>Manual style: 0 gear buttons (1-5, N, R), 1 H-pattern shifter with the knob (2.0).</summary>
+        public int manualStyle;
         /// <summary>Manual: the gear to shift to next is outlined in yellow on the gear selector.</summary>
         public bool shiftHints = true;
         // ---- steering & controls (Settings ▸ Controls)
@@ -279,6 +281,7 @@ namespace JeepneyRush.Logic
             if (d.wheelSize < 0 || d.wheelSize > 2) d.wheelSize = 1;
             d.wheelStyle = WheelStyles.Clamp(d.wheelStyle);
             if (d.clutchMode < 0 || d.clutchMode > 1) d.clutchMode = 0;
+            if (d.manualStyle < 0 || d.manualStyle > 1) d.manualStyle = 0;
             if (d.orientation < 0 || d.orientation > 2) d.orientation = 0;
             if (float.IsNaN(d.tiltCentreLand) || Math.Abs(d.tiltCentreLand) > 1f) { d.tiltCentreLand = 0; d.tiltCalibratedLand = false; }
             if (float.IsNaN(d.tiltRoll) || Math.Abs(d.tiltRoll) > 90f) { d.tiltRoll = 0; d.tiltRollCal = false; }

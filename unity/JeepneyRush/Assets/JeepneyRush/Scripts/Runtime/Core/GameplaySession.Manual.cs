@@ -9,6 +9,7 @@ namespace JeepneyRush
     /// (1-5, N, R) on the gear selector. Assisted: the clutch works itself. Expert: hold CLUTCH, tap the
     /// gear, release. The gear caps the speed and sets the pulling power; pulling away in 3rd or higher
     /// stalls the engine (START). Speed only: steering is exactly the same as with the automatic.
+    /// 2.0: the A | M switch (and Settings) change between automatic and manual during a ride.
     /// </summary>
     public partial class GameplaySession
     {
@@ -41,6 +42,45 @@ namespace JeepneyRush
             _gearHintT = 0f;
             Services.Audio.SetManualGear(_manual ? 1 : -1);
             Services.UI.SetManual(_manual);
+            Services.UI.SetTransmissionSwitch(TransmissionSwitchable, _manual);
+        }
+
+        /// <summary>This run's jeepney can have a manual gearbox (classic diesel jeepneys): the A|M switch shows.</summary>
+        public bool TransmissionSwitchable => ManualRules.Available(JeepneyCatalog.Get(RunJeepney));
+
+        /// <summary>
+        /// A|M switch (or Settings) during a ride. To manual: the gear that fits the current speed is
+        /// engaged (no jolt). To automatic: the automatic takes over (a stalled engine is started again).
+        /// The choice is saved for the next rides too.
+        /// </summary>
+        public void SetTransmission(bool manual)
+        {
+            var d = Services.Save.Data;
+            if (d.manualTransmission != manual) { d.manualTransmission = manual; Services.Save.Save(); }
+            if (!TransmissionSwitchable || manual == _manual || _dying) return;
+            _manual = manual;
+            if (manual)
+            {
+                _gearbox.Engage(_reverseGear ? 1 : ManualRules.GearFor(_speed)); // reversing: stays in R
+                _tachLastSpeed = _speed;
+                _gearHintT = 3f;
+            }
+            else
+            {
+                if (_gearbox.Stalled)
+                {
+                    _gearbox.Engage(1);
+                    if (!_engineDead) Services.Audio.StartEngine();
+                }
+                _gearbox.ClutchIn = false;
+                Services.UI.ShowStallStart(false);
+            }
+            Services.UI.SetManual(_manual);
+            SyncManualAudio();
+            Services.UI.SetTransmissionSwitch(true, _manual);
+            Services.Audio.Play(Logic.Audio.Sfx.Click, 0.9f, 0.7f);
+            Haptics.Pulse(15);
+            Services.UI.Float(_manual ? $"MANUAL NA! · {ManualRules.GearName(_reverseGear ? ManualRules.ReverseGear : _gearbox.Gear).ToUpperInvariant()} GEAR" : "AUTOMATIC NA!", UIManager.FloatKind.Info);
         }
 
         private bool CanShift
@@ -158,7 +198,7 @@ namespace JeepneyRush
             int g = !_manual ? -1 : _gearbox.ClutchIn ? 0 : _reverseGear ? 1 : _gearbox.Gear; // clutch in: the engine revs freely
             _tach.ManualGear = g;
             Services.Audio.SetManualGear(g);
-            Services.UI.SetManualGear(_reverseGear ? ManualRules.ReverseGear : _gearbox.Gear);
+            if (_manual) Services.UI.SetManualGear(_reverseGear ? ManualRules.ReverseGear : _gearbox.Gear);
         }
 
         /// <summary>Every frame while driving (after the speed update).</summary>

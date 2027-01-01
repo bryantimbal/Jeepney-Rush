@@ -2465,7 +2465,7 @@ namespace JeepneyRush
             report.parols = _runParols;
             report.carolers = _runCarolers;
             report.ash_survived = _ashSurvived;
-            report.perfect_shifts = _manual ? _gearbox.PerfectShifts : 0;
+            report.perfect_shifts = _gearbox.PerfectShifts; // only manual shifts count (kept if the driver switched to automatic mid-ride)
             report.postcard = _runPostcard;
             if (_runPostcard >= 0 && (Services.Online == null || !Services.Online.Configured)) AlbumProgress.AddLocal(_runPostcard); // online: the server checks it
             int eventTokens = _eventOn ? ChristmasEvent.RunTokens(_runParols, _runCarolers, summary.Distance) : 0;
