@@ -138,22 +138,23 @@ namespace JeepneyRush
             bool lefty = d.leftHanded;
             _ctlOpacity = d.buttonOpacity;
             _ctlLeft.Clear(); _ctlRight.Clear(); _ctlTopRow.Clear(); _hornCentre.Clear();
+            _ctlLeft.style.flexGrow = 0; // the manual console stretches it across the screen
             _ctlBottom.style.flexDirection = lefty ? FlexDirection.RowReverse : FlexDirection.Row;
             _ctlLeft.style.alignItems = lefty ? Align.FlexEnd : Align.FlexStart;
             _ctlRight.style.alignItems = lefty ? Align.FlexStart : Align.FlexEnd;
             _ctlTopRow.style.flexDirection = lefty ? FlexDirection.RowReverse : FlexDirection.Row;
             float w = 300 * k, h = 180 * k, small = 140 * k, gap = 16 * k;
+            if (_manualOn && _manualPanel != null)
+            {
+                ManualConsole(mode, d, k, lefty, gap); // manual: the driver's console (UIManager.Manual.cs)
+                ApplyControlOpacity();
+                return;
+            }
             if (mode == SteerMode.Tilt)
             {
                 Shape(_boostBtn, 170 * k, 170 * k, 50 * k, 16);
                 _boostBtn.style.marginBottom = 12;
                 _ctlLeft.Add(_boostBtn);
-                var tiltPanel = ManualPanel(k, lefty, 170 * k);
-                if (tiltPanel != null)
-                {
-                    _ctlRight.Add(tiltPanel); // manual: cluster + gear selector + CLUTCH/BRAKE/GAS (TURBO stays left)
-                }
-                else
                 {
                     // 2.0 pedal art: BRAKE under the left thumb, GAS under the right
                     AutoPedal(_brakeBtn, "ui_pedal_brake", 245 * k);
@@ -183,26 +184,9 @@ namespace JeepneyRush
                 }
                 else
                 {
-                    // ◀ LEFT and ▶ RIGHT side by side, at the same height (LEFT always on the left)
-                    _steerRow ??= UiKit.Box("steerRow");
-                    _steerRow.Clear();
-                    _steerRow.style.flexDirection = FlexDirection.Row;
-                    _steerRow.style.alignItems = Align.FlexEnd;
-                    float sw = 205 * k, sh = 215 * k;
-                    foreach (var b in new[] { _steerLeftBtn, _steerRightBtn }) { Shape(b, sw, sh, 40 * k, 16); b.style.marginTop = 0; }
-                    _steerLeftBtn.style.marginRight = gap;
-                    _steerRightBtn.style.marginLeft = 0;
-                    _steerRow.Add(_steerLeftBtn);
-                    _steerRow.Add(_steerRightBtn);
-                    _ctlLeft.Add(_steerRow);
+                    _ctlLeft.Add(SteerRow(k, gap));
                 }
-                float leftW = mode == SteerMode.Wheel ? (d.wheelSize == 0 ? 300f : d.wheelSize == 2 ? 420f : 360f) : 205 * k * 2 + gap;
-                var panel = ManualPanel(k, lefty, leftW);
-                if (panel != null)
-                {
-                    _ctlRight.Add(panel); // manual: cluster (+ BUSINA) + gear selector + CLUTCH/BRAKE/GAS
-                }
-                else
+                float leftW = mode == SteerMode.Wheel ? WheelSize(d) : 205 * k * 2 + gap;
                 {
                     // right thumb: (GEAR) BUSINA above GAS above BRAKE
                     Shape(_hornBtn, small, small, small / 2, 14);
@@ -236,6 +220,24 @@ namespace JeepneyRush
         }
 
         private VisualElement _autoPedals;
+
+        private static float WheelSize(SaveData d) => d.wheelSize == 0 ? 300f : d.wheelSize == 2 ? 420f : 360f;
+
+        /// <summary>◀ LEFT and ▶ RIGHT side by side, at the same height (LEFT always on the left).</summary>
+        private VisualElement SteerRow(float k, float gap)
+        {
+            _steerRow ??= UiKit.Box("steerRow");
+            _steerRow.Clear();
+            _steerRow.style.flexDirection = FlexDirection.Row;
+            _steerRow.style.alignItems = Align.FlexEnd;
+            float sw = 205 * k, sh = 215 * k;
+            foreach (var b in new[] { _steerLeftBtn, _steerRightBtn }) { Shape(b, sw, sh, 40 * k, 16); b.style.marginTop = 0; }
+            _steerLeftBtn.style.marginRight = gap;
+            _steerRightBtn.style.marginLeft = 0;
+            _steerRow.Add(_steerLeftBtn);
+            _steerRow.Add(_steerRightBtn);
+            return _steerRow;
+        }
 
         /// <summary>Automatic: a pedal picture (same art as the manual pedals) at a width, keeping its shape.</summary>
         private void AutoPedal(VisualElement b, string tex, float width)

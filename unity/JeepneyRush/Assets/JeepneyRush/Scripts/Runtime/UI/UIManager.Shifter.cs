@@ -14,7 +14,7 @@ namespace JeepneyRush
     /// </summary>
     public partial class UIManager
     {
-        private VisualElement _gatePanel, _knob, _gateBadge, _transSwitch, _transA, _transM;
+        private VisualElement _gatePanel, _knob, _gateBadge, _transSwitch, _transA, _transM, _litBar, _litSlot;
         private Label _gateBadgeText;
         private readonly Label[] _gateLabels = new Label[6]; // 1..5, R at the slot ends
         private static readonly int[] GateGears = { 1, 2, 3, 4, 5, ManualRules.ReverseGear };
@@ -42,6 +42,19 @@ namespace JeepneyRush
                 _gateLabels[i] = l;
                 p.Add(l);
             }
+            // the lit path: from neutral along the bar and up / down the slot of the current gear
+            VisualElement LitStrip()
+            {
+                var e = UiKit.Box();
+                e.pickingMode = PickingMode.Ignore;
+                e.style.position = Position.Absolute;
+                e.style.backgroundColor = new Color(0.24f, 0.88f, 0.48f, 0.55f);
+                return e;
+            }
+            _litBar = LitStrip();
+            _litSlot = LitStrip();
+            p.Add(_litBar);
+            p.Add(_litSlot);
             _knob = UiKit.Icon("ui_gear_knob", 100);
             _knob.pickingMode = PickingMode.Ignore;
             _knob.style.position = Position.Absolute;
@@ -50,9 +63,11 @@ namespace JeepneyRush
             _gateBadge.pickingMode = PickingMode.Ignore;
             _gateBadge.style.position = Position.Absolute;
             _gateBadge.style.backgroundColor = UiKit.Hex("#123A22");
-            UiKit.Border(_gateBadge.style, 4, Lit, 18);
-            UiKit.Pad(_gateBadge.style, 2, 12);
-            _gateBadgeText = UiKit.Text("1st", 32, Color.white, true, 2f);
+            _gateBadge.style.alignItems = Align.Center;
+            _gateBadge.style.justifyContent = Justify.Center;
+            UiKit.Border(_gateBadge.style, 5, Lit, 40);
+            _gateBadgeText = UiKit.Text("1", 32, Color.white, true, 2f);
+            _gateBadgeText.style.unityTextAlign = TextAnchor.MiddleCenter;
             _gateBadge.Add(_gateBadgeText);
             p.Add(_gateBadge);
 
@@ -125,28 +140,52 @@ namespace JeepneyRush
                 l.style.left = sx * w + w * 0.056f;
                 l.style.top = sy * h - fs * 0.7f;
             }
-            float kw = h * 0.33f;
+            float kw = KnobW;
             _knob.style.width = kw;
             _knob.style.height = kw * 380f / 256f;
-            _gateBadgeText.style.fontSize = h * 0.08f;
+            float bd = fs * 1.5f; // the circle round the current gear's number
+            _gateBadge.style.width = _gateBadge.style.height = bd;
+            UiKit.Border(_gateBadge.style, Mathf.Max(3f, h * 0.014f), Lit, bd / 2f);
+            _gateBadgeText.style.fontSize = fs;
+            float t = h * 0.045f; // lit path thickness
+            foreach (var e in new[] { _litBar, _litSlot }) UiKit.Border(e.style, 0, Color.clear, t / 2f);
             PlaceKnob();
         }
 
         private void PlaceKnob()
         {
             if (_knob == null) return;
-            float kw = _gateH * 0.33f;
+            float kw = KnobW;
             // the knob's ball (centre at 128,128 of 256 x 380) sits on the gate point
             _knob.style.left = _gate.X * _gateW - kw / 2f;
             _knob.style.top = _gate.Y * _gateH - kw / 2f;
         }
 
-        /// <summary>The current-gear badge takes the place of that gear's number beside its slot (N: beside the middle of the bar).</summary>
+        private float KnobW => _gateH * 0.38f;
+
+        /// <summary>
+        /// The current gear's number circled (in place of its number beside the slot; N beside the middle
+        /// of the bar) and the lit path from neutral to that gear.
+        /// </summary>
         private void PlaceBadge()
         {
             var (sx, sy) = ShiftGate.SlotPos(_manualGear);
-            _gateBadge.style.left = sx * _gateW + _gateW * 0.05f;
-            _gateBadge.style.top = sy * _gateH - _gateH * 0.085f;
+            float fs = _gateH * 0.115f, bd = fs * 1.5f;
+            float cx = sx * _gateW + _gateW * 0.056f + fs * 0.8f, cy = sy * _gateH;
+            _gateBadge.style.left = cx - bd / 2f;
+            _gateBadge.style.top = cy - bd / 2f;
+            float t = _gateH * 0.045f, bx = ShiftGate.Cols[1] * _gateW, by = ShiftGate.Bar * _gateH, gx = sx * _gateW, gy = sy * _gateH;
+            bool lit = _manualGear != 0 && !_stalledShown;
+            Show(_litBar, lit && Mathf.Abs(gx - bx) > 1f);
+            Show(_litSlot, lit);
+            _litBar.style.left = Mathf.Min(bx, gx) - t / 2f;
+            _litBar.style.width = Mathf.Abs(gx - bx) + t;
+            _litBar.style.top = by - t / 2f;
+            _litBar.style.height = t;
+            _litSlot.style.left = gx - t / 2f;
+            _litSlot.style.width = t;
+            _litSlot.style.top = Mathf.Min(by, gy) - t / 2f;
+            _litSlot.style.height = Mathf.Abs(gy - by) + t;
         }
 
         /// <summary>The gearbox changed gear (START, reversing, switching to manual): the knob glides there.</summary>
@@ -171,7 +210,7 @@ namespace JeepneyRush
                 _gateLabels[i].style.visibility = cur ? Visibility.Hidden : Visibility.Visible; // the badge stands there
             }
             PlaceBadge();
-            string name = _stalledShown ? "STALL" : ManualRules.GearName(_manualGear);
+            string name = _manualGear < 0 ? "R" : _manualGear == 0 ? "N" : _manualGear.ToString();
             if (_gateBadgeText.text != name) _gateBadgeText.text = name;
             Color ring = _stalledShown ? (blinkOff ? Dim : UiKit.Hex("#FF3B3B")) : _manualGear < 0 ? UiKit.Hex("#FF5A5A") : _manualGear == 0 ? Color.white : Lit;
             _gateBadge.style.borderTopColor = _gateBadge.style.borderBottomColor = _gateBadge.style.borderLeftColor = _gateBadge.style.borderRightColor = ring;

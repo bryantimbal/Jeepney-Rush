@@ -42,7 +42,12 @@ namespace JeepneyRush
             overlay.Add(scroll);
             var col = scroll.contentContainer;
             col.style.alignItems = Align.Center;
+            col.style.flexShrink = 0;
             UiKit.Pad(col.style, 26, 36);
+            _goOverlay = overlay;
+            _goCol = col;
+            // nothing in the report is ever squashed: if it is taller than the screen it scrolls
+            col.RegisterCallback<GeometryChangedEvent>(_ => UiKit.KeepHeights(col));
 
             // ---- sign-board title
             var board = UiKit.Box("board");

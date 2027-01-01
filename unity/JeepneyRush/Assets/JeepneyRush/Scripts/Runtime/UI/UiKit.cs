@@ -136,6 +136,25 @@ namespace JeepneyRush
             return sv;
         }
 
+        /// <summary>
+        /// Stops everything stacked in columns under <paramref name="root"/> from being squashed (text drawn
+        /// over text) when a screen is shorter than its content: it scrolls instead. Rows keep shrinking
+        /// sideways as before; scroll views inside are left alone.
+        /// </summary>
+        public static void KeepHeights(VisualElement root)
+        {
+            if (root == null) return;
+            foreach (var e in root.Children())
+            {
+                if (e.style.position.value != Position.Absolute && root.style.flexDirection.value == FlexDirection.Column)
+                {
+                    var fs = e.style.flexShrink;
+                    if (fs.keyword != StyleKeyword.Undefined || fs.value != 0f) e.style.flexShrink = 0f;
+                }
+                if (!(e is ScrollView)) KeepHeights(e);
+            }
+        }
+
         /// <summary>A box whose children keep their natural height (never squashed).</summary>
         public static VisualElement Stack()
         {

@@ -709,7 +709,12 @@ namespace JeepneyRush
 
         private void BuildSettings()
         {
-            _settings = ModalShell("settings", "SETTINGS", out var card);
+            _settings = ModalShell("settings", "SETTINGS", out var shell);
+            // the options scroll (never squashed) and BACK stays visible under them
+            _settingsCard = shell;
+            _settingsScroll = UiKit.Scroll(1420);
+            shell.Add(_settingsScroll);
+            var card = _settingsScroll.contentContainer;
             var d = (System.Func<SaveData>)(() => Services.Save.Data);
             card.Add(Toggle("Music", () => d().music, v => { d().music = v; Services.Audio.ApplySettings(); }));
             card.Add(Toggle("Sound effects", () => d().sfx, v => { d().sfx = v; Services.Audio.ApplySettings(); }));
@@ -746,7 +751,11 @@ namespace JeepneyRush
                 Services.Save.ResetProgress();
                 ShowMainMenu();
             }), UiKit.Hex("#E5484D"), Color.white, 40, 110));
-            card.Add(UiKit.Button("BACK", CloseModal, Color.white, UiKit.Ink, 46, 120));
+            UiKit.KeepHeights(card);
+            var back = UiKit.Button("BACK", CloseModal, Color.white, UiKit.Ink, 46, 120);
+            back.style.marginTop = 14;
+            back.style.flexShrink = 0;
+            shell.Add(back);
         }
 
         private void BuildConfirm()

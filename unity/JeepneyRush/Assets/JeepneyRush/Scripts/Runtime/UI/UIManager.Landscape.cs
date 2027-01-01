@@ -23,7 +23,62 @@ namespace JeepneyRush
             _landscapeUi = landscape;
             ApplyMenuLayout(landscape);
             ApplyGarageLayout(landscape);
+            ApplySettingsLayout(landscape);
+            ApplyGameOverLayout(landscape);
             WrapCards(landscape);
+            // the manual console has its own portrait and landscape arrangement
+            if (_manualOn && Services.Save != null)
+                ApplyControlLayout((int)ControlLayout >= 0 ? ControlLayout : GameplaySession.EffectiveSteerMode(Services.Save.Data));
+        }
+
+        // ---- settings: one scrolling column in portrait; two columns in landscape (readable, BACK always visible)
+        private VisualElement _settingsCard;
+        private ScrollView _settingsScroll;
+
+        private void ApplySettingsLayout(bool landscape)
+        {
+            if (_settingsCard == null || _settingsScroll == null) return;
+            var c = _settingsScroll.contentContainer;
+            _settingsCard.style.width = landscape ? 1760f : 940f;
+            _settingsScroll.style.maxHeight = landscape ? 700f : 1420f;
+            c.style.flexDirection = landscape ? FlexDirection.Row : FlexDirection.Column;
+            c.style.flexWrap = landscape ? Wrap.Wrap : Wrap.NoWrap;
+            c.style.justifyContent = landscape ? Justify.SpaceBetween : Justify.FlexStart;
+            c.style.alignItems = landscape ? Align.FlexStart : Align.Stretch;
+            foreach (var row in c.Children())
+                row.style.width = landscape ? new StyleLength(Length.Percent(49.2f)) : new StyleLength(StyleKeyword.Null);
+        }
+
+        // ---- results: in landscape the column is kept to a readable width and the buttons stay on screen
+        private VisualElement _goOverlay, _goCol;
+
+        private void ApplyGameOverLayout(bool landscape)
+        {
+            if (_goOverlay == null || _goCol == null || _goButtons == null) return;
+            _goCol.style.maxWidth = landscape ? 1500f : StyleKeyword.None;
+            _goCol.style.width = Length.Percent(100);
+            _goCol.style.alignSelf = Align.Center;
+            _goButtons.RemoveFromHierarchy();
+            if (landscape)
+            {
+                _goButtons.style.alignSelf = Align.Center;
+                _goButtons.style.width = Length.Percent(100);
+                _goButtons.style.maxWidth = 1500f;
+                _goButtons.style.paddingLeft = _goButtons.style.paddingRight = 36;
+                _goButtons.style.paddingBottom = 14;
+                _goButtons.style.marginTop = 6;
+                _goButtons.style.flexShrink = 0;
+                _goOverlay.Add(_goButtons);
+            }
+            else
+            {
+                _goButtons.style.alignSelf = Align.Stretch;
+                _goButtons.style.width = StyleKeyword.Null;
+                _goButtons.style.maxWidth = StyleKeyword.None;
+                _goButtons.style.paddingLeft = _goButtons.style.paddingRight = _goButtons.style.paddingBottom = 0;
+                _goButtons.style.marginTop = 18;
+                _goCol.Add(_goButtons);
+            }
         }
 
         private void ApplyMenuLayout(bool landscape)

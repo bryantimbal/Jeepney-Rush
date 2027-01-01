@@ -7,7 +7,7 @@ namespace JeepneyRush
 {
     /// <summary>
     /// Manual transmission controls (classic jeepneys with Manual chosen in Settings ▸ Controls),
-    /// on the right of the steering control:
+    /// laid out as a driver's console (see ManualConsole):
     ///   • a gauge cluster: the gear ("2nd GEAR"), a rev gauge with the speed in its middle, and the
     ///     engine lamp (green running, red stalled), with BUSINA beside it;
     ///   • the gear selector: large 1 2 3 4 5 N R buttons, the current gear lit green, the gear to
@@ -52,6 +52,17 @@ namespace JeepneyRush
             _clusterBox = BuildCluster();
             _clusterRow.Add(_clusterBox);
             _manualPanel.Add(_clusterRow);
+            _midRow = UiKit.Box("consoleMid");
+            _midRow.style.alignItems = Align.Center;
+            _midRow.style.justifyContent = Justify.SpaceBetween;
+            _leftSlot = UiKit.Box("consoleSteer");
+            _leftSlot.style.alignItems = Align.Center;
+            _rightSlot = UiKit.Box("consoleShifter");
+            _rightSlot.style.alignItems = Align.Center;
+            _rightSlot.style.justifyContent = Justify.Center;
+            _turboSlot = UiKit.Box("consoleTurbo");
+            _turboSlot.style.justifyContent = Justify.FlexEnd;
+            _wheelClutchRow = UiKit.Box("wheelClutch");
 
             // gear selector
             _gearRow = UiKit.Box("gearRow");
@@ -290,62 +301,153 @@ namespace JeepneyRush
         }
 
         // ------------------------------------------------------------------ layout
-        /// <summary>
-        /// The manual panel for the right thumb area: cluster (+ BUSINA), gear selector and the three
-        /// pedals, as wide as the room beside the steering control allows. Returns null with the automatic.
-        /// </summary>
-        private VisualElement ManualPanel(float k, bool lefty, float leftW)
+        private VisualElement _midRow, _leftSlot, _rightSlot, _turboSlot, _wheelClutchRow;
+
+        private bool LandscapeNow => Logic.ScreenLayout.IsLandscape(Screen.width, Screen.height);
+
+        /// <summary>HUD width in UI units (the resolved width once laid out for this orientation).</summary>
+        private float HudWidth(bool land)
         {
-            if (!_manualOn || _manualPanel == null) return null;
-            float hudW = _hud != null && _hud.resolvedStyle.width > 0 && !float.IsNaN(_hud.resolvedStyle.width) ? _hud.resolvedStyle.width : 1080f;
-            float room = Mathf.Clamp(hudW - 2 * 30f - leftW - 16f * k, 420f, 820f * k);
-            float gap = 14f * k;
-            _manualPanel.style.width = room;
-            _manualPanel.style.alignSelf = lefty ? Align.FlexStart : Align.FlexEnd;
+            float rw = _hud != null ? _hud.resolvedStyle.width : float.NaN, rh = _hud != null ? _hud.resolvedStyle.height : float.NaN;
+            if (rw > 0 && rh > 0 && !float.IsNaN(rw) && !float.IsNaN(rh) && (rw > rh) == land) return rw;
+            return land ? Logic.ScreenLayout.LandscapeHudHeight * Screen.width / (float)Mathf.Max(1, Screen.height) : 1080f;
+        }
 
-            // cluster row: BUSINA on the outer side
-            _clusterRow.Clear();
-            _clusterRow.style.flexDirection = lefty ? FlexDirection.RowReverse : FlexDirection.Row;
-            _clusterBox.style.height = 150f * k;
-            _clusterRow.Add(_clusterBox);
-            float horn = 130f * k;
-            Shape(_hornBtn, horn, horn, horn / 2, 14);
-            _hornBtn.style.marginBottom = 0;
-            _hornBtn.style.marginLeft = lefty ? 0 : gap;
-            _hornBtn.style.marginRight = lefty ? gap : 0;
-            _clusterRow.Add(_hornBtn);
-            _clusterRow.style.marginBottom = gap;
-
-            bool hp = HPattern;
+        /// <summary>
+        /// The manual driver's console.
+        /// Portrait (one panel across the screen): TURBO · gauge cluster · BUSINA on top; the steering
+        /// control with the shifter (H-pattern or gear buttons) beside it; CLUTCH · BRAKE · GAS along the
+        /// bottom, CLUTCH right under the steering control.
+        /// Landscape: the steering control with CLUTCH right beside it on the left; cluster + BUSINA,
+        /// the shifter and BRAKE · GAS on the right. Left-handed mirrors both. Steering input is untouched.
+        /// </summary>
+        private void ManualConsole(SteerMode mode, SaveData d, float k, bool lefty, float gap)
+        {
+            bool land = LandscapeNow, hp = HPattern;
+            float hudW = HudWidth(land);
             Show(_gearRow, !hp);
             Show(_gatePanel, hp);
-            if (hp)
-            {
-                // H-pattern shifter, keeping the panel's shape; capped so the controls leave the road visible
-                float hudH = _hud != null && _hud.resolvedStyle.height > 0 && !float.IsNaN(_hud.resolvedStyle.height) ? _hud.resolvedStyle.height : 1920f;
-                float gh = Mathf.Min(room * 700f / 1180f, (hudH < hudW ? 240f : 300f) * k);
-                LayoutGate(gh * 1180f / 700f, gh);
-                _gatePanel.style.marginBottom = gap;
-                float ww = (room - 2 * gap) / 3f, wh = ww * 420f / 600f;
-                _pedalRow.Clear();
-                foreach (var (b, tex) in new[] { (_clutchBtn, "ui_pedalw_clutch"), (_brakeBtn, "ui_pedalw_brake"), (_gasBtn, "ui_pedalw_gas") })
-                {
-                    SkinPedal(b, tex, true);
-                    b.style.width = ww;
-                    b.style.height = wh;
-                    b.style.marginTop = b.style.marginLeft = b.style.marginRight = 0;
-                    _pedalRow.Add(b);
-                }
-                StyleGears();
-                return _manualPanel;
-            }
+            VisualElement steer = null;
+            float steerW = 0f;
+            if (mode == SteerMode.Wheel) { ApplyWheelSettings(d); steer = _wheelEl; steerW = WheelSize(d); }
+            else if (mode != SteerMode.Tilt) { steer = SteerRow(k, gap); steerW = 205 * k * 2 + gap; }
+            float horn = 130f * k;
+            Shape(_hornBtn, horn, horn, horn / 2, 14);
+            Shape(_boostBtn, horn, horn, 36 * k, 14);
+            _clusterBox.style.height = 150f * k;
+            foreach (var e in new[] { _manualPanel, _clusterRow, _midRow, _pedalRow, _leftSlot, _rightSlot, _turboSlot, _wheelClutchRow }) e.Clear();
+            var row = lefty ? FlexDirection.RowReverse : FlexDirection.Row;
+            foreach (var e in new[] { _clusterRow, _midRow, _pedalRow, _wheelClutchRow }) e.style.flexDirection = row;
 
-            // gear selector: 7 round buttons
-            float pad = 10f * k;
-            float bs = Mathf.Min(100f * k, (room - 2 * pad - 10f - 6 * 8f * k) / 7f);
+            if (!land)
+            {
+                float pad = 16f * k, inner = hudW - 2 * 30f - 2 * pad;
+                _manualPanel.style.width = StyleKeyword.Auto;
+                _manualPanel.style.alignSelf = Align.Stretch;
+                _manualPanel.style.backgroundColor = new Color(0.06f, 0.07f, 0.1f, 0.82f);
+                UiKit.Border(_manualPanel.style, 5, new Color(1f, 1f, 1f, 0.12f), 44);
+                UiKit.Pad(_manualPanel.style, pad, pad);
+
+                // top: TURBO · cluster · BUSINA (the TURBO slot keeps its place when no booster is stored)
+                _turboSlot.style.width = horn;
+                _turboSlot.style.height = horn;
+                _turboSlot.Add(_boostBtn);
+                _clusterBox.style.marginLeft = _clusterBox.style.marginRight = gap;
+                _clusterRow.Add(_turboSlot);
+                _clusterRow.Add(_clusterBox);
+                _clusterRow.Add(_hornBtn);
+                _hornBtn.style.marginLeft = _hornBtn.style.marginRight = 0;
+                _manualPanel.Add(_clusterRow);
+
+                // middle: steering control + shifter
+                _midRow.style.marginTop = gap;
+                float rightW = steer != null ? inner - steerW - gap : inner;
+                if (steer != null)
+                {
+                    _leftSlot.Add(steer);
+                    _midRow.Add(_leftSlot);
+                }
+                _rightSlot.style.width = rightW;
+                _midRow.Add(_rightSlot);
+                if (hp) { float gh = Mathf.Min(rightW * 700f / 1180f, 340f * k); LayoutGate(gh * 1180f / 700f, gh); _rightSlot.Add(_gatePanel); }
+                else { LayoutGearRow(rightW, k); _rightSlot.Add(_gearRow); }
+                _manualPanel.Add(_midRow);
+
+                // bottom: CLUTCH (under the steering control) · BRAKE · GAS
+                float pw = Mathf.Min((inner - 2 * gap) / 3f, 300f * k);
+                _pedalRow.style.marginTop = gap;
+                _pedalRow.style.justifyContent = Justify.SpaceBetween;
+                foreach (var (b, tex) in new[] { (_clutchBtn, "ui_pedalw_clutch"), (_brakeBtn, "ui_pedalw_brake"), (_gasBtn, "ui_pedalw_gas") })
+                    _pedalRow.Add(WidePedal(b, tex, pw));
+                _manualPanel.Add(_pedalRow);
+
+                _ctlLeft.style.flexGrow = 1;
+                _ctlLeft.style.alignItems = Align.Stretch;
+                _ctlLeft.Add(_manualPanel);
+            }
+            else
+            {
+                // left: TURBO, then the steering control with CLUTCH right beside it
+                float cw = 220f * k;
+                _boostBtn.style.marginBottom = gap;
+                _ctlLeft.Add(_boostBtn);
+                _wheelClutchRow.style.alignItems = Align.FlexEnd;
+                if (steer != null) _wheelClutchRow.Add(steer);
+                _wheelClutchRow.Add(WidePedal(_clutchBtn, "ui_pedalw_clutch", cw));
+                _clutchBtn.style.marginLeft = steer != null && !lefty ? gap : 0;
+                _clutchBtn.style.marginRight = steer != null && lefty ? gap : 0;
+                _ctlLeft.Add(_wheelClutchRow);
+
+                // right: cluster + BUSINA, shifter, BRAKE · GAS
+                float room = Mathf.Clamp(hudW - 2 * 30f - (steerW + gap + cw) - 40f * k, 420f, 820f * k);
+                _manualPanel.style.width = room;
+                _manualPanel.style.alignSelf = lefty ? Align.FlexStart : Align.FlexEnd;
+                _manualPanel.style.backgroundColor = Color.clear;
+                UiKit.Border(_manualPanel.style, 0, Color.clear, 0);
+                UiKit.Pad(_manualPanel.style, 0, 0);
+                _clusterBox.style.marginLeft = _clusterBox.style.marginRight = 0;
+                _clusterRow.Add(_clusterBox);
+                _hornBtn.style.marginLeft = lefty ? 0 : gap;
+                _hornBtn.style.marginRight = lefty ? gap : 0;
+                _clusterRow.Add(_hornBtn);
+                _manualPanel.Add(_clusterRow);
+                _rightSlot.style.width = room;
+                _rightSlot.style.marginTop = gap;
+                if (hp) { float gh = Mathf.Min(room * 700f / 1180f, 240f * k); LayoutGate(gh * 1180f / 700f, gh); _rightSlot.Add(_gatePanel); }
+                else { LayoutGearRow(room, k); _rightSlot.Add(_gearRow); }
+                _manualPanel.Add(_rightSlot);
+                float pw = Mathf.Min((room - gap) / 2f, 240f * k);
+                _pedalRow.style.marginTop = gap;
+                _pedalRow.style.justifyContent = Justify.SpaceBetween;
+                _pedalRow.Add(WidePedal(_brakeBtn, "ui_pedalw_brake", pw));
+                _pedalRow.Add(WidePedal(_gasBtn, "ui_pedalw_gas", pw));
+                _manualPanel.Add(_pedalRow);
+                _ctlRight.Add(_manualPanel);
+            }
+            _rightSlot.style.marginTop = land ? gap : 0;
+            StyleGears();
+        }
+
+        /// <summary>A wide pedal picture (600 x 420) at a width.</summary>
+        private VisualElement WidePedal(VisualElement b, string tex, float width)
+        {
+            SkinPedal(b, tex, true);
+            b.style.width = width;
+            b.style.height = width * 420f / 600f;
+            b.style.marginTop = b.style.marginBottom = b.style.marginLeft = b.style.marginRight = 0;
+            return b;
+        }
+
+        /// <summary>Gear buttons style: 1 2 3 4 5 N R in one row at most this wide.</summary>
+        private void LayoutGearRow(float width, float k)
+        {
+            float pad = 10f * k, sp = 8f * k;
+            float bs = Mathf.Min(100f * k, (width - 2 * pad - 10f - 6 * sp) / 7f);
+            _gearRow.style.width = 7 * bs + 6 * sp + 2 * pad + 10f;
+            _gearRow.style.alignSelf = Align.Center;
             _gearRow.style.paddingLeft = _gearRow.style.paddingRight = pad;
             _gearRow.style.paddingTop = _gearRow.style.paddingBottom = pad;
-            _gearRow.style.marginBottom = gap;
+            _gearRow.style.marginBottom = 0;
             for (int i = 0; i < 7; i++)
             {
                 var b = _gearBtns[i];
@@ -354,20 +456,6 @@ namespace JeepneyRush
                 var l = b.Q<Label>();
                 if (l != null) l.style.fontSize = bs * 0.5f;
             }
-
-            // pedals: CLUTCH · BRAKE · GAS (always in that order, like a real jeepney)
-            float pw = Mathf.Min(240f * k, (room - 2 * gap) / 3f), ph = pw * 336f / 256f;
-            _pedalRow.Clear();
-            foreach (var (b, tex) in new[] { (_clutchBtn, "ui_pedal_clutch"), (_brakeBtn, "ui_pedal_brake"), (_gasBtn, "ui_pedal_gas") })
-            {
-                SkinPedal(b, tex, true);
-                b.style.width = pw;
-                b.style.height = ph;
-                b.style.marginTop = b.style.marginLeft = b.style.marginRight = 0;
-                _pedalRow.Add(b);
-            }
-            StyleGears();
-            return _manualPanel;
         }
 
         /// <summary>Pedal art on (manual) or the normal coloured button (automatic).</summary>
