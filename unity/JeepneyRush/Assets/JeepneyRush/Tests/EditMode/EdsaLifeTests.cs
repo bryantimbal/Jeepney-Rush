@@ -80,5 +80,60 @@ namespace JeepneyRush.Tests
             Assert.Less(half * 2f, SceneryCities.MrtTrack * 2f - 0.3f, "two trains pass each other with room to spare");
             Assert.Less(SceneryCities.MrtTrack + half, 3.5f - 0.1f, "inside the viaduct's parapets and wire posts");
         }
+
+        [Test]
+        public void TrainsStopAtTheStationPlatformSmoothly()
+        {
+            foreach (float cruise in new[] { 14f, 16f, 18f })
+                foreach (float start in new[] { 150f, 190f, 240f })
+                {
+                    float z = 0f, v = cruise, stop = start, worst = 0f, t = 0f;
+                    bool arrived = false;
+                    const float dt = 1f / 30f;
+                    while (!arrived && t < 120f)
+                    {
+                        float nv = JeepneyRush.Logic.MrtRun.Step(v, cruise, stop - z, dt, out arrived);
+                        if (!arrived) worst = Math.Max(worst, (v - nv) / dt);
+                        v = nv;
+                        z += v * dt;
+                        t += dt;
+                        Assert.LessOrEqual(z, stop + 0.05f, $"never overshoots the platform (cruise {cruise}, {start} m)");
+                    }
+                    Assert.IsTrue(arrived, $"stops (cruise {cruise}, {start} m)");
+                    Assert.AreEqual(stop, z, JeepneyRush.Logic.MrtRun.StopWindow + 0.05f, "the middle of the train at the middle of the platform");
+                    Assert.LessOrEqual(worst, JeepneyRush.Logic.MrtRun.Brake * 1.6f, "no emergency braking");
+                    // and pulls away again after the wait
+                    float after = JeepneyRush.Logic.MrtRun.Step(0f, cruise, float.NaN, 1f, out _);
+                    Assert.Greater(after, 0f);
+                    Assert.LessOrEqual(JeepneyRush.Logic.MrtRun.Step(cruise, cruise, float.NaN, 5f, out _), cruise, "never faster than the line speed");
+                }
+        }
+
+        [Test]
+        public void ATrainTooCloseToAStationRunsThrough()
+        {
+            float z = 0f, v = 16f;
+            const float dt = 1f / 30f;
+            for (int i = 0; i < 120 && z < 40f; i++)
+            {
+                v = JeepneyRush.Logic.MrtRun.Step(v, 16f, 30f - z, dt, out bool arrived);
+                Assert.IsFalse(arrived);
+                Assert.GreaterOrEqual(v, 15.9f, "no emergency stop");
+                z += v * dt;
+            }
+            Assert.Greater(z, 30f, "passed the station");
+        }
+
+        [Test]
+        public void StationVariantsAreTheSlicesWithAStation()
+        {
+            for (int v = 0; v < 8; v++)
+            {
+                if (v == 4) continue; // the flyover slice
+                var m = SceneryProvinces.ChunkVariant(JeepneyRush.Logic.EnvironmentKind.Edsa, v);
+                bool canopy = m.Positions.Any(p => Math.Abs(p.Y - (SY + 14.45f)) < 0.01f && Math.Abs(p.X - SceneryCities.MrtX) < 6.01f);
+                Assert.AreEqual(JeepneyRush.Logic.MrtRun.StationVariant(v), canopy, "variant " + v);
+            }
+        }
     }
 }

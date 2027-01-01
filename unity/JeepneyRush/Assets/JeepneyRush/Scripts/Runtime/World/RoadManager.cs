@@ -40,6 +40,25 @@ namespace JeepneyRush
         private System.Random _rng = new System.Random(42);
         public int ActiveSegments => _active.Count;
 
+        /// <summary>
+        /// EDSA: the nearest MRT station slice ahead of <paramref name="z"/> going <paramref name="dir"/>
+        /// (+1 with the traffic, −1 against it), other than <paramref name="skip"/> (the one the train
+        /// just left); null when none is in sight. Its local z is the middle of the platform.
+        /// </summary>
+        public Transform NextMrtStation(float z, float dir, Transform skip)
+        {
+            if (Environment != EnvironmentKind.Edsa) return null;
+            Transform best = null;
+            float bestD = float.MaxValue;
+            foreach (var s in _active)
+            {
+                if (!MrtRun.StationVariant(s.Variant) || s.transform == skip) continue;
+                float d = (s.transform.localPosition.z - z) * dir;
+                if (d > MrtRun.StopWindow && d < bestD) { bestD = d; best = s.transform; }
+            }
+            return best;
+        }
+
         public EnvironmentKind Environment { get; private set; }
         /// <summary>Parent of the scenery segments (bent rigidly by <see cref="RoadBender"/>).</summary>
         public Transform SegmentRoot { get; private set; }

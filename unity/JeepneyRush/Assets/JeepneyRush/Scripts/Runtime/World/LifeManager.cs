@@ -18,7 +18,10 @@ namespace JeepneyRush
         private sealed class Bird { public Transform T, WingL, WingR; public Vector3 Offset; public float Phase, Rate; }
         private sealed class Flock { public Transform T; public Vector3 Vel; public readonly List<Bird> Birds = new List<Bird>(); }
 
-        private sealed class Train { public Transform T; public float X, Z, V, Wait; }
+        /// <summary>An MRT train: V is its current velocity along z, Cruise its signed line speed; it stops at the stations.</summary>
+        private sealed class Train { public Transform T; public float X, Z, V, Cruise, Wait, Dwell; public Transform Target, Left; }
+        /// <summary>EDSA: where the MRT stations are (the train stops at each one).</summary>
+        public RoadManager Road;
         private readonly List<Train> _trains = new List<Train>();
         /// <summary>How long each ad stays on EDSA's digital billboards (seconds).</summary>
         public const float AdSeconds = 6f;
@@ -57,9 +60,10 @@ namespace JeepneyRush
                 // one train each way: northbound on the inner track (with the traffic), southbound on the outer one
                 for (int i = 0; i < 2; i++)
                 {
-                    var t = new Train { X = SceneryCities.MrtX + (i == 0 ? SceneryCities.MrtTrack : -SceneryCities.MrtTrack), V = (i == 0 ? 1f : -1f) * Random.Range(14f, 18f) };
+                    var t = new Train { X = SceneryCities.MrtX + (i == 0 ? SceneryCities.MrtTrack : -SceneryCities.MrtTrack), Cruise = (i == 0 ? 1f : -1f) * Random.Range(14f, 18f) };
+                    t.V = t.Cruise;
                     t.T = ModelLibrary.Instantiate(ModelLibrary.Get("mrt_train", LifeBuilder.MrtTrain), "MrtTrain" + i, _ground, castShadows: false).transform;
-                    t.T.localRotation = Quaternion.Euler(0, t.V > 0 ? 0f : 180f, 0);
+                    t.T.localRotation = Quaternion.Euler(0, t.Cruise > 0 ? 0f : 180f, 0);
                     t.Z = Random.Range(20f, 200f);
                     _trains.Add(t);
                 }
@@ -262,8 +266,10 @@ namespace JeepneyRush
         }
 
         /// <summary>
-        /// The MRT trains: each runs at its own speed along its track; once it is out of sight (behind the
-        /// jeepney or past the far end of the road) it waits a little and comes round again.
+        /// The MRT trains: each runs at its own line speed along its track, brakes to a stop at every
+        /// station (the middle of the train at the middle of the platform), waits, and pulls away again
+        /// (<see cref="MrtRun"/>). Once it is out of sight (behind the jeepney or past the far end of the
+        /// road) it waits a little and comes round again.
         /// </summary>
         private void TickTrains(float dt, float speed)
         {
@@ -274,9 +280,13 @@ namespace JeepneyRush
                     if ((t.Wait -= dt) > 0f) continue;
                     // the next one: oncoming trains come from far ahead; one with the traffic comes up from
                     // behind, unless the jeepney is faster (then it is caught up with from ahead)
-                    t.Z = t.V < 0f || speed > t.V ? 270f : -70f;
+                    t.Z = t.Cruise < 0f || speed > t.Cruise ? 270f : -70f;
+                    t.V = t.Cruise;
+                    t.Dwell = 0f;
+                    t.Target = t.Left = null;
                     t.T.gameObject.SetActive(true);
                 }
+                StepTrain(t, dt);
                 t.Z += (t.V - speed) * dt;
                 if (t.Z < -80f || t.Z > 290f)
                 {
@@ -286,6 +296,30 @@ namespace JeepneyRush
                 }
                 t.T.localPosition = new Vector3(t.X, SceneryCities.MrtRailY, t.Z);
             }
+        }
+
+        /// <summary>One train's speed: stopping at the next station, waiting there, pulling away.</summary>
+        private void StepTrain(Train t, float dt)
+        {
+            float dir = Mathf.Sign(t.Cruise);
+            if (t.Dwell > 0f)
+            {
+                t.V = 0f;
+                if ((t.Dwell -= dt) <= 0f) { t.Left = t.Target; t.Target = null; } // doors closed: away to the next one
+                return;
+            }
+            if (t.Target != null && !t.Target.gameObject.activeInHierarchy) t.Target = null; // the slice was recycled
+            if (t.Target == null && Road != null) t.Target = Road.NextMrtStation(t.Z, dir, t.Left);
+            float toStop = t.Target != null ? (t.Target.localPosition.z - t.Z) * dir : float.NaN;
+            if (toStop < -MrtRun.StopWindow) { t.Left = t.Target; t.Target = null; toStop = float.NaN; } // (passed it: never turns back)
+            float s = MrtRun.Step(Mathf.Abs(t.V), Mathf.Abs(t.Cruise), toStop, dt, out bool arrived);
+            if (arrived)
+            {
+                t.Z = t.Target.localPosition.z; // exactly at the platform
+                t.Dwell = MrtRun.DwellSeconds;
+                s = 0f;
+            }
+            t.V = dir * s;
         }
 
         /// <summary>EDSA's digital billboards: every board moves on to its next ad together.</summary>

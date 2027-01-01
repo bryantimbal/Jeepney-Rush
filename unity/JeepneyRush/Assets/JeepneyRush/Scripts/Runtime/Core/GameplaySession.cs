@@ -269,6 +269,7 @@ namespace JeepneyRush
             _life = GetOrAdd<LifeManager>(Child("Life"));
             _life.Init(_env);
             _life.Crossings = _crossings;
+            _life.Road = _road;
             _bender.AddRoot(_life.GroundRoot);
             // Christmas decorations over the road (Paskong Pasada)
             _decor = GetOrAdd<FestiveDecor>(Child("FestiveDecor"));
