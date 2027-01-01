@@ -45,6 +45,20 @@ namespace JeepneyRush.Logic
         public static (int refW, int refH, float match) Panel(int screenW, int screenH, bool driving) =>
             !IsLandscape(screenW, screenH) ? (RefShort, RefLong, 0f) : (RefShort, driving ? LandscapeHudHeight : LandscapeMenuHeight, 1f);
 
+        /// <summary>
+        /// The HUD width (UI units) to fit the controls to: the laid-out width when it belongs to this
+        /// screen (same orientation, about the expected width; a notch or cut-out may take a little off),
+        /// otherwise the expected width. Right after the phone turns the HUD still has the old screen's
+        /// size for a frame, which squeezed the controls.
+        /// </summary>
+        public static float UsableHudWidth(float laidW, float laidH, bool landscape, float expected)
+        {
+            if (float.IsNaN(laidW) || float.IsNaN(laidH) || laidW <= 0 || laidH <= 0) return expected;
+            if ((laidW > laidH) != landscape) return expected;
+            if (laidW > expected + 2f || laidW < expected * 0.8f) return expected;
+            return laidW;
+        }
+
         /// <summary>Scale for a card of <paramref name="cardHeight"/> units so it fits <paramref name="available"/> (never enlarges).</summary>
         public static float FitScale(float cardHeight, float available) =>
             cardHeight <= 0 || available <= 0 ? 1f : Math.Min(1f, available / cardHeight);

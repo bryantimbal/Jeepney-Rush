@@ -86,5 +86,25 @@ namespace JeepneyRush.Tests
                     }
             Assert.IsNaN(ScreenLayout.RollDegrees(0.05f, -0.05f, ScreenLayout.Rotation.Portrait, true), "phone lying flat");
         }
+
+        [Test]
+        public void ControlsFitTheNewScreenRightAfterItTurns()
+        {
+            // a 1080 x 2400 phone: portrait HUD 1080 wide; landscape (driving) 1150 * 2400 / 1080 wide
+            float port = 1080f, land = ScreenLayout.LandscapeHudHeight * 2400f / 1080f;
+            // steady: the laid-out width is used (a cut-out may take a little off in landscape)
+            Assert.AreEqual(1080f, ScreenLayout.UsableHudWidth(1080f, 2400f * 1080f / 1080f * 0.8f, false, port));
+            Assert.AreEqual(land - 60f, ScreenLayout.UsableHudWidth(land - 60f, 1150f, true, land));
+            // turned to portrait, the HUD still laid out with the landscape scale on the new screen (the bug: 517 wide)
+            Assert.AreEqual(port, ScreenLayout.UsableHudWidth(1150f * 1080f / 2400f, 1150f, false, port));
+            // turned to portrait, the HUD still landscape-shaped
+            Assert.AreEqual(port, ScreenLayout.UsableHudWidth(land, 1150f, false, port));
+            // turned to landscape, the HUD still portrait-shaped or at the home-screen scale
+            Assert.AreEqual(land, ScreenLayout.UsableHudWidth(1080f, 1920f, true, land));
+            Assert.AreEqual(land, ScreenLayout.UsableHudWidth(ScreenLayout.LandscapeMenuHeight * 2400f / 1080f, 1300f, true, land));
+            // not laid out yet
+            Assert.AreEqual(port, ScreenLayout.UsableHudWidth(float.NaN, float.NaN, false, port));
+            Assert.AreEqual(land, ScreenLayout.UsableHudWidth(0f, 0f, true, land));
+        }
     }
 }

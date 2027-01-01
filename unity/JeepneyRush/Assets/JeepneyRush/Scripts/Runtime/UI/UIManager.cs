@@ -831,6 +831,7 @@ namespace JeepneyRush
         private void BuildHud()
         {
             _hud = MakeScreen("hud");
+            _hud.RegisterCallback<GeometryChangedEvent>(_ => HudResized()); // the controls fit the new screen once it has turned
             var top = UiKit.Box();
             _hudTopBox = top; // the pop-up lane starts under this
             top.style.flexDirection = FlexDirection.Row;

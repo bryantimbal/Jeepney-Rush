@@ -201,7 +201,7 @@ namespace JeepneyRush
                     _ctlTopRow.Add(_hornBtn);
                     _ctlRight.Add(_ctlTopRow);
                     // 2.0: tall BRAKE and GAS pedals side by side (BRAKE left, GAS right, like a real jeepney)
-                    float hudW = _hud != null && _hud.resolvedStyle.width > 0 && !float.IsNaN(_hud.resolvedStyle.width) ? _hud.resolvedStyle.width : 1080f;
+                    float hudW = HudWidth(LandscapeNow); // the width for this screen, also right after it turns
                     float room = Mathf.Max(360f, hudW - 2 * 30f - leftW - 16f * k);
                     float pw = Mathf.Min(290f * k, (room - gap) / 2f);
                     _autoPedals ??= UiKit.Box("autoPedals");

@@ -320,9 +320,26 @@ namespace JeepneyRush
         /// <summary>HUD width in UI units (the resolved width once laid out for this orientation).</summary>
         private float HudWidth(bool land)
         {
+            float expect = land ? Logic.ScreenLayout.LandscapeHudHeight * Screen.width / (float)Mathf.Max(1, Screen.height) : 1080f;
             float rw = _hud != null ? _hud.resolvedStyle.width : float.NaN, rh = _hud != null ? _hud.resolvedStyle.height : float.NaN;
-            if (rw > 0 && rh > 0 && !float.IsNaN(rw) && !float.IsNaN(rh) && (rw > rh) == land) return rw;
-            return land ? Logic.ScreenLayout.LandscapeHudHeight * Screen.width / (float)Mathf.Max(1, Screen.height) : 1080f;
+            // right after the screen turns the HUD still has the old screen's size (the new one is laid
+            // out next frame): only a width that fits this screen counts; HudResized lays out again
+            _ctlLaidW = Logic.ScreenLayout.UsableHudWidth(rw, rh, land, expect);
+            return _ctlLaidW;
+        }
+
+        private float _ctlLaidW = -1f;
+
+        /// <summary>The HUD got its size for this screen: lay the controls out again if they were fitted to another width.</summary>
+        private void HudResized()
+        {
+            if (_ctlLeft == null || Services.Save == null || (int)ControlLayout < 0) return;
+            float rw = _hud.resolvedStyle.width, rh = _hud.resolvedStyle.height;
+            if (float.IsNaN(rw) || float.IsNaN(rh) || rw <= 0 || rh <= 0) return;
+            bool land = LandscapeNow;
+            if ((rw > rh) != land) return; // not laid out for this screen yet
+            if (Mathf.Abs(rw - _ctlLaidW) <= 1f) return;
+            ApplyControlLayout(ControlLayout);
         }
 
         /// <summary>
