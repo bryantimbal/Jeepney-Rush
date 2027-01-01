@@ -918,6 +918,7 @@ namespace JeepneyRush
                 {
                     // manual: the gear caps the speed (red line) and sets the pull; slowing down (engine braking) is never weaker
                     target = Mathf.Min(target, _gearbox.SpeedCap);
+                    if (_gearbox.HoldsAtStand && !gasHeld) target = 0f; // standing in 3rd+: it waits (GAS here stalls)
                     if (target >= _speed) accel *= _gearbox.Pull(_speed);
                     else accel = Mathf.Max(accel, 1.5f);
                 }

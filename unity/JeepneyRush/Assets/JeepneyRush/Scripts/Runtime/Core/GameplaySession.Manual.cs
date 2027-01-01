@@ -212,9 +212,14 @@ namespace JeepneyRush
             if (_dying || Services.Game.State != GameState.Playing) return;
             // the engine only dies when the driver actually pulls away (GAS) in too high a gear: standing in
             // 3rd at a PARA stop is fine, there is time to shift down to 1st (no clutch needed in Assisted)
-            bool drive = ManualRules.PullingAway(gasHeld, brakeHeld, _reverseGear, _loadT > 0 || _refuelling || _fuel.Empty || _intro != null);
-            if (_gearbox.Tick(_speed, drive) == GearShift.Stalled)
+            bool held = _loadT > 0 || _refuelling || _fuel.Empty || _intro != null;
+            bool drive = ManualRules.PullingAway(gasHeld, brakeHeld, _reverseGear, held);
+            // the engine is connected to the wheels: crawling far too slowly in 3rd+ lugs it to a stall
+            bool free = !brakeHeld && !_reverseGear && !held;
+            bool wasLugging = _gearbox.Lugging;
+            if (_gearbox.Tick(_speed, drive, free, dt) == GearShift.Stalled)
             {
+                bool lugged = Mathf.Abs(_speed) >= ManualRules.StandingSpeed;
                 // pulling away in too high a gear: the engine dies with a jolt
                 Services.Audio.StopEngine();
                 Services.Audio.Play(Logic.Audio.Sfx.Sputter, 1f, 0.8f);
@@ -222,10 +227,18 @@ namespace JeepneyRush
                 _camera.AddShake(0.05f);
                 Haptics.Pulse(50);
                 Services.UI.Float("NAMATAY ANG MAKINA!", UIManager.FloatKind.Big);
-                if (Services.Save.Data.shiftHints) Services.UI.Float("1st gear muna bago umarangkada", UIManager.FloatKind.Info);
+                if (Services.Save.Data.shiftHints)
+                    Services.UI.Float(lugged ? "MASYADONG MABAGAL PARA SA GEAR NA 'YAN: KAMBYO PABABA" : "1st gear muna bago umarangkada", UIManager.FloatKind.Info);
                 if (_passengers.Route.Count > 0) Services.UI.Say("HALA, NAMATAYAN!", _passengers.RiderHead());
                 Services.UI.ShowStallStart(true);
                 SyncManualAudio();
+            }
+            else if (_gearbox.Lugging && !wasLugging)
+            {
+                // lugging: the engine shudders (a short warning before it dies)
+                _player.Bump(0.03f);
+                Haptics.Pulse(25);
+                Services.Audio.Play(Logic.Audio.Sfx.Sputter, 0.5f, 0.7f);
             }
             // standing in a high gear with hints on: remind to go down to 1st before pulling away
             _gearHintT -= dt;

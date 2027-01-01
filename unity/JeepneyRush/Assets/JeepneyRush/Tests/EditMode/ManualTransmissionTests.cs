@@ -1,3 +1,4 @@
+using System;
 using JeepneyRush.Logic;
 using JeepneyRush.Logic.Audio;
 using NUnit.Framework;
@@ -283,6 +284,118 @@ namespace JeepneyRush.Tests
             g.Tick(0f, false);     // stopped
             g.Tick(2f, false);     // rolls down a slope, no GAS
             Assert.AreEqual(GearShift.None, g.Tick(2.2f, true), "already rolling: 3rd pulls");
+        }
+
+        /// <summary>The game's own speed loop for manual (GameplaySession): it drives on by itself, GAS or not.</summary>
+        private static float Drive(ManualGearbox g, float v, bool gas, bool brake, float seconds, out bool stalled)
+        {
+            const float dt = 1f / 30f;
+            stalled = false;
+            for (float t = 0; t < seconds; t += dt)
+            {
+                if (brake) v = Math.Max(0f, v - 6f * dt);
+                else if (!g.Driving) v = Math.Max(0f, v - 2.2f * dt);
+                else
+                {
+                    float target = Math.Min(12f, g.SpeedCap);
+                    if (g.HoldsAtStand && !gas) target = 0f;
+                    float accel = (gas ? 3f : 2f) * (target >= v ? g.Pull(v) : 1f);
+                    v += (target - v) * (1f - (float)Math.Exp(-dt * accel));
+                }
+                if (g.Tick(v, ManualRules.PullingAway(gas, brake, false, false), !brake, dt) == GearShift.Stalled) stalled = true;
+            }
+            return v;
+        }
+
+        [Test]
+        public void ReleasingTheBrakeInThirdToFifthNeverDrivesOffWithoutStalling()
+        {
+            foreach (int gear in new[] { 3, 4, 5 })
+            {
+                var g = new ManualGearbox();
+                g.Reset();
+                g.Select(gear, 0f);
+                float v = Drive(g, 0f, false, true, 1f, out bool st);          // stopped at the PARA, BRAKE held
+                Assert.IsFalse(st);
+                v = Drive(g, v, false, false, 5f, out st);                     // BRAKE released, no GAS
+                Assert.IsFalse(st, $"{gear}: standing in a high gear without GAS never stalls");
+                Assert.Less(v, ManualRules.StandingSpeed, $"{gear}: it waits, it does not creep off by itself (the bug)");
+                Assert.IsTrue(g.HoldsAtStand);
+                Drive(g, v, true, false, 0.5f, out st);                        // GAS
+                Assert.IsTrue(st, $"{gear}: pulling away in {gear} stalls");
+                Assert.IsTrue(g.Stalled);
+                Assert.AreEqual(0f, g.SpeedCap, "a stalled engine does not drive");
+            }
+        }
+
+        [Test]
+        public void FirstAndSecondPullAwayAndClimbThroughTheGears()
+        {
+            foreach (int start in new[] { 1, 2 })
+            {
+                var g = new ManualGearbox();
+                g.Reset();
+                g.Select(start, 0f);
+                float v = Drive(g, 0f, true, false, 4f, out bool st);
+                Assert.IsFalse(st, $"{start}: pulls away");
+                Assert.Greater(v, 1.5f, $"{start}: moving");
+                for (int next = g.Gear + 1; next <= 5; next++)
+                {
+                    v = Drive(g, v, true, false, 6f, out st);
+                    Assert.IsFalse(st, $"climbing: {g.Gear}");
+                    Assert.AreNotEqual(GearShift.Grind, g.Select(next, v));
+                }
+                Drive(g, v, true, false, 6f, out st);
+                Assert.IsFalse(st, "cruising in 5th");
+            }
+        }
+
+        [Test]
+        public void CrawlingInAHighGearLugsTheEngineToAStall()
+        {
+            foreach (int gear in new[] { 3, 4, 5 })
+            {
+                float crawl = ManualRules.LugStallSpeed(gear) * 0.6f;
+                Assert.Greater(crawl, ManualRules.StandingSpeed);
+                var g = new ManualGearbox();
+                g.Reset();
+                g.Engage(gear); // rolling in this gear
+                Assert.AreEqual(GearShift.None, g.Tick(crawl, true, true, ManualRules.LugGrace * 0.5f), "a short dip survives");
+                Assert.IsTrue(g.Lugging, "it shudders first");
+                Assert.AreEqual(GearShift.Stalled, g.Tick(crawl, true, true, ManualRules.LugGrace * 0.6f), $"{gear}: lugged to a stall");
+
+                g = new ManualGearbox(); g.Reset(); g.Engage(gear);
+                for (int i = 0; i < 60; i++) Assert.AreEqual(GearShift.None, g.Tick(crawl, false, false, 0.05f), "BRAKE held: no stall");
+                g.ClutchIn = true;
+                for (int i = 0; i < 60; i++) Assert.AreEqual(GearShift.None, g.Tick(crawl, true, true, 0.05f), "clutch in: no stall");
+                g.ClutchIn = false;
+                g.Tick(ManualRules.LugStallSpeed(gear) * 1.3f, true, true, 0.05f);
+                for (int i = 0; i < 60; i++) Assert.AreEqual(GearShift.None, g.Tick(ManualRules.LugStallSpeed(gear) * 1.3f, true, true, 0.05f), "above the lug speed: runs");
+            }
+            // 1st and 2nd never lug to a stall
+            foreach (int gear in new[] { 1, 2 })
+            {
+                var g = new ManualGearbox(); g.Reset(); g.Engage(gear);
+                for (int i = 0; i < 100; i++) Assert.AreEqual(GearShift.None, g.Tick(0.8f, true, true, 0.05f));
+            }
+            Assert.That(ManualRules.LugStallSpeed(3) * 3.6f, Is.InRange(6f, 8f), "3rd: about 7 km/h");
+            Assert.That(ManualRules.LugStallSpeed(5) * 3.6f, Is.InRange(13f, 17f), "5th: about 15 km/h");
+        }
+
+        [Test]
+        public void StartAfterAStallPutsItInFirstAndItDrivesAgain()
+        {
+            var g = new ManualGearbox();
+            g.Reset();
+            g.Select(4, 0f);
+            Drive(g, 0f, true, false, 0.3f, out bool st);
+            Assert.IsTrue(st);
+            g.Restart();
+            Assert.AreEqual(1, g.Gear);
+            Assert.IsFalse(g.HoldsAtStand);
+            float v = Drive(g, 0f, true, false, 3f, out st);
+            Assert.IsFalse(st);
+            Assert.Greater(v, 1f);
         }
     }
 }
